@@ -14,12 +14,12 @@ The map mode **edit** changes the map: shapes are made, moved, resized and resha
  Maps  Partition [Example|Playground]  (Shapes)(Map 1)  + New map  Delete
  ─────────────────────────────────────────────────────────────────────────
  Shapes                                         [Display|Select|Edit]
- Tool [Select|Rectangle|Polygon]  Undo Redo  Density /2  Density x2  JSON
+ Tool [Select|Rectangle|Polygon|Note]  Undo Redo  Density /2  Density x2  JSON
                                                    Save Revert  Saved
  what the tool does with the pointer
  ─────────────────────────────────────────────────────────────────────────
      [-] 1 [+] ├────────────────┤ [-] 14 [+]      Map Config
- [-]  ┌──────────────────────────────┐            View | Grey Out
+ [-]  ┌──────────────────────────────┐            View | Styles | Grey Out
   1   │                              │            Mode, Map Width,
  [+]  │      the map, its grid       │            Cell Width, Height,
   │   │      drawn in edit mode      │            Background
@@ -27,11 +27,11 @@ The map mode **edit** changes the map: shapes are made, moved, resized and resha
  10   Clear  Selected groups, Selected blocks
 ```
 
-- **The bar of maps** (from the mode editor): the partition, the maps of it, a new map, the deletion of the one shown. A map with unsaved changes has a dot on its chip.
+- **The bar of maps** (from the mode editor): the partition, the maps of it, **Component…** (the map shown as a React component in one file, [a map as one file](map-block-single.md)), a new map, the deletion of the one shown. A map with unsaved changes has a dot on its chip.
 - **The header**: the label of the map, and its mode.
 - **The toolbar** (edit mode only): the tool, undo and redo, the density, the JSON of the map; Save, Revert and the state of the map come from the mode editor. Under it, what the tool does with the pointer, the question of halving the density, and the last message (why a change was refused).
 - **The range of the grid**, the number fields around the map: its first and last column above, its first and last row on the left. Growing them adds cells around the map, shrinking them hides cells (the components stay where they are).
-- **The map config** beside the map: the mode, the largest width of the map, the shape of a cell, the background; under **Grey Out**, the groups drawn faded and not clickable.
+- **The map config** beside the map: the mode, the largest width of the map, the shape of a cell, the background, the size of the labels in cells and the legend; under **Styles**, the styles of the map ([Styles and notes](map-block-style.md#in-the-editor)); under **Grey Out**, the groups drawn faded and not clickable.
 
 ## Tools
 
@@ -40,6 +40,7 @@ The map mode **edit** changes the map: shapes are made, moved, resized and resha
 | **Select** | the ordinary edit mode: select, move, resize, reshape ([below](#gestures)) |
 | **Rectangle** | drag over cells: a new block covering them, selected |
 | **Polygon** | click grid points one after another: the corners of a new block. Hold Shift for a segment that is horizontal or vertical. Click the first point again, double-click, or press Enter to close it; Backspace takes the last point back; Esc stops |
+| **Note** | click the map: a note there, its words open to be typed at once. One click makes one note, and the tool Select is back ([Notes](map-block-style.md#notes)) |
 
 The tools Rectangle and Polygon start on a block as well as on the empty grid, since a new shape may lie over others. A new block is named after its kind (`Block 7`) and gets a random id; it is put in no group (drawn grey) until it is given one. Esc returns to the tool Select.
 
@@ -63,7 +64,11 @@ With the tool Select:
 | the small circle in the middle of a segment | drag | adds a corner there and moves it |
 | a block | double-click | opens its properties |
 | a component | right-click | its menu |
-| the empty grid | right-click | **New block here**, **New group here** |
+| the empty grid | right-click | **New block here**, **New group here**, **New note here** |
+| a note | click | selects it (a note and a block are never selected together) |
+| a note | drag | moves it, by quarters of a cell |
+| a note | double-click | its words typed where they stand: Enter keeps them, Esc gives up |
+| a note | right-click | **Edit words**, **Mark and look…** (its properties), **Delete** |
 
 While a polygon's corner or segment is dragged, its outline follows the pointer, blue, or red when the polygon would cross itself; a red drop is refused and the polygon stays as it was.
 
@@ -76,8 +81,10 @@ The properties of a block (double-click), in a popup beside it that can be dragg
 | tab | property | |
 | --- | --- | --- |
 | Basic | Label | its text |
+| | Written | its label across, or downward (a tall narrow block) |
 | | Color | the color of its group (the color belongs to the group, so it changes every block of the group) |
 | | Group | the group it belongs to, or none |
+| | Style | where the map has styles: the one it is drawn in, or none |
 | Layout | Row Start … Col End | of a rectangle: its cells |
 | | Corners | of a polygon: how many it has |
 
@@ -99,7 +106,7 @@ So nothing is lost by halving unless the user agrees, and undo takes it back eve
 
 ## Undo
 
-Every change of the map is a step: a move, an edge or a corner dragged, a shape made or deleted, a name, a group, a color, a value of the map config, the range of the grid, the density. **Undo** (Ctrl+Z, Cmd+Z) and **Redo** (Ctrl+Shift+Z, Ctrl+Y) walk the steps; a new change drops what could be redone. A drag that ended where it began is no step. Loading another map, or the same map again, starts the history anew.
+Every change of the map is a step: a move, an edge or a corner dragged, a shape made or deleted, a name, a group, a color, a style and each of its values, a note made, moved, reworded or deleted, a value of the map config, the range of the grid, the density. **Undo** (Ctrl+Z, Cmd+Z) and **Redo** (Ctrl+Shift+Z, Ctrl+Y) walk the steps; a new change drops what could be redone. A drag that ended where it began is no step. Loading another map, or the same map again, starts the history anew.
 
 ## Keys
 
@@ -109,7 +116,7 @@ The keys work while the editor has the focus (a click on the map gives it): a ke
 | --- | --- |
 | Ctrl+Z / Cmd+Z | undo |
 | Ctrl+Shift+Z, Ctrl+Y | redo |
-| Delete | delete the selected components |
+| Delete | delete the selected components, or the selected note (Backspace too) |
 | Enter | close the polygon being drawn |
 | Backspace | take its last point back |
 | Esc | stop drawing; once more, back to the tool Select |

@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { makeAutoObservable, runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
-import { BlockPopupSurface } from '@wwf971/react-doc';
+import { BlockPopupSurface, PanelPopup } from '@wwf971/react-doc';
 import { MapBlockEditor } from './MapBlockEditor';
 import { MapBlockMapBar } from './MapBlockMapBar.jsx';
 import { createMapBlockStore } from './MapBlockStore';
+import { MapSinglePanel, MapSingleStore } from './single/MapSinglePanel.jsx';
 import {
 	MAP_BLOCK_KIND_MAP,
 	mapBlockAssetListGet,
@@ -40,9 +41,16 @@ class MapBlockObjectEditorStore {
 	isMessageError = false;
 	// a question in place: { kind: 'remove', mapKey, name } | { kind: 'switch', mapKeyTo, nameFrom, nameTo }
 	ask = null;
+	// the dialog of the map as a component in one file (doc/map-block-single.md), and what is chosen in it
+	isComponentOpen = false;
+	single = new MapSingleStore();
 
 	constructor() {
-		makeAutoObservable(this, { editorStore: false }, { autoBind: true });
+		makeAutoObservable(this, { editorStore: false, single: false }, { autoBind: true });
+	}
+
+	componentOpenSet(isOpen) {
+		this.isComponentOpen = isOpen;
 	}
 
 	messageSet(message, isError = false) {
@@ -196,6 +204,14 @@ class MapBlockObjectEditorStore {
 	}
 }
 
+// the map of the editor as it is now, as a map of its own: the file is made of what is seen,
+// and made again when the map changes
+const MapBlockComponentBody = observer(function MapBlockComponentBody({ editorStore, single, mapKey }) {
+	const text = editorStore.dataTextTight;
+	const mapData = useMemo(() => JSON.parse(text), [text]);
+	return <MapSinglePanel store={single} mapData={mapData} mapKey={mapKey} />;
+});
+
 export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ data = {}, config = {} }) {
 	const service = config.objectFrontend;
 	const [store] = useState(() => new MapBlockObjectEditorStore());
@@ -223,6 +239,7 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 		if (eventType === 'partitionSelect') return store.partitionSelect(eventData.partitionId);
 		if (eventType === 'mapSelect') return store.mapSelect(eventData.mapKey, nameOf(mapAsset), nameOf(mapList.find((asset) => asset.key === eventData.mapKey)));
 		if (eventType === 'mapCreate') return void store.create(service, partitionId);
+		if (eventType === 'mapComponentOpen') return store.componentOpenSet(true);
 		if (eventType === 'mapRemoveAsk') return store.removeAsk(service, eventData.mapKey);
 		if (eventType === 'mapRemove') return void store.remove(service, eventData.mapKey);
 		if (eventType === 'switchSave') return void store.switchSave(service);
@@ -282,6 +299,10 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 							toolbarTrailing={saveControls}
 						/>
 					)}
+					{/* the map as it is in the editor now, unsaved changes included, as one file */}
+					<PanelPopup panelId="map-block-component" title={`${title} as a component`} isOpen={store.isComponentOpen && isLoaded} onClose={() => store.componentOpenSet(false)} className="map-block-component-dialog" bodyClassName="map-block-component-dialog-body">
+						{store.isComponentOpen && isLoaded ? <MapBlockComponentBody editorStore={editorStore} single={store.single} mapKey={mapAsset.key} /> : null}
+					</PanelPopup>
 				</div>
 			)}
 		</BlockPopupSurface>

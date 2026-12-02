@@ -1,0 +1,27 @@
+itemId: w72klws0pby
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65il1ops1t
+versionIdHead: w72klwrzuu5
+isDeleted: false
+isLocked: false
+timeCreated: 20261202_15152304+09
+versionList:
+  - versionId: w72klwrzuu5
+    versionIdPrevList: []
+    time: 20261202_15152304+09
+    note: ""
+    size: 7864
+    hash: bee07a8aa039dc3ceaf6470fb27232efa3ff1de0
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261202_15152304+09
+    versionId: w72klwrzuu5
+  - eventType: updateInPlace
+    time: 20261202_15433571+09
+    versionId: w72klwrzuu5

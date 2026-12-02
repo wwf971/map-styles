@@ -21,6 +21,38 @@ typeList:
             properties:
               formatVersion: { type: integer }
               label: { type: string }
+              description: { type: string }
+              # what it is a map of: maps of the same area and unit are variants (doc/map-block-atlas.md)
+              subject:
+                type: object
+                required: [area, unit]
+                properties:
+                  area: { type: string }
+                  unit: { type: string }
+                  variant: { type: string }
+              # looks with a name that blocks refer to, and words and marks at points of the map
+              # (doc/map-block-style.md)
+              styleList:
+                type: array
+                items:
+                  type: object
+                  required: [id]
+                  properties:
+                    id: { type: string }
+                    label: { type: string }
+                    borderLine: { enum: [dashed, dotted] }
+                    pattern: { enum: [hatch, cross, dots] }
+              noteList:
+                type: array
+                items:
+                  type: object
+                  required: [id, at]
+                  properties:
+                    id: { type: string }
+                    text: { type: string }
+                    at: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
+                    place: { enum: [left, above, below, center] }
+                    symbol: { enum: [cross, circle, dot, check] }
               grid:
                 type: object
                 properties:
@@ -42,6 +74,8 @@ typeList:
         groupPath: map
     # where the maps lie (doc/map-block.md#partitions): the maps of the package and its
     # demonstrations, tracked; what is tried out, kept out of git with its item list
+    # the portal Showcase, the home page of the package, is no portal of the type: one object
+    # provides it (portal.yaml of Block map examples, doc/map-styles-showcase.md)
     partitionList:
       - { id: example, label: Example, description: the maps of the demonstration, isDefault: true }
       - { id: playground, label: Playground, description: "maps tried out, kept out of git", isGitIgnored: true }
@@ -63,11 +97,104 @@ typeList:
     label: Japanese area selector
     description: regions, prefectures and municipalities of Japan selected together; the prefectures also on a tile map
     icon: map-pin
-    # its kinds and partitions are those of block maps, its parent
+    # its partitions are those of block maps, its parent (example tracked, playground kept out of git)
     extendList: [map-block.map-set]
+    # the parts of the selector kept as data (doc/shikuchoson.md#parts-and-plugins): every item one
+    # instance of a part, stacked by partition, order and name (ShikuchosonStack.js). A kindList is
+    # inherited whole, so the maps of block maps are held here again
+    kindList:
+      - { id: map, kind: map-block.map-set.map, groupPath: map }
+      # the list of municipalities the selector starts from; the top-most enabled one is the basis
+      - id: basis
+        label: Basis
+        description: a list of municipalities of Japan (id, name with its prefecture, kind, search text)
+        content:
+          form: data
+          langList: [json]
+          schema:
+            type: object
+            required: [municipalityList]
+            properties:
+              label: { type: string }
+              description: { type: string }
+              order: { type: number }
+              isDisabled: { type: boolean }
+              source: { type: object }
+              generatedAt: { type: string }
+              municipalityList:
+                type: array
+                items:
+                  type: object
+                  required: [id, displayName, kind]
+                  properties:
+                    id: { type: string, pattern: "^[0-9]{5}$" }
+                    displayName: { type: string }
+                    kind: { enum: [city, ward, town, village] }
+                    searchText: { type: string }
+        groupPath: basis
+      # a plugin: other names a municipality is found by (the kanji of a name written in kana);
+      # every enabled instance adds its names
+      - id: name-alias
+        label: Name aliases
+        description: other names municipalities are found by, such as the kanji of a name written in kana (むつ市 陸奥市)
+        content:
+          form: data
+          langList: [yaml, json]
+          schema:
+            type: object
+            required: [entryList]
+            properties:
+              label: { type: string }
+              description: { type: string }
+              order: { type: number }
+              isDisabled: { type: boolean }
+              entryList:
+                type: array
+                items:
+                  type: object
+                  required: [municipalityId, nameList]
+                  properties:
+                    municipalityId: { type: string, pattern: "^[0-9]{5}$" }
+                    nameList: { type: array, items: { type: string, minLength: 1 } }
+                    note: { type: string }
+        groupPath: name-alias
+      # a plugin: a special filter of the municipality selector (政令指定都市), its groups of
+      # municipalities; every enabled instance is a filter, in stack order
+      - id: group
+        label: Groups
+        description: a special filter of the municipality selector, each group a set of municipalities (政令指定都市)
+        content:
+          form: data
+          langList: [yaml, json]
+          schema:
+            type: object
+            required: [groupList]
+            properties:
+              label: { type: string }
+              description: { type: string }
+              order: { type: number }
+              isDisabled: { type: boolean }
+              groupList:
+                type: array
+                items:
+                  type: object
+                  required: [id, label, municipalityIdList]
+                  properties:
+                    id: { type: string }
+                    label: { type: string }
+                    regionLabel: { type: string }
+                    prefectureLabel: { type: string }
+                    municipalityIdList: { type: array, items: { type: string, pattern: "^[0-9]{5}$" } }
+        groupPath: group
     modeList:
       - id: selector
         label: Selector
         description: the region, prefecture and municipality selectors working together; param map (the map of the prefectures)
         comp: ShikuchosonSelector
         isDefault: true
+      # what the object holds, walked by paths (doc/shikuchoson.md#the-mode-contents): its parts and
+      # their stacks, the municipalities in effect by prefecture, its maps
+      - id: contents
+        label: Contents
+        description: the parts of the selector (basis, name aliases, groups) and their stacks, the municipalities in effect, the maps, walked by paths; param path, height
+        comp: ShikuchosonContents

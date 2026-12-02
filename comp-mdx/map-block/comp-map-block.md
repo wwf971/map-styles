@@ -10,7 +10,7 @@ description: Maps of blocks on a grid, shown, selected in and edited in place
 object: frontend:w65ikqwco79
 mode: editor
 param:
-  map: jp-prefecture
+  map: shapes
 ```
 
 A block map is a grid of cells with blocks on it, rectangles or polygons, gathered in groups. A document places one with the entry block of frontend objects, `ObjectFrontend`, naming an object of the type `map-block.map-set` (or a type extending it) and one of its modes. The design is in [map-block.md](../../doc/map-block.md); the format of a map in [map-block-data.md](../../doc/map-block-data.md).
@@ -30,9 +30,9 @@ param:
 ```
 ````
 
-The map *Shapes* (its chip above) has the kinds of shapes a map can hold: rectangles (*West*, *East*, *Tower*), polygons along the grid lines (*L shape*, *U shape*) and across them (*Slanted*), and two groups, *North* and *South*, whose blocks take their color. In the map mode Select, a click on *North* selects its three blocks; a box dragged downward selects what it touches, upward what it holds whole. A box over the empty corner of the *L shape* does not touch it.
+The map *Shapes* (shown first) has the kinds of shapes a map can hold: rectangles (*West*, *East*, *Tower*), polygons along the grid lines (*L shape*, *U shape*) and across them (*Slanted*), and two groups, *North* and *South*, whose blocks take their color. In the map mode Select, a click on *North* selects its three blocks; a box dragged downward selects what it touches, upward what it holds whole. A box over the empty corner of the *L shape* does not touch it.
 
-The map *日本都道府県タイルマップ* (`jp-prefecture`, shown first) is a larger example: the 47 prefectures in six region groups. It is a copy of the map of the object *Japanese areas*, which the [Japanese area selector](../shikuchoson/comp-shikuchoson.md) reads; editing this copy does not change the selector.
+The map *日本都道府県タイルマップ* (`jp-prefecture`, its chip above) is a larger example: the 47 prefectures in six region groups. It is a copy of the map of the object *Japanese areas*, which the [Japanese area selector](../shikuchoson/comp-shikuchoson.md) reads; editing this copy does not change the selector.
 
 ## One map in the text
 
@@ -67,6 +67,21 @@ param:
   map: jp-prefecture
   interaction: display
 ```
+
+## Styles and notes
+
+A map may say more than its shapes: a **style** is a look with a name (a fill, a border, a text, a pattern), which blocks refer to, and a **note** is words or a mark standing at a point of the map. The map below is drawn after a slide made by hand, with nothing but the two: a style for what each province is, notes for the exceptions inside a province, marks on the border crossings, and the legend made of the styles that say what they mean. One block is drawn in a look of its own, to say it is no province of the others' kind. The design is in [map-block-style.md](../../doc/map-block-style.md).
+
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: cn-transit
+  interaction: display
+```
+
+In the editor, the tab **Styles** of the map config lists the styles of the map and makes new ones, a block takes one in its properties (double-click), and the tool **Note** puts a note where the map is clicked.
 
 ## A new object
 

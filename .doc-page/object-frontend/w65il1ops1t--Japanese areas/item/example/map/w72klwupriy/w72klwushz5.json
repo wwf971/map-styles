@@ -1,0 +1,18 @@
+{
+  "formatVersion": 2,
+  "label": "関東地方マップ",
+  "description": "The seven prefectures of Kanto as polygons: one region drawn closer, each prefecture keeping something of its outline.",
+  "subject": {"area":"jp/kanto","unit":"prefecture","variant":"outline"},
+  "grid": {"rowStart":1,"rowEnd":7,"colStart":1,"colEnd":9,"cellAspectRatio":{"width":1,"height":1}},
+  "view": {"mapWidthMax":520,"backgroundColor":"#eaf5ff","groupGreyedIdList":[],"labelSize":0.44},
+  "compList": [
+    {"id":"group-kanto","kind":"group","label":"関東","shape":{"type":"rect","rowStart":6,"rowEnd":7,"colStart":1,"colEnd":1},"childIdList":["gunma","tochigi","ibaraki","saitama","tokyo","kanagawa","chiba"],"color":"#F3E889FF"},
+    {"id":"gunma","kind":"block","label":"群馬","shape":{"type":"polygon","pointList":[[1,1],[1,4],[3,4],[3,3],[4,3],[4,1]]}},
+    {"id":"tochigi","kind":"block","label":"栃木","shape":{"type":"rect","rowStart":1,"rowEnd":2,"colStart":4,"colEnd":6}},
+    {"id":"ibaraki","kind":"block","label":"茨城","shape":{"type":"polygon","pointList":[[1,7],[1,10],[4,10],[4,6],[3,6],[3,7]]}},
+    {"id":"saitama","kind":"block","label":"埼玉","shape":{"type":"polygon","pointList":[[3,3],[3,6],[4,6],[4,7],[5,7],[5,1],[4,1],[4,3]]}},
+    {"id":"tokyo","kind":"block","label":"東京","shape":{"type":"rect","rowStart":5,"rowEnd":5,"colStart":1,"colEnd":6}},
+    {"id":"kanagawa","kind":"block","label":"神奈川","shape":{"type":"polygon","pointList":[[6,2],[6,6],[7,6],[8,5],[8,2]]}},
+    {"id":"chiba","kind":"block","label":"千葉","shape":{"type":"polygon","pointList":[[4,7],[4,10],[6,10],[8,8],[8,7]]}}
+  ]
+}

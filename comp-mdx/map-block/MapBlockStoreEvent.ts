@@ -18,6 +18,36 @@ export function handleMapBlockEvent(
 	const isPointerGiven = typeof pointerGridRow === 'number' && typeof pointerGridCol === 'number'
 		&& Number.isFinite(pointerGridRow) && Number.isFinite(pointerGridCol)
 
+	// the notes (MapBlockStoreLook.ts)
+	if (eventType === 'createNoteAt') {
+		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
+		return store.createNoteAt(pointerGridRow, pointerGridCol)
+	}
+	if (eventType === 'selectNote' || eventType === 'beginNoteDrag' || eventType === 'beginNoteTextEdit' || eventType === 'commitNoteTextEdit') {
+		const noteId = eventData.noteId
+		if (typeof noteId !== 'string') return { code: -1, message: 'noteId is required' }
+		if (eventType === 'selectNote') return store.selectNote(noteId)
+		if (eventType === 'beginNoteTextEdit') return store.beginNoteTextEdit(noteId)
+		if (eventType === 'commitNoteTextEdit') return store.commitNoteTextEdit(noteId, String(eventData.text ?? ''))
+		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
+		store.beginNoteDrag(noteId, pointerGridRow, pointerGridCol)
+		return { code: 0 }
+	}
+	if (eventType === 'updateNoteDrag') {
+		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
+		store.updateNoteDrag(pointerGridRow, pointerGridCol)
+		return { code: 0 }
+	}
+	if (eventType === 'commitNoteDrag') return store.commitNoteDrag()
+	if (eventType === 'cancelNoteDrag') {
+		store.cancelNoteDrag()
+		return { code: 0 }
+	}
+	if (eventType === 'cancelNoteTextEdit') {
+		store.cancelNoteTextEdit()
+		return { code: 0 }
+	}
+
 	if (eventType === 'refreshMapObjData') {
 		store.updateMapObjData()
 		return { code: 0 }
@@ -64,7 +94,7 @@ export function handleMapBlockEvent(
 
 	if (eventType === 'setEditTool') {
 		const tool = eventData.tool
-		if (tool !== 'select' && tool !== 'rect' && tool !== 'polygon') return { code: -1, message: 'Invalid tool' }
+		if (tool !== 'select' && tool !== 'rect' && tool !== 'polygon' && tool !== 'note') return { code: -1, message: 'Invalid tool' }
 		store.setEditTool(tool as EditTool)
 		return { code: 0 }
 	}

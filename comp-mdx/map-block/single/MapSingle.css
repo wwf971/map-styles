@@ -1,0 +1,191 @@
+/* The panel of a map as one file (MapSinglePanel.jsx): the component running on the left, what it
+   is made as and the file on the right. It takes the height it is given: the code scrolls. */
+
+.map-single-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(280px, 1fr);
+  gap: 20px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  color: #1c2430;
+  font-size: 13px;
+}
+
+.map-single-stage {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* the component at the size its place allows: as wide as the place, or as high (--map-single-aspect
+   is the map's width over its height, said by whoever knows the map) */
+.map-single-preview {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+}
+
+.map-single-preview > .tile-map {
+  width: min(100cqw, calc(100cqh * var(--map-single-aspect, 1.2)));
+  max-width: none !important;
+}
+
+.map-single-readout {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 2.6em;
+  padding: 8px 12px;
+  border: 1px solid #e3ddd0;
+  border-radius: 8px;
+  background: #fbfaf6;
+  line-height: 1.4;
+}
+
+.map-single-readout-name {
+  flex: 0 0 auto;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-single-readout-value {
+  min-width: 0;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.map-single-side {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.map-single-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.map-single-option-label {
+  flex: 0 0 64px;
+}
+
+.map-single-option-label {
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-single-file {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 4px;
+}
+
+.map-single-file-name {
+  font-size: 14px;
+  font-weight: 800;
+  overflow-wrap: anywhere;
+}
+
+.map-single-file-fact {
+  color: #6b7280;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-single-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-single-button {
+  min-height: 32px;
+  padding: 4px 14px;
+  border: 1px solid #cfc8b8;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #1c2430;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.map-single-button:hover {
+  border-color: #1c2430;
+}
+
+.map-single-button.is-primary {
+  border-color: #1c2430;
+  background: #1c2430;
+  color: #ffffff;
+}
+
+.map-single-button.is-primary:hover {
+  background: #2c3848;
+}
+
+.map-single-message {
+  min-width: 6em;
+  color: #2f7d4f;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-single-problem {
+  margin: 0;
+  color: #b42318;
+}
+
+/* the file as text: code, so in the face of code */
+.map-single-code {
+  flex: 1 1 0;
+  min-height: 120px;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid #2a3442;
+  border-radius: 10px;
+  background: #1c2430;
+  color: #e6e9ee;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  line-height: 1.55;
+  tab-size: 2;
+  white-space: pre;
+}
+
+/* a narrow place: one column, as high as what it holds; the preview has the shape of the map */
+@container (max-width: 720px) {
+  .map-single-panel {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .map-single-preview {
+    flex: none;
+    width: 100%;
+    aspect-ratio: var(--map-single-aspect, 1.2);
+  }
+
+  .map-single-code {
+    flex: none;
+    max-height: 340px;
+  }
+}

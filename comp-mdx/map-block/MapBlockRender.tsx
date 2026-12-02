@@ -14,6 +14,8 @@ import {
   type SelectionOperation,
 } from './MapBlockStore'
 import {
+  MAP_BLOCK_NOTE_SIZE_DEFAULT,
+  MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT,
   shapeCellRectGet,
   shapeIsPolygon,
   shapeIsRect,
@@ -24,7 +26,10 @@ import {
   type MapBlockComp,
   type MapBlockData,
   type MapBlockGroup,
+  type MapBlockNote,
+  type MapBlockNoteSymbol,
   type MapBlockShape,
+  type MapBlockStyle,
 } from './MapBlockData'
 import { polygonLabelPointGet } from './MapBlockGeom'
 import './MapBlock.css'
@@ -127,6 +132,12 @@ export type MapBlockRenderConfig = {
   editMultiSelection: EditMultiSelectionState
   editRectCreate?: { isDragging: boolean; cellStart: GridPoint | null; cellCurrent: GridPoint | null }
   editPolygonDraw?: { pointList: GridPoint[]; pointerPoint: GridPoint | null; problem: string }
+  // the notes in the edit mode: the one selected, the one typed in place, the one dragged
+  editNote?: { selectedId: string | null; textEditId: string | null; drag: { isDragging: boolean; noteId: string | null; atCandidate: GridPoint | null } }
+  // the size of the labels in cells, over the map's own (a map shown small: its labels follow it)
+  labelSize?: number
+  // the legend of the styles left out, whatever the map says (a place that draws its own)
+  isLegendHidden?: boolean
 }
 
 type MapBlockRenderProps = {
@@ -139,6 +150,8 @@ type MapBlockRenderProps = {
   onMapContextMenu?: (pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => void
   // a right click on a corner of the selected polygon in the edit mode
   onVertexContextMenu?: (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => void
+  // a right click on a note in the edit mode
+  onNoteContextMenu?: (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => void
 }
 
 const groupColorByIndex = ['teal', 'yellow', 'coral', 'pink', 'violet', 'indigo'] as const
@@ -149,7 +162,7 @@ const selectMoveEmpty = {
   isDropValid: true,
 }
 
-export const MapBlockRender = observer(({ data, config, onEvent, onComponentContextMenu, onComponentDoubleClick, onMapContextMenu, onVertexContextMenu }: MapBlockRenderProps) => {
+export const MapBlockRender = observer(({ data, config, onEvent, onComponentContextMenu, onComponentDoubleClick, onMapContextMenu, onVertexContextMenu, onNoteContextMenu }: MapBlockRenderProps) => {
   const mapRef = useRef<HTMLDivElement | null>(null)
   const suppressNextMapClickRef = useRef(false)
   const suppressMapClickUntilRef = useRef(0)
@@ -178,6 +191,15 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   const isEditToolSelect = editTool === 'select'
   const isRectCreating = config.editRectCreate?.isDragging === true
   const editPointDrag = config.editDrag.point
+  const styleList = data.styleList ?? []
+  const noteList = data.noteList ?? []
+  const styleById = useMemo(() => new Map(styleList.map((style) => [style.id, style])), [styleList])
+  const labelSize = Number(config.labelSize) > 0 ? Number(config.labelSize) : data.view.labelSize
+  // lengths in cells are drawn in units of the map's own width (MapBlock.css: --map-block-cell),
+  // which needs the map to be a container: only a map that has such lengths is made one
+  const isCellScaled = Boolean(labelSize) || styleList.length > 0 || noteList.length > 0
+  const editNote = config.editNote
+  const legendStyleList = config.isLegendHidden !== true && data.view.isLegendShown === true ? styleList.filter((style) => style.label) : []
 
   const getRectPosition = useCallback((range: GridRectRange) => {
     const top = ((range.rowStart - data.grid.rowStart) / rowCount) * 100
@@ -515,8 +537,118 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     event.stopPropagation()
     if (editTool === 'rect') onEvent('beginRectCreateDrag', pointerGridPoint)
     if (editTool === 'polygon') onEvent('addPolygonDrawPoint', { ...pointerGridPoint, isAxisLocked: event.shiftKey })
+    if (editTool === 'note') {
+      suppressNextComponentClick()
+      suppressNextMapClick()
+      onEvent('createNoteAt', pointerGridPoint)
+    }
     return true
   }
+
+  // a press on a note in the edit mode: it is selected, and follows the pointer once the
+  // pointer has moved as far as any drag of the map starts at
+  const beginNotePointer = (note: MapBlockNote, event: ReactPointerEvent<HTMLElement>) => {
+    if (!isEditMode || !isEditToolSelect || event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    onEvent('selectNote', { noteId: note.id })
+    const startGridPoint = getGridPointFromPointer(event)
+    if (!startGridPoint) return
+    const pointerId = event.pointerId
+    const startClientX = event.clientX
+    const startClientY = event.clientY
+    let isActive = false
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerCancel)
+    }
+    function handlePointerMove(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      if (!isActive) {
+        if (Math.hypot(pointerEvent.clientX - startClientX, pointerEvent.clientY - startClientY) < selectGestureDragThresholdPx) return
+        isActive = true
+        onEvent('beginNoteDrag', { noteId: note.id, ...startGridPoint })
+      }
+      pointerEvent.preventDefault()
+      const pointerGridPoint = getGridPointFromPointer(pointerEvent)
+      if (pointerGridPoint) onEvent('updateNoteDrag', pointerGridPoint)
+    }
+    function handlePointerUp(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      if (isActive) {
+        suppressNextMapClick()
+        onEvent('commitNoteDrag', {})
+      }
+      cleanup()
+    }
+    function handlePointerCancel(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      if (isActive) onEvent('cancelNoteDrag', {})
+      cleanup()
+    }
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerCancel)
+  }
+
+  // the notes of the map, over its blocks. read or selected in, a note takes no pointer: a click
+  // on it reaches the block under it. in the edit mode it is selected, dragged, typed in place
+  // (double-click) and has its menu (right-click)
+  const renderNoteLayer = () => {
+    if (noteList.length === 0) return null
+    const isNoteEditable = isEditMode && isEditToolSelect
+    return (
+      <div className={`map-block-note-layer ${isNoteEditable ? 'is-editable' : ''}`}>
+        {noteList.map((note) => {
+          const isDragged = editNote?.drag.isDragging === true && editNote.drag.noteId === note.id && editNote.drag.atCandidate
+          const { top, left } = getPointPosition(isDragged ? editNote!.drag.atCandidate! : note.at)
+          const isSelected = isEditMode && editNote?.selectedId === note.id
+          const isTextEdited = isEditMode && editNote?.textEditId === note.id
+          const style = {
+            top: `${top}%`,
+            left: `${left}%`,
+            color: note.color,
+            '--map-block-note-size': note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT,
+            '--map-block-note-symbol-size': note.symbol ? note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT : 0,
+          } as CSSProperties
+          return (
+            <div
+              key={note.id}
+              className={`map-block-note is-place-${note.place ?? 'right'} ${note.symbol ? 'has-symbol' : ''} ${note.isBold ? 'is-bold' : ''} ${isSelected ? 'is-selected' : ''} ${isDragged ? 'is-dragged' : ''}`}
+              style={style}
+              data-note-id={note.id}
+              onPointerDown={(event) => beginNotePointer(note, event)}
+              onClick={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => {
+                if (!isNoteEditable) return
+                event.preventDefault()
+                event.stopPropagation()
+                onEvent('beginNoteTextEdit', { noteId: note.id })
+              }}
+              onContextMenu={(event) => {
+                if (!isNoteEditable || !onNoteContextMenu) return
+                event.preventDefault()
+                event.stopPropagation()
+                onNoteContextMenu(note, event)
+              }}
+            >
+              {note.symbol ? <NoteSymbol symbol={note.symbol} /> : null}
+              {isTextEdited ? (
+                <NoteTextField
+                  text={note.text}
+                  onCommit={(text) => onEvent('commitNoteTextEdit', { noteId: note.id, text })}
+                  onCancel={() => onEvent('cancelNoteTextEdit', {})}
+                />
+              ) : note.text ? <span className="map-block-note-text">{note.text}</span> : null}
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  const renderLegend = () => <MapBlockLegend styleList={legendStyleList} />
 
   const handleComponentClick = (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
     const now = window.performance.now()
@@ -881,12 +1013,13 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
         {renderGridDisplayRangeControls()}
         <div
           ref={mapRef}
-          className={`map-block-map ${isEditMode ? 'is-edit-mode' : ''} ${isMultiSelecting ? 'is-multi-selecting' : ''} ${isEditMode ? `is-tool-${editTool}` : ''}`}
+          className={`map-block-map ${isEditMode ? 'is-edit-mode' : ''} ${isMultiSelecting ? 'is-multi-selecting' : ''} ${isEditMode ? `is-tool-${editTool}` : ''} ${isCellScaled ? 'is-cell-scaled' : ''} ${labelSize ? 'is-label-scaled' : ''}`}
           style={{
             aspectRatio: mapAspectRatio,
             backgroundColor: config.backgroundColor,
             '--tile-grid-cols': colCount,
             '--tile-grid-rows': rowCount,
+            ...(labelSize ? { '--map-block-label-size': labelSize } : {}),
           } as CSSProperties}
           aria-label={data.label}
           tabIndex={isEditMode ? -1 : undefined}
@@ -913,12 +1046,19 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
             const { top, left, width, height } = getRectPosition(range)
             const group = groupId ? groupById.get(groupId) : null
             const colorValue = typeof group?.color === 'string' ? group.color : undefined
+            // the style of a block, over the color of its group
+            const blockStyle = component.kind === 'block' && component.styleId ? styleById.get(component.styleId) ?? null : null
+            const isLabelVertical = component.kind === 'block' && component.labelDirection === 'vertical'
+            const labelAt = component.kind === 'block' ? component.labelAt ?? null : null
+            const styleLook = blockStyle ? styleLookGet(blockStyle, isPolygon ? 'polygon' : 'rect') : null
             const style = {
               top: `${top}%`,
               left: `${left}%`,
               width: `${width}%`,
               height: `${height}%`,
-              backgroundColor: colorValue,
+              // the fill of its style is over the color of its group
+              backgroundColor: blockStyle?.fill ? undefined : colorValue,
+              ...(styleLook?.style ?? {}),
               ...(isPolygon ? { clipPath: polygonClipPathGet(component.shape) } : {}),
             } as CSSProperties
             const label = config.renderComponentLabel?.(component) ?? component.label
@@ -927,7 +1067,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
               <button
                 key={component.id}
                 type="button"
-                className={`map-block-map-component map-block-render-${component.kind} ${colorClassName ?? ''} ${isPolygon ? 'is-shape-polygon' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''}`}
+                className={`map-block-map-component map-block-render-${component.kind} ${colorClassName ?? ''} ${isPolygon ? 'is-shape-polygon' : ''} ${styleLook ? `has-style ${styleLook.className}` : ''} ${isLabelVertical ? 'is-label-vertical' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''}`}
                 style={style}
                 aria-pressed={isEditMode ? isEditSelected || isEditMultiSelected : isSelectedFinal}
                 disabled={isDisabled}
@@ -948,15 +1088,16 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
                   onComponentDoubleClick(component, event)
                 }}
               >
-                {isPolygon ? <PolygonShapeOutline shape={component.shape} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} /> : null}
-                {isPolygon ? (
-                  <span className="map-block-shape-label" style={polygonLabelStyleGet(component.shape, range)}>{label}</span>
+                {isPolygon ? <PolygonShapeOutline shape={component.shape} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} style={blockStyle} /> : null}
+                {isPolygon || labelAt ? (
+                  <span className="map-block-shape-label" style={labelAt ? labelAtStyleGet(labelAt, range) : polygonLabelStyleGet(component.shape, range)}>{label}</span>
                 ) : (
                   <span>{label}</span>
                 )}
               </button>
             )
           })}
+          {renderNoteLayer()}
           {renderMoveGhost()}
           {renderMultiMoveBoundingBox()}
           {renderMultiSelectionRectangle()}
@@ -966,6 +1107,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
           {renderPolygonDraw()}
         </div>
       </div>
+      {renderLegend()}
     </section>
   )
 })
@@ -973,16 +1115,135 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
 // the border of a polygon block, drawn over its fill (the fill is the button itself, cut to the
 // polygon by clip-path, which also limits the pointer to the polygon). the stroke is centered on
 // the outline, so half of it is cut away: what remains reads as the border of a rectangle
-const PolygonShapeOutline = ({ shape, range, isSelectedFinal, isSelectedDirect }: { shape: MapBlockShape; range: GridRectRange; isSelectedFinal: boolean; isSelectedDirect: boolean }) => {
+const PolygonShapeOutline = ({ shape, range, isSelectedFinal, isSelectedDirect, style = null }: { shape: MapBlockShape; range: GridRectRange; isSelectedFinal: boolean; isSelectedDirect: boolean; style?: MapBlockStyle | null }) => {
   if (!shapeIsPolygon(shape)) return null
   const pointsText = svgPointsText(shape.pointList)
   const labelPoint = polygonLabelPointGet(shape.pointList)
   return (
     <svg className="map-block-shape-outline" viewBox={`${range.colStart} ${range.rowStart} ${range.colEnd - range.colStart + 1} ${range.rowEnd - range.rowStart + 1}`} preserveAspectRatio="none" aria-hidden>
       {isSelectedFinal ? <polygon className="map-block-shape-ring-selected" points={pointsText} vectorEffect="non-scaling-stroke" /> : null}
-      <polygon className="map-block-shape-ring" points={pointsText} vectorEffect="non-scaling-stroke" />
+      <polygon className={`map-block-shape-ring ${style ? polygonRingClassGet(style) : ''}`} points={pointsText} vectorEffect="non-scaling-stroke" />
       {isSelectedDirect ? <circle className="map-block-shape-dot" cx={labelPoint[1] + 0.3} cy={labelPoint[0] + 0.3} r={0.07} /> : null}
     </svg>
+  )
+}
+
+// ---------- styles and notes (doc/map-block-style.md) ----------
+
+// the legend: the styles that say what they mean, each with a swatch drawn in it. the render draws
+// it under a map that asks for one; a place that hides it there may draw it where it has room
+export const MapBlockLegend = ({ styleList, className = '' }: { styleList: readonly MapBlockStyle[]; className?: string }) => {
+  const styleShownList = styleList.filter((style) => style.label)
+  if (styleShownList.length === 0) return null
+  return (
+    <ul className={`map-block-legend ${className}`} aria-label="Legend">
+      {styleShownList.map((style) => {
+        const look = styleLookGet(style, 'swatch')
+        return (
+          <li key={style.id} className="map-block-legend-item">
+            <span className={`map-block-legend-swatch ${look.className}`} style={look.style} aria-hidden />
+            <span className="map-block-legend-label">{style.label}</span>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+// a length in cells as a css length: --map-block-cell is the width of one cell (MapBlock.css)
+function cellLengthCss(cells: number) {
+  return `calc(var(--map-block-cell) * ${cells})`
+}
+
+// What a style says, for a block or for the swatch of the legend: its values as custom
+// properties, and one class per value it says (MapBlock.css: .map-block-style-…), which applies
+// that property. A class is weaker than the rules of a state (under the pointer, selected), so a
+// styled block still shows its state; a value the style does not say has no class, and the block
+// is drawn there as without a style. A polygon's border is the svg ring over it: the ring reads
+// the same properties (polygonRingClassGet).
+function styleLookGet(style: MapBlockStyle, target: 'rect' | 'polygon' | 'swatch'): { className: string; style: CSSProperties } {
+  const css: Record<string, string | number> = {}
+  const classList: string[] = []
+  const say = (name: string, variable: string, value: string | number | undefined) => {
+    if (value === undefined || value === '') return
+    css[variable] = value
+    classList.push(`map-block-style-${name}`)
+  }
+  say('fill', '--map-block-style-fill', style.fill)
+  say('text', '--map-block-style-text', style.textColor)
+  if (target !== 'swatch') say('text-size', '--map-block-style-text-size', style.textSize)
+  if (target === 'polygon') {
+    // read by the ring inside the block
+    if (style.border) css['--map-block-style-border'] = style.border
+    if (style.borderWidth) css['--map-block-style-border-width'] = style.borderWidth
+  } else {
+    say('border', '--map-block-style-border', style.border)
+    say('line', '--map-block-style-line', style.borderLine)
+    if (target === 'rect') {
+      say('border-width', '--map-block-style-border-width', style.borderWidth)
+      say('radius', '--map-block-style-radius', style.radius)
+    } else if (style.radius) classList.push('is-round')
+  }
+  if (style.pattern) Object.assign(css, patternCssGet(style.pattern, style.patternColor ?? '#64748b', target === 'swatch' ? '18px' : 'var(--map-block-cell)'))
+  return { className: classList.join(' '), style: css as CSSProperties }
+}
+
+// lines or dots over the fill, their pitch a part of a cell
+function patternCssGet(pattern: NonNullable<MapBlockStyle['pattern']>, color: string, unit: string): Record<string, string> {
+  const line = `calc(${unit} * 0.045)`
+  const pitch = `calc(${unit} * 0.2)`
+  const stripe = (angle: string) => `repeating-linear-gradient(${angle}, ${color} 0 ${line}, transparent ${line} ${pitch})`
+  if (pattern === 'hatch') return { backgroundImage: stripe('-45deg') }
+  if (pattern === 'cross') return { backgroundImage: `${stripe('-45deg')}, ${stripe('45deg')}` }
+  return { backgroundImage: `radial-gradient(circle, ${color} calc(${unit} * 0.05), transparent calc(${unit} * 0.06))`, backgroundSize: `calc(${unit} * 0.25) calc(${unit} * 0.25)` }
+}
+
+// the classes of the ring of a styled polygon: which of the block's properties it draws
+function polygonRingClassGet(style: MapBlockStyle) {
+  return [
+    style.border ? 'map-block-style-ring-border' : '',
+    style.borderWidth ? 'map-block-style-ring-width' : '',
+    style.borderLine ? `map-block-style-ring-${style.borderLine}` : '',
+  ].filter(Boolean).join(' ')
+}
+
+// the mark of a note, drawn in the color of the note at the point it stands at
+const NoteSymbol = ({ symbol }: { symbol: MapBlockNoteSymbol }) => (
+  <svg className="map-block-note-symbol" viewBox="0 0 24 24" aria-hidden>
+    {symbol === 'cross' ? <path d="M4 4 20 20M20 4 4 20" /> : null}
+    {symbol === 'circle' ? <circle cx="12" cy="12" r="8.5" /> : null}
+    {symbol === 'dot' ? <circle className="is-filled" cx="12" cy="12" r="6" /> : null}
+    {symbol === 'check' ? <path d="M4 13 10 19 20 5" /> : null}
+  </svg>
+)
+
+// the words of a note typed where they stand: Enter and leaving the field keep them, Esc gives up
+const NoteTextField = ({ text, onCommit, onCancel }: { text: string; onCommit: (text: string) => void; onCancel: () => void }) => {
+  const isDoneRef = useRef(false)
+  return (
+    <input
+      className="map-block-note-field"
+      defaultValue={text}
+      autoFocus
+      size={Math.max(4, text.length + 2)}
+      aria-label="The words of the note"
+      onFocus={(event) => event.currentTarget.select()}
+      onPointerDown={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation()
+        if (event.key === 'Enter') {
+          isDoneRef.current = true
+          onCommit(event.currentTarget.value)
+        } else if (event.key === 'Escape') {
+          isDoneRef.current = true
+          onCancel()
+        }
+      }}
+      onBlur={(event) => {
+        if (!isDoneRef.current) onCommit(event.currentTarget.value)
+      }}
+    />
   )
 }
 
@@ -1030,6 +1291,14 @@ function polygonClipPathGet(shape: MapBlockShape) {
   const height = range.rowEnd - range.rowStart + 1
   const pointTextList = shape.pointList.map(([row, col]) => `${(((col - range.colStart) / width) * 100).toFixed(4)}% ${(((row - range.rowStart) / height) * 100).toFixed(4)}%`)
   return `polygon(${pointTextList.join(', ')})`
+}
+
+// the label of a block at the point the block names, in percent of its box
+function labelAtStyleGet([row, col]: GridPoint, range: GridRectRange): CSSProperties {
+  return {
+    top: `${((row - range.rowStart) / (range.rowEnd - range.rowStart + 1)) * 100}%`,
+    left: `${((col - range.colStart) / (range.colEnd - range.colStart + 1)) * 100}%`,
+  }
 }
 
 // the label of a polygon at a point inside it, not at the middle of its box

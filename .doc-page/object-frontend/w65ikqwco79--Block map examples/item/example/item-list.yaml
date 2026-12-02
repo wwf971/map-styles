@@ -13,3 +13,9 @@ assetList:
     name: 日本都道府県タイルマップ
     pathList:
       - /example/map/jp-prefecture
+  - key: cn-transit
+    kind: map
+    itemId: w72klwxgkih
+    name: 240時間トランジットビザ免除で行ける地域
+    pathList:
+      - /example/map/cn-transit

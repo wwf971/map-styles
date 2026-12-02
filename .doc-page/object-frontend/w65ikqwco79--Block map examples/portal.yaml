@@ -1,0 +1,117 @@
+# What this object provides beside its type (react-doc: main/doc_page_impl_portal.md): the portal
+# Showcase, the home page of the package (doc/map-styles-showcase.md), which only this object has.
+# What the page shows is its parameter: the head, and the topics with the demonstrations passing
+# by under each (comp-mdx/portal/showcase/showcase-plan.js reads it). A demonstration names a map
+# of this object, or of the object it says (object).
+portalList:
+  - id: showcase
+    label: map-styles
+    description: the home page of the package, its maps, its components and its editor as demonstrations passing by
+    color: "#1c2430"
+    comp: MapStylesShowcase
+    param:
+      title: Maps drawn in styles of their own
+      text: Tile maps of places, kept as plain data. Show one, select in it, take it home as a single file, or draw your own.
+      linkList:
+        - { label: GitHub, url: "https://github.com/wwf971/map-styles" }
+      topicList:
+        # the maps the package holds: areas at more than one unit, a unit in more than one drawing
+        - id: map
+          label: Maps
+          title: An atlas of ready-made maps.
+          text: Areas at more than one unit, and a unit in more than one drawing. Each is a grid, shapes and names, nothing else.
+          demoList:
+            - id: jp-prefecture
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-prefecture
+              title: Japan by prefecture
+              text: Blocks of one or two cells that follow the outline of the country.
+            - id: jp-square
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-prefecture-square
+              title: The same, as squares
+              text: Every prefecture one square, so that none outweighs another.
+            - id: jp-wide
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-prefecture-wide
+              title: The same, with more sea
+              text: A wider grid that keeps the islands apart.
+            - id: jp-region
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-region
+              title: Japan by region
+              text: The same country at a coarser unit, eight blocks in all.
+            - id: jp-kanto
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-kanto
+              title: Kanto, closer
+              text: One region as polygons. The long Tokyo, the boot of Chiba.
+            - id: jp-tokyo-ward
+              kind: map
+              object: frontend:w65il1ops1t
+              map: jp-tokyo-ward
+              title: Tokyo by ward
+              text: One prefecture by its municipalities, each block with its code.
+        # what works at once: a map as one file, and the selector of Japanese areas
+        - id: component
+          label: Components
+          title: One file, and it works.
+          text: Any map as a React component in a single file, the map, its look and the code together. A plain map or a selector, its state in React or in a MobX store.
+          demoList:
+            - id: select
+              kind: component
+              object: frontend:w65il1ops1t
+              map: jp-prefecture-square
+              component: select
+              state: react
+              title: A prefecture selector in one file
+              text: Press a prefecture, press a region to take all of it, or drag a box. It imports React and nothing else.
+            - id: select-mobx
+              kind: component
+              object: frontend:w65il1ops1t
+              map: jp-prefecture
+              component: select
+              state: mobx
+              title: The same over a MobX store
+              text: The selection lives in a store. The map follows it, and so does anything else that observes it.
+            - id: view
+              kind: component
+              map: cn-transit
+              component: view
+              state: react
+              title: Just the map
+              text: A styled map shown as it is, its notes and its legend included.
+            - id: area-selector
+              kind: mode
+              object: frontend:w65il1ops1t
+              mode: selector
+              title: The Japanese area selector
+              text: Regions, prefectures and 1917 municipalities chosen together, as a document places it.
+        # the environment: what a map may hold, and the editor that draws it
+        - id: studio
+          label: Studio
+          title: Draw your own, in the page.
+          text: Rectangles and polygons on a grid, styles that carry a meaning, notes and marks, a legend. None of it is an image.
+          demoList:
+            - id: thematic
+              kind: map
+              map: cn-transit
+              interaction: display
+              title: A thematic map
+              text: Drawn after a hand-made slide. A style for each meaning, notes for the exceptions, marks on the border crossings, and one block in a look of its own.
+            - id: shape
+              kind: map
+              map: shapes
+              title: Any shape on the grid
+              text: Rectangles, polygons along the grid lines and across them, and groups that color their blocks.
+            - id: editor
+              kind: editor
+              map: cn-transit
+              mapList: [shapes]
+              title: Try the editor
+              text: Move a block, reshape a polygon, add a note, change a style. It works on a copy in your browser, and nothing is saved.

@@ -16,12 +16,16 @@ sidePanelById:
               - doc: ~map-styles/doc/map-block-data.md
               - doc: ~map-styles/doc/map-block-select.md
               - doc: ~map-styles/doc/map-block-edit.md
+              - doc: ~map-styles/doc/map-block-style.md
+              - doc: ~map-styles/doc/map-block-single.md
+              - doc: ~map-styles/doc/map-block-atlas.md
           - id: shikuchoson
             text: Japanese areas
             doc: ~map-styles/comp-mdx/shikuchoson/comp-shikuchoson.md
             defaultOpen: true
             children:
               - doc: ~map-styles/doc/shikuchoson.md
+          - doc: ~map-styles/doc/map-styles-showcase.md
           # the playground: a document git ignores, made from .doc-page/playground/map-block.md; its
           # item stays while the document does not exist, and opens a page offering to create it
           - id: map-block-playground

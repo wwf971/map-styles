@@ -37,7 +37,16 @@ type MapBlockCompBase = {
   metadata?: Record<string, unknown>
 }
 
-export type MapBlockBlock = MapBlockCompBase & { kind: 'block' }
+export type MapBlockBlock = MapBlockCompBase & {
+  kind: 'block'
+  // the style it is drawn in (styleList); absent, the color of its group
+  styleId?: string
+  // its label written downward, a letter under a letter (a tall narrow block); absent, across
+  labelDirection?: 'vertical'
+  // the point its label is centered on, where the middle of the block is taken by something
+  // lying over it (a city drawn on its province); absent, the middle
+  labelAt?: GridPoint
+}
 export type MapBlockGroup = MapBlockCompBase & {
   kind: 'group'
   childIdList: string[]
@@ -54,14 +63,84 @@ export type MapBlockView = {
   mapWidthMax: number
   backgroundColor: string
   groupGreyedIdList: string[]
+  // the size of the labels in cells (0.4: four tenths of a cell's width), so that they grow and
+  // shrink with the map; absent, the size the labels always had, which follows the window
+  labelSize?: number
+  // the styles that have a label listed under the map, each with a swatch drawn in it
+  isLegendShown?: boolean
+}
+
+// How a block is drawn (doc/map-block-style.md): a look with a name, which a map keeps once
+// and its blocks refer to. Every length is in cells (the width of one cell is 1), so a style
+// looks the same at any size of the map. What a style does not say is drawn as without it.
+export const MAP_BLOCK_STYLE_LINE_LIST = ['solid', 'dashed', 'dotted'] as const
+export const MAP_BLOCK_STYLE_PATTERN_LIST = ['hatch', 'cross', 'dots'] as const
+export type MapBlockStyleLine = typeof MAP_BLOCK_STYLE_LINE_LIST[number]
+export type MapBlockStylePattern = typeof MAP_BLOCK_STYLE_PATTERN_LIST[number]
+
+export type MapBlockStyle = {
+  id: string
+  // what the style means, said in the legend (不可, 一部のみ); empty, the legend leaves it out
+  label: string
+  fill?: string
+  border?: string
+  borderWidth?: number
+  borderLine?: MapBlockStyleLine
+  // the corners rounded, by this much of a cell
+  radius?: number
+  textColor?: string
+  textSize?: number
+  // lines or dots drawn over the fill, in patternColor
+  pattern?: MapBlockStylePattern
+  patternColor?: string
+}
+
+// A note (doc/map-block-style.md#notes): words standing at a point of the map, with or without
+// a mark at that point (a cross on a border crossing). A note is no block: it is neither
+// selected nor in a group, and it lies over the blocks.
+export const MAP_BLOCK_NOTE_SYMBOL_LIST = ['cross', 'circle', 'dot', 'check'] as const
+export const MAP_BLOCK_NOTE_PLACE_LIST = ['right', 'left', 'above', 'below', 'center'] as const
+export type MapBlockNoteSymbol = typeof MAP_BLOCK_NOTE_SYMBOL_LIST[number]
+export type MapBlockNotePlace = typeof MAP_BLOCK_NOTE_PLACE_LIST[number]
+
+export type MapBlockNote = {
+  id: string
+  text: string
+  // the point it stands at, on the grid lines and between them ([3.5, 2] is the left edge of
+  // the middle of row 3)
+  at: GridPoint
+  // where its words are from the point; absent, right of it
+  place?: MapBlockNotePlace
+  // the mark drawn on the point; absent, the words only
+  symbol?: MapBlockNoteSymbol
+  color?: string
+  // the size of the words and of the mark, in cells
+  size?: number
+  symbolSize?: number
+  isBold?: boolean
+}
+
+// what a map is a map of (doc/map-block-data.md#the-subject-of-a-map): maps of the same area
+// and unit are variants of one another, ways of drawing the same thing
+export type MapBlockSubject = {
+  // the area mapped, by a code of the author's (jp, jp/kanto)
+  area: string
+  // what one block is (prefecture, region, ward)
+  unit: string
+  // which way of drawing it this map is (tile, square, wide)
+  variant: string
 }
 
 export type MapBlockData = {
   formatVersion: typeof MAP_BLOCK_FORMAT_VERSION
   label: string
+  description?: string
+  subject?: MapBlockSubject
   grid: MapBlockGrid
   view: MapBlockView
+  styleList?: MapBlockStyle[]
   compList: MapBlockComp[]
+  noteList?: MapBlockNote[]
 }
 
 export type MapBlockTextFormat = 'tight' | 'pretty'
@@ -74,6 +153,10 @@ export const MAP_BLOCK_VIEW_DEFAULT: MapBlockView = {
 
 export const MAP_BLOCK_MAP_WIDTH_MIN = 360
 export const MAP_BLOCK_MAP_WIDTH_MAX = 980
+// the lengths of a style and of a note, in cells
+export const MAP_BLOCK_LENGTH_MAX = 8
+export const MAP_BLOCK_NOTE_SIZE_DEFAULT = 0.3
+export const MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT = 0.5
 
 // ---------- reading a map ----------
 
@@ -86,9 +169,18 @@ export function mapBlockDataNormalize(dataRaw: unknown): MapBlockData {
   const view = (data.view ?? {}) as Partial<MapBlockView>
   const rowStart = numberInt(grid.rowStart, 1)
   const colStart = numberInt(grid.colStart, 1)
+  const styleList = listUniqueById((Array.isArray(data.styleList) ? data.styleList : []).map(styleNormalize))
+  const styleIdSet = new Set(styleList.map((style) => style.id))
+  const noteList = listUniqueById((Array.isArray(data.noteList) ? data.noteList : []).map(noteNormalize))
+  const subject = subjectNormalize(data.subject)
+  const labelSize = lengthNormalize(view.labelSize)
+  // the keys in the order of the text; one that is absent is not written, so a map without
+  // styles and notes reads and writes as it always did
   return {
     formatVersion: MAP_BLOCK_FORMAT_VERSION,
     label: String(data.label ?? ''),
+    ...(typeof data.description === 'string' && data.description ? { description: data.description } : {}),
+    ...(subject ? { subject } : {}),
     grid: {
       rowStart,
       rowEnd: Math.max(rowStart, numberInt(grid.rowEnd, rowStart)),
@@ -103,9 +195,100 @@ export function mapBlockDataNormalize(dataRaw: unknown): MapBlockData {
       mapWidthMax: Math.max(MAP_BLOCK_MAP_WIDTH_MIN, Math.min(MAP_BLOCK_MAP_WIDTH_MAX, Math.round(Number(view.mapWidthMax) || MAP_BLOCK_VIEW_DEFAULT.mapWidthMax))),
       backgroundColor: colorValueNormalize(view.backgroundColor, MAP_BLOCK_VIEW_DEFAULT.backgroundColor),
       groupGreyedIdList: Array.isArray(view.groupGreyedIdList) ? view.groupGreyedIdList.map(String) : [],
+      ...(labelSize !== undefined ? { labelSize } : {}),
+      ...(view.isLegendShown === true ? { isLegendShown: true } : {}),
     },
-    compList: (Array.isArray(data.compList) ? data.compList : []).map(compNormalize).filter((comp): comp is MapBlockComp => comp !== null),
+    ...(styleList.length > 0 ? { styleList } : {}),
+    compList: (Array.isArray(data.compList) ? data.compList : [])
+      .map((compRaw: unknown) => compNormalize(compRaw, styleIdSet))
+      .filter((comp: MapBlockComp | null): comp is MapBlockComp => comp !== null),
+    ...(noteList.length > 0 ? { noteList } : {}),
   }
+}
+
+// a length in cells: a positive number up to MAP_BLOCK_LENGTH_MAX, or nothing
+function lengthNormalize(valueRaw: unknown): number | undefined {
+  const value = Number(valueRaw)
+  if (valueRaw === undefined || valueRaw === null || valueRaw === '' || !Number.isFinite(value) || value <= 0) return undefined
+  return Math.min(MAP_BLOCK_LENGTH_MAX, Math.round(value * 1000) / 1000)
+}
+
+function pointOptionalNormalize(pointRaw: unknown): GridPoint | null {
+  if (!Array.isArray(pointRaw) || pointRaw.length < 2) return null
+  const row = Number(pointRaw[0])
+  const col = Number(pointRaw[1])
+  return Number.isFinite(row) && Number.isFinite(col) ? [row, col] : null
+}
+
+function colorOptionalNormalize(valueRaw: unknown): string | undefined {
+  const value = colorValueNormalize(valueRaw, '')
+  return value || undefined
+}
+
+function listUniqueById<Item extends { id: string }>(list: (Item | null)[]): Item[] {
+  const idSet = new Set<string>()
+  return list.filter((item): item is Item => {
+    if (!item || idSet.has(item.id)) return false
+    idSet.add(item.id)
+    return true
+  })
+}
+
+export function styleNormalize(styleRaw: any): MapBlockStyle | null {
+  if (!styleRaw || typeof styleRaw !== 'object') return null
+  const id = String(styleRaw.id ?? '')
+  if (!id) return null
+  const fill = colorOptionalNormalize(styleRaw.fill)
+  const border = colorOptionalNormalize(styleRaw.border)
+  const borderWidth = lengthNormalize(styleRaw.borderWidth)
+  const radius = lengthNormalize(styleRaw.radius)
+  const textColor = colorOptionalNormalize(styleRaw.textColor)
+  const textSize = lengthNormalize(styleRaw.textSize)
+  const patternColor = colorOptionalNormalize(styleRaw.patternColor)
+  return {
+    id,
+    label: String(styleRaw.label ?? ''),
+    ...(fill ? { fill } : {}),
+    ...(border ? { border } : {}),
+    ...(borderWidth !== undefined ? { borderWidth } : {}),
+    ...(MAP_BLOCK_STYLE_LINE_LIST.includes(styleRaw.borderLine) && styleRaw.borderLine !== 'solid' ? { borderLine: styleRaw.borderLine } : {}),
+    ...(radius !== undefined ? { radius } : {}),
+    ...(textColor ? { textColor } : {}),
+    ...(textSize !== undefined ? { textSize } : {}),
+    ...(MAP_BLOCK_STYLE_PATTERN_LIST.includes(styleRaw.pattern) ? { pattern: styleRaw.pattern } : {}),
+    ...(patternColor ? { patternColor } : {}),
+  }
+}
+
+export function noteNormalize(noteRaw: any): MapBlockNote | null {
+  if (!noteRaw || typeof noteRaw !== 'object') return null
+  const id = String(noteRaw.id ?? '')
+  if (!id || !Array.isArray(noteRaw.at) || noteRaw.at.length < 2) return null
+  const row = Number(noteRaw.at[0])
+  const col = Number(noteRaw.at[1])
+  if (!Number.isFinite(row) || !Number.isFinite(col)) return null
+  const color = colorOptionalNormalize(noteRaw.color)
+  const size = lengthNormalize(noteRaw.size)
+  const symbolSize = lengthNormalize(noteRaw.symbolSize)
+  return {
+    id,
+    text: String(noteRaw.text ?? ''),
+    at: [row, col],
+    ...(MAP_BLOCK_NOTE_PLACE_LIST.includes(noteRaw.place) && noteRaw.place !== 'right' ? { place: noteRaw.place } : {}),
+    ...(MAP_BLOCK_NOTE_SYMBOL_LIST.includes(noteRaw.symbol) ? { symbol: noteRaw.symbol } : {}),
+    ...(color ? { color } : {}),
+    ...(size !== undefined ? { size } : {}),
+    ...(symbolSize !== undefined ? { symbolSize } : {}),
+    ...(noteRaw.isBold === true ? { isBold: true } : {}),
+  }
+}
+
+function subjectNormalize(subjectRaw: any): MapBlockSubject | null {
+  if (!subjectRaw || typeof subjectRaw !== 'object') return null
+  const area = String(subjectRaw.area ?? '').trim()
+  const unit = String(subjectRaw.unit ?? '').trim()
+  if (!area || !unit) return null
+  return { area, unit, variant: String(subjectRaw.variant ?? '').trim() }
 }
 
 export function colorValueNormalize(valueRaw: unknown, fallback: string) {
@@ -114,7 +297,7 @@ export function colorValueNormalize(valueRaw: unknown, fallback: string) {
   return fallback
 }
 
-function compNormalize(compRaw: any): MapBlockComp | null {
+function compNormalize(compRaw: any, styleIdSet: ReadonlySet<string> = new Set()): MapBlockComp | null {
   if (!compRaw || typeof compRaw !== 'object') return null
   const shape = shapeNormalize(compRaw.shape)
   if (!shape) return null
@@ -134,7 +317,17 @@ function compNormalize(compRaw: any): MapBlockComp | null {
       ...metadata,
     }
   }
-  return { id, kind: 'block', label, shape, ...metadata }
+  // a block naming a style the map has not is drawn as without one, and the name is let go
+  return {
+    id,
+    kind: 'block',
+    label,
+    shape,
+    ...(typeof compRaw.styleId === 'string' && styleIdSet.has(compRaw.styleId) ? { styleId: compRaw.styleId } : {}),
+    ...(compRaw.labelDirection === 'vertical' ? { labelDirection: 'vertical' as const } : {}),
+    ...(pointOptionalNormalize(compRaw.labelAt) ? { labelAt: pointOptionalNormalize(compRaw.labelAt)! } : {}),
+    ...metadata,
+  }
 }
 
 function shapeNormalize(shapeRaw: any): MapBlockShape | null {
@@ -163,16 +356,24 @@ function shapeNormalize(shapeRaw: any): MapBlockShape | null {
 // "pretty" is the usual indented json
 export function mapBlockDataTextBuild(data: MapBlockData, format: MapBlockTextFormat = 'tight') {
   if (format === 'pretty') return JSON.stringify(data, null, 2)
-  const compLineList = data.compList.map((component) => `    ${JSON.stringify(component)}`)
+  // a list of things, one per line; the last list of the map closes without a comma
+  const listBuild = (key: string, list: readonly unknown[], isLast: boolean) => [
+    `  ${JSON.stringify(key)}: [`,
+    `${list.map((item) => `    ${JSON.stringify(item)}`).join(',\n')}`,
+    isLast ? '  ]' : '  ],',
+  ]
+  const noteList = data.noteList ?? []
   return [
     '{',
     `  "formatVersion": ${JSON.stringify(data.formatVersion)},`,
     `  "label": ${JSON.stringify(data.label)},`,
+    ...(data.description ? [`  "description": ${JSON.stringify(data.description)},`] : []),
+    ...(data.subject ? [`  "subject": ${JSON.stringify(data.subject)},`] : []),
     `  "grid": ${JSON.stringify(data.grid)},`,
     `  "view": ${JSON.stringify(data.view)},`,
-    '  "compList": [',
-    `${compLineList.join(',\n')}`,
-    '  ]',
+    ...(data.styleList?.length ? listBuild('styleList', data.styleList, false) : []),
+    ...listBuild('compList', data.compList, noteList.length === 0),
+    ...(noteList.length ? listBuild('noteList', noteList, true) : []),
     '}',
   ].join('\n')
 }
@@ -268,6 +469,11 @@ export function shapePolygonToRect(shape: MapBlockShape): MapBlockShapeRect | nu
 export function shapeClone(shape: MapBlockShape): MapBlockShape {
   if (shapeIsPolygon(shape)) return { type: 'polygon', pointList: shape.pointList.map(([row, col]) => [row, col]) }
   return { ...shape }
+}
+
+// the point of a block's label moved with the block: after a move, after a change of density
+export function compLabelAtMap(component: MapBlockComp, map: (point: GridPoint) => GridPoint) {
+  if (component.kind === 'block' && component.labelAt) component.labelAt = map(component.labelAt)
 }
 
 export function shapeShift(shape: MapBlockShape, rowDelta: number, colDelta: number): MapBlockShape {

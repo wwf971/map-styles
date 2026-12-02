@@ -5,15 +5,19 @@
   "type": "module",
   "description": "A react-doc package (doc-package.yaml is its config). Not an npm package; this file marks its .js modules as ES modules for node (tests) and names what its components import.",
   "scripts": {
-    "test": "node --import tsx --test comp-mdx/map-block/MapBlockGeom.test.ts comp-mdx/map-block/MapBlockData.test.ts comp-mdx/map-block/MapBlockStore.test.ts"
+    "test": "node --import tsx --test comp-mdx/map-block/MapBlockGeom.test.ts comp-mdx/map-block/MapBlockData.test.ts comp-mdx/map-block/MapBlockStore.test.ts comp-mdx/map-block/MapBlockStoreLook.test.ts comp-mdx/map-block/single/map-single-build.test.js comp-mdx/shikuchoson/ShikuchosonStack.test.js comp-mdx/shikuchoson/ShikuchosonContentsTree.test.js comp-mdx/portal/showcase/showcase-plan.test.js"
   },
   "dependencies": {
     "@wwf971/react-comp-misc": "*",
     "mobx": "^6.13.0",
     "mobx-react-lite": "^4.1.0",
-    "rbush": "^4.0.1"
+    "rbush": "^4.0.1",
+    "yaml": "^2.8.0"
   },
   "devDependencies": {
+    "esbuild": "^0.25.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "tsx": "^4.19.0"
   }
 }

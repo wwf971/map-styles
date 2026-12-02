@@ -4,9 +4,20 @@
 # design: react-doc main/doc_page_impl_package.md#a-package-as-a-doc-page
 docEntry:
   title: map-styles
+  # what "/" opens: built or served alone, the item Japanese areas of the side panel (named by
+  # its path there); listed in a workspace, the workspace decides, and homeDoc is read if it names
+  # none (react-doc main/doc_page_impl_side_panel.md#the-home-of-the-page)
   homeDoc: ~map-styles/doc/README.md
+  homeItem: Japanese areas
 source:
   file: ./source.yaml
 sidePanelById:
   main:
     file: ./side-panel.yaml
+# the config of this doc page, applied where it is the main one (served alone, or built: the page
+# published on GitHub Pages). The address of the site opens the portal Showcase of the object
+# Block map examples (doc/map-styles-showcase.md), the home page of the package; a link to a
+# document still opens the document, and the bar of the home page leads to the documents
+# (react-doc: main/doc_page_impl_portal.md#the-address)
+config:
+  PortalDefault: frontend:w65ikqwco79/showcase

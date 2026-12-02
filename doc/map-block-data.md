@@ -25,9 +25,15 @@ One map is one json object (`MapBlockData.ts`). It is what a map asset holds, wh
 | --- | --- |
 | `formatVersion` | 2. A map without it, in the shape of the first version, is converted when read ([below](#the-first-version)) |
 | `label` | what the map says of itself: the title of the editor, the label of its box for a screen reader |
+| `description` | optional: a sentence on what the map is and what it is for |
+| `subject` | optional: what it is a map of ([below](#the-subject-of-a-map)) |
 | `grid` | the cells shown: rows `rowStart`..`rowEnd`, columns `colStart`..`colEnd` (both ends included), and the shape of one cell (`cellAspectRatio`, its width and height relative to each other) |
-| `view` | how the map is shown: the largest width of its box in px (`mapWidthMax`, 360 to 980), its background, the groups greyed out (`groupGreyedIdList`: drawn faded and not clickable, with their blocks) |
+| `view` | how the map is shown: the largest width of its box in px (`mapWidthMax`, 360 to 980), its background, the groups greyed out (`groupGreyedIdList`: drawn faded and not clickable, with their blocks); optional, the size of its labels in cells (`labelSize`) and its legend (`isLegendShown`) ([Styles and notes](map-block-style.md)) |
+| `styleList` | optional: the styles of the map, looks with a name that blocks refer to ([Styles](map-block-style.md#styles)) |
 | `compList` | the components, in the order they are drawn (a later one lies over an earlier one) |
+| `noteList` | optional: the notes of the map, words and marks at points of it ([Notes](map-block-style.md#notes)) |
+
+**What is optional is not written when it is absent.** A map without styles, notes, a subject or a label size has none of these keys, in its data as in its text, so the maps made before they existed read and write to the same bytes.
 
 A component:
 
@@ -39,7 +45,18 @@ A component:
 | `shape` | a rectangle or a polygon ([Shapes](#shapes)) |
 | `childIdList` | of a group: its blocks. A block belongs to one group at most |
 | `color` | of a group: the color of its blocks (`#rrggbb` or `#rrggbbaa`); absent, a color of the palette by the order of the groups |
+| `styleId` | of a block, optional: the style it is drawn in, over the color of its group. A block naming a style the map has not is read without it |
+| `labelDirection` | of a block, optional: `vertical`, its label written downward |
+| `labelAt` | of a block, optional: the point its label is centered on, `[row, col]`; absent, the middle of a rectangle, a point inside a polygon |
 | `metadata` | optional, free: what an application keeps on a component, which the map never reads |
+
+## The subject of a map
+
+```json
+"subject": { "area": "jp", "unit": "prefecture", "variant": "square" }
+```
+
+What the map is a map of: the `area` mapped (a code of the author's: `jp`, `jp/kanto`), the `unit` one block is (`prefecture`, `ward`), and which way of drawing it this map is (`variant`: `tile`, `square`). Maps of the same area and unit are **variants** of one another, ways of drawing the same thing. The map says it itself, so the relation holds wherever the map lies and whatever it is named ([The maps of the package](map-block-atlas.md#the-subject-of-a-map)). A subject without an area or a unit is none.
 
 ## Coordinates
 
@@ -88,7 +105,7 @@ A polygon that is an axis-aligned rectangle can become a rectangle again (the me
 
 ## The text
 
-A map asset holds the map as **tight** json: the map's own keys one per line, then one line per component. It reads well in a diff, where a moved block is one changed line:
+A map asset holds the map as **tight** json: the map's own keys one per line, then one line per style, per component and per note. It reads well in a diff, where a moved block is one changed line:
 
 ```text
 {
@@ -116,7 +133,7 @@ doubling   every cell becomes 2 x 2 cells     line l   -> 2l - 1      cell r -> 
 halving    every 2 x 2 cells become one       line l   -> (l + 1) / 2
 ```
 
-Doubling is always exact, and halving after doubling gives the map back as it was. Halving is exact only for odd lines: a shape lying on even lines (a block moved by one fine cell) cannot keep its shape on the coarser grid. Such a halving is not done silently: the editor names the shapes it would change and halves only when asked to; a rectangle then grows outward to the coarser lines (it never shrinks to nothing), a polygon's points go to the nearest coarser lines, and a polygon left without area keeps the cells of its bounding box as a rectangle. Undo takes it back ([Density](map-block-edit.md#density)).
+Doubling is always exact, and halving after doubling gives the map back as it was. What is kept in cells goes with it: the point of a note and of a label moves as a corner of a polygon does, and a length (a label size, a border, a note) is doubled or halved, so what is drawn keeps its size ([Lengths are in cells](map-block-style.md#lengths-are-in-cells)). Halving is exact only for odd lines: a shape lying on even lines (a block moved by one fine cell) cannot keep its shape on the coarser grid. Such a halving is not done silently: the editor names the shapes it would change and halves only when asked to; a rectangle then grows outward to the coarser lines (it never shrinks to nothing), a polygon's points go to the nearest coarser lines, and a polygon left without area keeps the cells of its bounding box as a rectangle. Undo takes it back ([Density](map-block-edit.md#density)).
 
 ## The first version
 

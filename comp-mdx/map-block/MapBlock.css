@@ -1038,7 +1038,7 @@
   display: none;
 }
 
-.map-block-map-component.is-shape-polygon .map-block-shape-label {
+.map-block-map-component .map-block-shape-label {
   position: absolute;
   z-index: 2;
   max-width: 100%;
@@ -1374,4 +1374,311 @@
   display: inline-block;
   min-width: 9.5em;
   white-space: nowrap;
+}
+
+/* ---------- lengths in cells (doc/map-block-style.md): a map that has styles, notes or a label
+   size is a container, and one cell of it is --map-block-cell wide wherever it is drawn. the
+   variable is resolved where it is used, so it is set on what lies inside the map ---------- */
+
+.map-block-map.is-cell-scaled {
+  container-type: inline-size;
+}
+
+.map-block-map.is-cell-scaled > * {
+  --map-block-cell: calc(100cqw / var(--tile-grid-cols));
+}
+
+/* the labels in cells: they grow and shrink with the map, not with the window */
+.map-block-map.is-label-scaled .map-block-map-component,
+.map-block-map.is-label-scaled .map-block-move-ghost {
+  font-size: calc(var(--map-block-cell) * var(--map-block-label-size));
+}
+
+.map-block-map.is-label-scaled .map-block-render-group {
+  font-size: calc(var(--map-block-cell) * var(--map-block-label-size) * 0.88);
+}
+
+/* a label sized in cells has the whole of its block: three letters of 0.3 fill a cell */
+.map-block-map.is-label-scaled .map-block-map-component {
+  padding: 0;
+}
+
+/* a label written downward, a letter under a letter: never broken into two columns */
+.map-block-map-component.is-label-vertical > span {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  max-width: none;
+  max-height: none;
+  white-space: nowrap;
+  letter-spacing: 0.04em;
+}
+
+/* a label standing at a point (of a polygon, or the point a block names) has for its width only
+   what lies between the point and the edge of the block, and would break early: where the
+   labels are sized in cells, the author has given them their room, and they stay on one line */
+.map-block-map.is-label-scaled .map-block-shape-label,
+.map-block-map-component.has-style > span {
+  max-width: none;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+
+.map-block-map-component.has-style {
+  padding: 0;
+}
+
+/* ---------- a styled block (MapBlockRender.tsx: styleLookGet): one class per value its style
+   says. each is a single class, so it is over the plain look of a block and under the rules of a
+   state (the pointer over it, selected); the text size alone has to be over the labels sized in
+   cells. a border is drawn in whole pixels, as a browser draws borders, so that the border of a
+   rectangle and the ring of a polygon are as wide as each other ---------- */
+
+.map-block-style-fill {
+  background-color: var(--map-block-style-fill);
+}
+
+.map-block-style-border {
+  border-color: var(--map-block-style-border);
+}
+
+.map-block-style-line {
+  border-style: var(--map-block-style-line);
+}
+
+.map-block-style-border-width {
+  border-width: calc(var(--map-block-cell) * var(--map-block-style-border-width));
+  border-width: max(1px, round(nearest, calc(var(--map-block-cell) * var(--map-block-style-border-width)), 1px));
+}
+
+.map-block-style-radius {
+  border-radius: calc(var(--map-block-cell) * var(--map-block-style-radius));
+}
+
+.map-block-style-text {
+  color: var(--map-block-style-text);
+}
+
+.map-block-map .map-block-map-component.map-block-style-text-size {
+  font-size: calc(var(--map-block-cell) * var(--map-block-style-text-size));
+}
+
+/* the ring of a styled polygon: twice the width, since the half outside the polygon is cut away */
+.map-block-style-ring-border {
+  stroke: var(--map-block-style-border);
+}
+
+.map-block-style-ring-width {
+  stroke-width: calc(var(--map-block-cell) * var(--map-block-style-border-width) * 2);
+  stroke-width: max(2px, round(nearest, calc(var(--map-block-cell) * var(--map-block-style-border-width) * 2), 2px));
+}
+
+.map-block-style-ring-dashed {
+  stroke-dasharray: 8 6;
+}
+
+.map-block-style-ring-dotted {
+  stroke-dasharray: 2 5;
+  stroke-linecap: round;
+}
+
+.map-block-legend-swatch.is-round {
+  border-radius: 5px;
+}
+
+/* ---------- notes: words and marks at points of the map, over its blocks ---------- */
+
+.map-block-note-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  pointer-events: none;
+}
+
+/* a note is a point: its mark is centered on it, its words stand beside it */
+.map-block-note {
+  position: absolute;
+  width: 0;
+  height: 0;
+  color: #d92d20;
+  font-size: calc(var(--map-block-cell) * var(--map-block-note-size));
+  font-weight: 500;
+  line-height: 1.2;
+  --map-block-note-gap: calc(var(--map-block-cell) * var(--map-block-note-symbol-size) * 0.5 + var(--map-block-cell) * 0.08);
+}
+
+.map-block-note.is-bold {
+  font-weight: 800;
+}
+
+.map-block-note:not(.has-symbol) {
+  --map-block-note-gap: 0px;
+}
+
+.map-block-note-symbol {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--map-block-cell) * var(--map-block-note-symbol-size));
+  height: calc(var(--map-block-cell) * var(--map-block-note-symbol-size));
+  transform: translate(-50%, -50%);
+  overflow: visible;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.map-block-note-symbol .is-filled {
+  fill: currentColor;
+  stroke: none;
+}
+
+.map-block-note-text,
+.map-block-note-field {
+  position: absolute;
+  white-space: pre;
+}
+
+.map-block-note.is-place-right > .map-block-note-text,
+.map-block-note.is-place-right > .map-block-note-field {
+  top: 0;
+  left: var(--map-block-note-gap);
+  transform: translateY(-50%);
+}
+
+.map-block-note.is-place-left > .map-block-note-text,
+.map-block-note.is-place-left > .map-block-note-field {
+  top: 0;
+  right: var(--map-block-note-gap);
+  transform: translateY(-50%);
+}
+
+.map-block-note.is-place-above > .map-block-note-text,
+.map-block-note.is-place-above > .map-block-note-field {
+  bottom: var(--map-block-note-gap);
+  left: 0;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.map-block-note.is-place-below > .map-block-note-text,
+.map-block-note.is-place-below > .map-block-note-field {
+  top: var(--map-block-note-gap);
+  left: 0;
+  transform: translateX(-50%);
+  text-align: center;
+}
+
+.map-block-note.is-place-center > .map-block-note-text,
+.map-block-note.is-place-center > .map-block-note-field {
+  top: 0;
+  left: 0;
+  transform: translate(-50%, -50%);
+  text-align: center;
+}
+
+/* the edit mode: a note is taken by its words and its mark; the one selected is framed inside
+   its own box, and its point is shown */
+.map-block-note-layer.is-editable .map-block-note-text,
+.map-block-note-layer.is-editable .map-block-note-symbol {
+  pointer-events: auto;
+  cursor: move;
+}
+
+.map-block-note.is-selected > .map-block-note-text {
+  border-radius: 3px;
+  background: rgb(255 255 255 / 82%);
+  box-shadow: inset 0 0 0 1px #2563eb;
+}
+
+.map-block-note.is-selected::after {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #2563eb;
+  box-shadow: 0 0 0 1.5px #ffffff;
+  content: '';
+}
+
+.map-block-note.is-dragged {
+  opacity: 0.7;
+}
+
+.map-block-note-field {
+  box-sizing: content-box;
+  padding: 1px 4px;
+  border: 1px solid #2563eb;
+  border-radius: 3px;
+  background: #ffffff;
+  color: inherit;
+  font: inherit;
+  pointer-events: auto;
+}
+
+.map-block-map.is-tool-note,
+.map-block-map.is-tool-note .map-block-map-component {
+  cursor: copy;
+}
+
+/* ---------- the legend: under the map, the styles that say what they mean ---------- */
+
+.map-block-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: var(--map-block-map-width-max, 980px);
+  margin: 10px auto 0;
+  padding: 0;
+  list-style: none;
+  color: #364152;
+  font-size: 12.5px;
+  line-height: 1.3;
+}
+
+.map-block-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+}
+
+.map-block-legend-swatch {
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  width: 18px;
+  height: 14px;
+  border-width: 1.5px;
+  border-radius: 2px;
+}
+
+/* what a swatch looks like where its style says nothing: under the classes of the style */
+:where(.map-block-legend-swatch) {
+  border-style: solid;
+  border-color: #9aa8b7;
+  background-color: #dfe6ee;
+}
+
+/* the button making a style, under the map config panel while its tab Styles is shown */
+.map-block-style-add {
+  margin-top: 8px;
+}
+
+/* the dialog of a map as a component in one file (MapBlockObjectEditor.jsx, single/MapSinglePanel.jsx) */
+.map-block-component-dialog {
+  width: min(1080px, calc(100vw - 48px));
+  height: min(680px, calc(100vh - 64px));
+}
+
+.map-block-component-dialog-body {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 16px 18px;
+  container-type: inline-size;
 }

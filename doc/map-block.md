@@ -38,10 +38,11 @@ config
 ├── mode                         display | select | edit
 ├── modeState.select             the selection (map-block-select.md): selectedBlockIds,
 │                                selectedGroupIds, the box being dragged (rectDrag)
-├── modeState.edit               tool (select | rect | polygon), the selection of the edit mode
+├── modeState.edit               tool (select | rect | polygon | note), the selection of the edit mode
 │                                (one component, or several), the drag in progress (move,
 │                                resize, the point of a polygon), the rectangle or polygon
-│                                being made, the property popup, the question of halving,
+│                                being made, the notes (the one selected, typed, dragged), the
+│                                property popup of a block or a note, the question of halving,
 │                                the last message
 ├── mapConfigEditor              the tab and the folded groups of the map config panel
 └── mapObjData, mapObjDataFormat the text shown by the JSON dialog
@@ -64,6 +65,7 @@ The files of the store, by subject:
 | `MapBlockStoreMove.ts` | moving one component, several, or the selected blocks; the drag of the property popup |
 | `MapBlockStoreResize.ts` | dragging an edge of a rectangle to another grid line |
 | `MapBlockStorePolygon.ts` | the tools rect and polygon, and the corners and segments of a polygon |
+| `MapBlockStoreLook.ts` | the styles and the notes of the map, the style and the label of a block ([Styles and notes](map-block-style.md)) |
 
 ## Events
 
@@ -78,6 +80,8 @@ the polygon tool   addPolygonDrawPoint, movePolygonDrawPointer, removePolygonDra
                    commitPolygonDraw, cancelPolygonDraw
 the editor         setMode, setEditTool, undo, redo, increaseGridDensity, decreaseGridDensity { isForced },
                    updateGridDisplayRange, createBlockAt, createGroupAt, deletePolygonVertex, …
+a note             createNoteAt, selectNote, begin / update / commit / cancel NoteDrag,
+                   begin / commit / cancel NoteTextEdit
 ```
 
 A pointer position is given in grid coordinates (`pointerGridRow`, `pointerGridCol`, continuous: 3.5 is the middle of row 3), so the store never deals with pixels. `operation` is what the modifier keys say: `replace`, `add` (Shift), `toggle` (Ctrl or Cmd, which wins over Shift).
@@ -89,7 +93,7 @@ A pointer position is given in grid coordinates (`pointerGridRow`, `pointerGridC
 - a **rectangle** covers its cells, its border and its selection marks drawn by CSS;
 - a **polygon** is the button of its bounding box, cut to the polygon by `clip-path`, which also keeps the pointer inside the polygon: a click in the empty corner of an L reaches what lies below. Its border is an SVG ring over the fill, its label at a point inside it ([MapBlockGeom.ts](map-block-data.md#shapes)).
 
-The colors come from the group of a block: its `color`, else a color of a palette by the order of the groups; a block in no group is a neutral grey. Over the components lie the overlays of the mode: the selection box, the ghost of a moved shape, the edges of a selected rectangle, the corners and segments of a selected polygon, the shape being made.
+The colors come from the group of a block: its `color`, else a color of a palette by the order of the groups; a block in no group is a neutral grey. A block naming a style is drawn in it, over that color, and the notes of the map lie over the components ([Styles and notes](map-block-style.md)). Over the components lie the overlays of the mode: the selection box, the ghost of a moved shape, the edges of a selected rectangle, the corners and segments of a selected polygon, the shape being made.
 
 The gestures and their timings (a press becomes a drag after 4px; the click ending a drag is swallowed for 350ms) were tuned by hand in the reference implementation and are kept as they were ([map-block-select.md](map-block-select.md), [map-block-edit.md](map-block-edit.md)).
 
@@ -157,9 +161,10 @@ A switch of map asks first when the map shown has unsaved changes: save it and g
 | `MapBlockData.ts` | the format: types, reading (`mapBlockDataNormalize`), the text, shapes, density, the first version |
 | `MapBlockGeom.ts` | polygons: area, normalizing, validity, overlap with a box, a point inside for the label |
 | `MapBlockStore*.ts` | the store ([above](#the-store)) |
-| `MapBlockRender.tsx` | the render |
+| `MapBlockRender.tsx` | the render, and the legend of the styles (`MapBlockLegend`) |
 | `MapBlockEditor.tsx`, `MapBlockPropEditorPopup.jsx` | the editor, the property popup of a block |
 | `MapBlockSelect.jsx` | a map as a selector of a parent |
+| `single/` | a map as a React component in one file: the parts, the compile, the file ([a map as one file](map-block-single.md)) |
 | `MapBlockObject.js` | what the modes share: the maps of a partition, reading one, the key, path and text of a new one |
 | `MapBlockObjectEditor.jsx`, `MapBlockMapBar.jsx` | the mode editor and its bar of maps |
 | `MapBlockObjectView.jsx` | the mode view |

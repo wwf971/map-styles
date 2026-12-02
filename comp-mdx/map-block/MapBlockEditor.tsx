@@ -11,7 +11,7 @@ import {
   type MapBlockStore,
   type MapObjDataFormat,
 } from './MapBlockStore'
-import { shapeIsPolygon, shapePolygonToRect, type MapBlockComp } from './MapBlockData'
+import { shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockNote } from './MapBlockData'
 import './MapBlock.css'
 
 // The editor of one block map (doc/map-block-edit.md): the render with its header (the mode),
@@ -39,7 +39,8 @@ type MapBlockEditorProps = {
 }
 
 type ComponentMenuState = {
-  kind: 'component' | 'map' | 'vertex'
+  kind: 'component' | 'map' | 'vertex' | 'note'
+  noteId?: string | null
   componentId: string | null
   label: string
   vertexIndex: number | null
@@ -62,6 +63,7 @@ const toolOptionList = [
   { value: 'select', label: 'Select' },
   { value: 'rect', label: 'Rectangle' },
   { value: 'polygon', label: 'Polygon' },
+  { value: 'note', label: 'Note' },
 ]
 const mapObjDataFormatOptions = [
   { value: 'tight', label: 'Tight' },
@@ -72,6 +74,7 @@ const toolHintById: Record<EditTool, string> = {
   select: 'Drag empty grid: select (down: touching, up: inside whole) · drag a block: move · double-click: properties · right-click: menu',
   rect: 'Drag over cells: a new rectangular block',
   polygon: 'Click grid points: corners (Shift: straight) · click the first point, double-click or Enter: close · Backspace: last point back · Esc: stop',
+  note: 'Click the map: a note there, its words typed at once · then drag it, double-click its words, right-click for its mark and look',
 }
 const textDefault: MapBlockEditorText = {
   clear: 'Clear',
@@ -138,6 +141,10 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     setComponentMenu({ kind: 'map', componentId: null, label: '', vertexIndex: null, pointerGridPoint, x: event.clientX, y: event.clientY })
   }
 
+  const openNoteMenu = (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => {
+    setComponentMenu({ kind: 'note', noteId: note.id, componentId: null, label: note.text, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
+  }
+
   const openVertexMenu = (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => {
     setComponentMenu({ kind: 'vertex', componentId: component.id, label: component.label, vertexIndex: index, pointerGridPoint: null, x: event.clientX, y: event.clientY })
   }
@@ -174,6 +181,14 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       return [
         { id: 'createBlock', label: 'New block here' },
         { id: 'createGroup', label: 'New group here' },
+        { id: 'createNote', label: 'New note here' },
+      ]
+    }
+    if (componentMenu.kind === 'note') {
+      return [
+        { id: 'noteText', label: 'Edit words' },
+        { id: 'noteProperties', label: 'Mark and look…' },
+        { id: 'noteDelete', label: 'Delete' },
       ]
     }
     if (componentMenu.kind === 'vertex') return [{ id: 'vertexDelete', label: 'Remove corner' }]
@@ -197,6 +212,16 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     setComponentMenu(null)
     if (itemId === 'createBlock' && menu.pointerGridPoint) return void store.handleEvent('createBlockAt', menu.pointerGridPoint)
     if (itemId === 'createGroup' && menu.pointerGridPoint) return void store.handleEvent('createGroupAt', menu.pointerGridPoint)
+    if (itemId === 'createNote' && menu.pointerGridPoint) return void store.handleEvent('createNoteAt', menu.pointerGridPoint)
+    if (menu.kind === 'note' && menu.noteId) {
+      if (itemId === 'noteText') return void store.handleEvent('beginNoteTextEdit', { noteId: menu.noteId })
+      if (itemId === 'noteDelete') return void store.deleteNote(menu.noteId)
+      if (itemId === 'noteProperties') {
+        const anchorRect = { left: menu.x, top: menu.y, right: menu.x + 1, bottom: menu.y + 1, width: 1, height: 1 }
+        return void store.toggleNotePropEditor(menu.noteId, anchorRect, { width: window.innerWidth, height: window.innerHeight }, editorBoundaryRectGet())
+      }
+      return
+    }
     if (!menu.componentId) return
     if (itemId === 'vertexDelete' && menu.vertexIndex !== null) return void store.handleEvent('deletePolygonVertex', { componentId: menu.componentId, index: menu.vertexIndex })
     if (itemId === 'rename') return void setRenameState({ componentId: menu.componentId, labelDraft: menu.label })
@@ -253,6 +278,11 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       store.handleEvent('setEditTool', { tool: 'select' })
       return
     }
+    if ((event.key === 'Delete' || event.key === 'Backspace') && editState.tool === 'select' && editState.note.selectedId) {
+      event.preventDefault()
+      store.deleteNote(editState.note.selectedId)
+      return
+    }
     if (event.key === 'Delete' && editState.tool === 'select') {
       const componentIdList = Array.from(store.getEditSelectionIds())
       if (!componentIdList.length) return
@@ -290,12 +320,14 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
         editMultiSelection: store.editMultiSelectionState,
         editRectCreate: editState.rectCreate,
         editPolygonDraw: editState.polygonDraw,
+        editNote: editState.note,
       }}
       onEvent={store.handleEvent}
       onComponentContextMenu={openComponentMenu}
       onComponentDoubleClick={toggleBlockPropEditor}
       onMapContextMenu={openMapMenu}
       onVertexContextMenu={openVertexMenu}
+      onNoteContextMenu={openNoteMenu}
     />
   )
 
@@ -422,6 +454,11 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
             }}
             onEvent={store.handleMapConfigEditorEvent}
           />
+          {isEditAllowed && isEditMode && store.mapConfigEditorState.levelTopSelectedId === 'style' ? (
+            <button type="button" className="map-block-header-button map-block-style-add" title="A new style, which blocks are then given in their properties" onClick={() => store.styleCreate()}>
+              + New style
+            </button>
+          ) : null}
         </aside>
       </div>
 

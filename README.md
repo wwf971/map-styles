@@ -4,7 +4,7 @@ A [react-doc](https://github.com/wwf971/react-doc) package of maps drawn in styl
 
 [![The tile map of the Japanese prefectures, with prefectures of Kanto, Chubu and Kinki selected](doc/image/map-jp-prefecture.png)](https://wwf971.github.io/map-styles/)
 
-**Try it:** [wwf971.github.io/map-styles](https://wwf971.github.io/map-styles/), the doc page of the package, read-only: click a prefecture, click a region to take all of it, or drag a box.
+**Try it:** [wwf971.github.io/map-styles](https://wwf971.github.io/map-styles/) opens on the home page of the package: its maps, its components and its editor, as demonstrations passing by under three topics. Press one to enlarge it: select in a map, download it as a React component in one file (a map or a selector, with state in React or in a MobX store), or try the editor on a copy. **Documents** in its bar leads to the doc page of the package, read-only.
 
 The repository is the package: `doc-package.yaml` is its config, `doc/README.md` its root document. Launched as a doc page, it shows its documents and demonstrations, and its maps can be edited:
 

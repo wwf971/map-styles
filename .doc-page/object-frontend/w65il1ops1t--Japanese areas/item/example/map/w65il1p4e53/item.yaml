@@ -6,7 +6,7 @@ fileExt: json
 owner:
   ref: frontend:w65il1ops1t
 saveMode: newVersion
-versionIdHead: w65il1p4rwj
+versionIdHead: w72klwz1kel
 isDeleted: false
 isLocked: false
 timeCreated: 20261116_03592109+09
@@ -14,12 +14,25 @@ versionList:
   - versionId: w65il1p4rwj
     versionIdPrevList: []
     time: 20261116_03592109+09
-    note: "converted to format v2 from map-block/config/prefectureTileGridMapJp.ts, the map the prefecture selector used"
+    note: converted to format v2 from map-block/config/prefectureTileGridMapJp.ts,
+      the map the prefecture selector used
     size: 7650
     hash: a7e9493e9aca4de65f85bde4f82cf4a954f8cd3e
+    isLocked: false
+    dependencyList: []
+  - versionId: w72klwz1kel
+    versionIdPrevList:
+      - w65il1p4rwj
+    time: 20261202_15152322+09
+    note: ""
+    size: 7856
+    hash: 83340eeb1f334f3f55a13fcb9808c2fa0d21b760
     isLocked: false
     dependencyList: []
 eventList:
   - eventType: create
     time: 20261116_03592109+09
     versionId: w65il1p4rwj
+  - eventType: versionCreate
+    time: 20261202_15152322+09
+    versionId: w72klwz1kel

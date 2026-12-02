@@ -24,10 +24,12 @@ The first application is the selection of **Japanese areas** (`shikuchoson`, 市
 - A **block map** (`map`) is one piece of data: a **grid** (a range of rows and columns of cells, and the shape of a cell), what it shows of itself (a **view**: width, background, groups greyed out), and a list of **components**.
 - A **component** is a **block** or a **group**. A block is what is selected, a prefecture for instance. A group holds blocks (a region holds its prefectures), and is drawn too, as a block of its own carrying its name; its color is the color of its blocks.
 - Every component has a **shape**: a **rectangle** of cells, or a **polygon**, a closed ring of border segments running between crossings of grid lines, which may be non-convex (an L, a U) and may have slanted segments.
+- A block may be drawn in a **style**, a look with a name and a meaning that the map keeps once; a **note** is words or a mark standing at a point of the map; the styles that say what they mean make the **legend** ([Styles and notes](map-block-style.md)).
+- A map may say its **subject**: the area it maps, the unit one block is, and which **variant** (way of drawing that) it is. Maps of the same area and unit are variants of one another ([The maps of the package](map-block-atlas.md)).
 - A map is shown in one of three **map modes**: **display** (looked at), **select** (blocks and groups selected, by click or by dragging a box), **edit** (shapes drawn, moved, reshaped, named, grouped).
 - A map is kept as an **asset** (a data item) of a **frontend object** of the type `map-block.map-set`, one asset per map. The items of the object lie in **partitions**: `example` (tracked by git) and `playground` (kept out of git, to try things in).
 - A **mode** of the object (react-doc's word, not to be mixed with the map modes) is a way to place it in a document: **editor** (the maps of a partition and one of them in the editor) or **view** (one map in the flow of the text).
-- The **Japanese area selector** is an object of the type `shikuchoson.jp`, which extends `map-block.map-set`: its map of the prefectures is one of its maps, edited by the same editor, and its own mode **selector** draws the three selectors.
+- The **Japanese area selector** is an object of the type `shikuchoson.jp`, which extends `map-block.map-set`: its map of the prefectures is one of its maps, edited by the same editor, and its own mode **selector** draws the three selectors. What the selector knows is data of the object too, in **parts**: the list of municipalities (the **basis**) and **plugins** over it (other names, special filters), each with instances stacked by partition and order; its mode **contents** walks them by paths ([Parts and plugins](shikuchoson.md#parts-and-plugins)).
 
 <!--renderComp=DiagramText-->
 ```text
@@ -50,6 +52,8 @@ The first application is the selection of **Japanese areas** (`shikuchoson`, 市
 
 ## How it is used
 
+- **Looking around**: the published site opens on the **portal Showcase**, the home page of the package: its maps, its components and its editor as demonstrations passing by under three topics ([The portal Showcase](map-styles-showcase.md)).
+- **Taking a map home**: any map is downloaded as a React component in one file, a map or a selector, with state in React or in a MobX store ([A map as one file](map-block-single.md)).
 - **Reading**: a document shows a map (`view`), or the selector of Japanese areas (`selector`); selecting changes nothing on disk.
 - **Editing**: with the document in edit mode, the `editor` offers the map mode **edit**, **+ New map** and **Save**. A map is edited in memory (with undo), and **Save** writes it as the next version of its asset.
 - **Trying out**: the playground document (`doc/map-block.playground.md`, made from a tracked template, ignored by git) works on the partition `playground`, ignored by git as well, so nothing tried there reaches a commit.
@@ -63,6 +67,10 @@ The first application is the selection of **Japanese areas** (`shikuchoson`, 市
 | [map-block-data.md](map-block-data.md) | the format of a map: grid, coordinates, shapes, groups, text; the first version and its conversion |
 | [map-block-select.md](map-block-select.md) | the selection model: direct and group selection, clicks, modifier keys, range selection, the selection a parent approves |
 | [map-block-edit.md](map-block-edit.md) | the editor: tools, gestures, polygons, density, undo, saving |
+| [map-block-style.md](map-block-style.md) | styles and notes: looks with a meaning, words and marks at points, the legend, labels sized and placed, lengths in cells |
+| [map-block-single.md](map-block-single.md) | a map as one file: a React component downloaded, how the file is put together in the page |
+| [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
+| [map-styles-showcase.md](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
 | [Japanese areas](../comp-mdx/shikuchoson/comp-shikuchoson.md) | the demonstration of the selector |
 | [shikuchoson.md](shikuchoson.md) | the design of the selector: its stores and their wiring, the prefecture map, the filters, the data |
 
@@ -80,12 +88,13 @@ main/                               the repository is the package
 │   │   ├── MapBlockStore*.ts       the store           MapBlockRender    the render
 │   │   ├── MapBlockEditor.tsx      the editor          MapBlockSelect    a map as a selector
 │   │   ├── MapBlockObject*.jsx     the modes           comp-map-block.md demonstration
+│   │   ├── MapBlockStoreLook.ts    styles and notes    single/           a map as one file
 │   │   └── *.test.ts               tests (npm test)
-│   └── shikuchoson/                the Japanese area selector, built on map-block
-│       ├── ShikuchosonSelector.jsx the mode            ShikuchosonStore  the stores of a block
-│       ├── data/                   municipalities, special filters (json)
-│       └── comp-shikuchoson.md     demonstration
-├── script-data/                    conversion of the first format; extraction of municipalities
+│   ├── shikuchoson/                the Japanese area selector, built on map-block
+│   │   ├── ShikuchosonSelector.jsx the mode            ShikuchosonStore  the stores of a block
+│   │   └── comp-shikuchoson.md     demonstration
+│   └── portal/showcase/            the portal Showcase: the home page of the package
+├── script-data/                    conversion of the first format; extraction of municipalities; the maps written as tables
 └── .doc-page/                      the doc page of the package, its objects and playground
 ```
 
@@ -93,7 +102,7 @@ main/                               the repository is the package
 
 ## Tests
 
-`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, and the store, whose selection tests follow [the selection model](map-block-select.md) case by case.
+`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, the store, whose selection tests follow [the selection model](map-block-select.md) case by case, styles and notes, the single-file component (every file put together, compiled alone and drawn), and the plan of the portal.
 
 ## Where it comes from
 

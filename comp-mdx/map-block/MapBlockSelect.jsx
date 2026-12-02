@@ -15,7 +15,8 @@ import { createMapBlockStore } from './MapBlockStore';
 //                               is published without the others
 //   data.blockDisabledIdList    the blocks drawn greyed and not clickable (default: those not available)
 //   config.mode                 select (default) or display
-//   config.cellAspectRatio, backgroundColor, mapWidthMax, renderComponentLabel: as MapBlockRender
+//   config.cellAspectRatio, backgroundColor, mapWidthMax, renderComponentLabel, labelSize,
+//   isLegendHidden: as MapBlockRender
 //   onEvent('blockIdListSet', { blockIdList })   the selection the map proposes
 
 const editDragEmpty = {
@@ -117,6 +118,8 @@ function MapBlockSelect({ data = {}, config = {}, onEvent }) {
         backgroundColor: config.backgroundColor || store.data.view.backgroundColor,
         mapWidthMax: config.mapWidthMax,
         renderComponentLabel: config.renderComponentLabel,
+        labelSize: config.labelSize,
+        isLegendHidden: config.isLegendHidden,
         selectRectDrag: store.selectState.rectDrag,
         selectMove: selectMoveEmpty,
         isSelectMoveEnabled: false,

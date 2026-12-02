@@ -3,6 +3,7 @@ import {
 	shapeCellRectGet,
 	shapeClone,
 	shapeShift,
+	compLabelAtMap,
 	type GridRectRange,
 	type MapBlockComp,
 } from './MapBlockData'
@@ -138,6 +139,7 @@ export function commitSelectMoveDrag(store: MapBlockStore) {
 			const component = store.componentById.get(componentId)
 			if (!component) continue
 			component.shape = shapeShift(originalShape, move.rowDelta, move.colDelta)
+			compLabelAtMap(component, ([row, col]) => [row + move.rowDelta, col + move.colDelta])
 		}
 	})
 	clearSelectMoveDrag(store)
@@ -189,6 +191,7 @@ export function commitEditMultiMoveDrag(store: MapBlockStore) {
 			const component = store.componentById.get(componentId)
 			if (!component) continue
 			component.shape = shapeShift(originalShape, move.rowDelta, move.colDelta)
+			compLabelAtMap(component, ([row, col]) => [row + move.rowDelta, col + move.colDelta])
 		}
 	})
 	clearEditMultiMoveDrag(store)
@@ -257,7 +260,10 @@ export function commitMoveDrag(store: MapBlockStore) {
 	}
 
 	store.dataChange(() => {
-		component.shape = shapeShift(originalShape, candidateRange.rowStart - originalRange.rowStart, candidateRange.colStart - originalRange.colStart)
+		const rowDelta = candidateRange.rowStart - originalRange.rowStart
+		const colDelta = candidateRange.colStart - originalRange.colStart
+		component.shape = shapeShift(originalShape, rowDelta, colDelta)
+		compLabelAtMap(component, ([row, col]) => [row + rowDelta, col + colDelta])
 	})
 	clearMoveDrag(store)
 	return { code: 0 }

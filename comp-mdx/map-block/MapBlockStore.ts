@@ -66,10 +66,41 @@ import {
   updateRectCreateDrag as updateRectCreateDragAction,
 } from './MapBlockStorePolygon'
 import {
+  componentLabelDirectionSet as componentLabelDirectionSetAction,
+  componentStyleSet as componentStyleSetAction,
+  lookDensityScale,
+  noteCreateAt as noteCreateAtAction,
+  noteDelete as noteDeleteAction,
+  noteDragBegin as noteDragBeginAction,
+  noteDragClear as noteDragClearAction,
+  noteDragCommit as noteDragCommitAction,
+  noteDragUpdate as noteDragUpdateAction,
+  noteGet as noteGetAction,
+  noteSelect as noteSelectAction,
+  noteSelectionClear as noteSelectionClearAction,
+  noteTextEditBegin as noteTextEditBeginAction,
+  noteTextEditCancel as noteTextEditCancelAction,
+  noteTextEditCommit as noteTextEditCommitAction,
+  noteValueSet as noteValueSetAction,
+  styleCreate as styleCreateAction,
+  styleDelete as styleDeleteAction,
+  styleValueSet as styleValueSetAction,
+  type NoteValueKey,
+  type StyleValueKey,
+} from './MapBlockStoreLook'
+import {
+  MAP_BLOCK_LENGTH_MAX,
+  MAP_BLOCK_NOTE_PLACE_LIST,
+  MAP_BLOCK_NOTE_SIZE_DEFAULT,
+  MAP_BLOCK_NOTE_SYMBOL_LIST,
+  MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT,
+  MAP_BLOCK_STYLE_LINE_LIST,
+  MAP_BLOCK_STYLE_PATTERN_LIST,
   MAP_BLOCK_MAP_WIDTH_MAX,
   MAP_BLOCK_MAP_WIDTH_MIN,
   MAP_BLOCK_VIEW_DEFAULT,
   colorValueNormalize,
+  compLabelAtMap,
   mapBlockDataNewBuild,
   mapBlockDataNormalize,
   mapBlockDataTextBuild,
@@ -92,7 +123,9 @@ import {
   type MapBlockComp,
   type MapBlockData,
   type MapBlockGroup,
+  type MapBlockNote,
   type MapBlockShape,
+  type MapBlockStyle,
   type MapBlockTextFormat,
 } from './MapBlockData'
 
@@ -111,11 +144,11 @@ export type EditSelectionMode = 'single' | 'multi'
 export type EditMultiSelectIncludeMode = 'partial' | 'full'
 export type RectEdge = 'left' | 'right' | 'top' | 'bottom'
 export type EditDragType = 'resize' | 'move' | 'vertex' | 'segment'
-export type EditTool = 'select' | 'rect' | 'polygon'
+export type EditTool = 'select' | 'rect' | 'polygon' | 'note'
 export type SelectionOperation = 'replace' | 'add' | 'toggle'
 export type SelectionSpatialIndexMode = 'linear' | 'rbush'
 export type GridDisplayRangeKey = 'rowStart' | 'rowEnd' | 'colStart' | 'colEnd'
-export type PropEditorPropertyKey = 'label' | 'color' | 'group' | 'range.rowStart' | 'range.rowEnd' | 'range.colStart' | 'range.colEnd'
+export type PropEditorPropertyKey = 'label' | 'color' | 'group' | 'style' | 'labelDirection' | 'range.rowStart' | 'range.rowEnd' | 'range.colStart' | 'range.colEnd'
 
 type ViewRect = {
   left: number
@@ -191,6 +224,15 @@ export type MapBlockEventType =
   | 'deletePolygonVertex'
   | 'createGroupAt'
   | 'createBlockAt'
+  | 'createNoteAt'
+  | 'selectNote'
+  | 'beginNoteDrag'
+  | 'updateNoteDrag'
+  | 'commitNoteDrag'
+  | 'cancelNoteDrag'
+  | 'beginNoteTextEdit'
+  | 'commitNoteTextEdit'
+  | 'cancelNoteTextEdit'
 
 export type MapBlockEventData = Record<string, unknown>
 
@@ -277,6 +319,19 @@ export class MapBlockStore {
           pointerPoint: null as GridPoint | null,
           problem: '',
         },
+        // the notes of the map (MapBlockStoreLook.ts): the one selected, the one whose words are
+        // being typed in place, the one being dragged
+        note: {
+          selectedId: null as string | null,
+          textEditId: null as string | null,
+          drag: {
+            isDragging: false,
+            noteId: null as string | null,
+            offsetRow: 0,
+            offsetCol: 0,
+            atCandidate: null as GridPoint | null,
+          },
+        },
         // halving the density would change some shapes: they are named, and the user decides
         densityHalve: {
           isAsked: false,
@@ -308,9 +363,11 @@ export class MapBlockStore {
             isDropValid: true,
           },
         },
+        // the properties of a block, or of a note (noteId): one popup, one thing at a time
         propEditor: {
           isShown: false,
           componentId: null as string | null,
+          noteId: null as string | null,
           levelTopSelectedId: 'basic',
           pos: { x: 0, y: 0 },
           popupSize: { width: 300, height: 300 },
@@ -422,7 +479,34 @@ export class MapBlockStore {
     return this.editState.propEditor
   }
 
+  get styleList(): MapBlockStyle[] {
+    return this.data.styleList ?? []
+  }
+
+  get styleById() {
+    return new Map(this.styleList.map((style) => [style.id, style]))
+  }
+
+  get noteList(): MapBlockNote[] {
+    return this.data.noteList ?? []
+  }
+
+  get noteState() {
+    return this.editState.note
+  }
+
+  get selectedNote() {
+    return noteGetAction(this, this.editState.note.selectedId)
+  }
+
   get propEditorConfig() {
+    const note = noteGetAction(this, this.editPropEditorState.noteId)
+    if (note) {
+      return {
+        titleText: `${note.text || 'Mark'} · Note`,
+        groupCollapsedByPath: this.editPropEditorState.groupCollapsedByPath,
+      }
+    }
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
     return {
       titleText: component ? `${component.label} Properties` : 'Block Properties',
@@ -430,7 +514,37 @@ export class MapBlockStore {
     }
   }
 
+  // the properties of the note shown in the popup: what it says, its mark, how it is drawn
+  get notePropEditorData() {
+    const note = noteGetAction(this, this.editPropEditorState.noteId)
+    if (!note) return null
+    const propertyById: Record<string, Record<string, unknown>> = {
+      'note.text': { id: 'note.text', label: 'Words', valueType: 'text', value: note.text },
+      'note.symbol': {
+        id: 'note.symbol', label: 'Mark', valueType: 'enum', displayType: 'radio-vertical', value: note.symbol ?? 'none',
+        optionList: [{ id: 'none', label: 'None' }, ...MAP_BLOCK_NOTE_SYMBOL_LIST.map((symbol) => ({ id: symbol, label: noteSymbolLabelById[symbol] }))],
+      },
+      'note.place': {
+        id: 'note.place', label: 'Place', valueType: 'enum', displayType: 'radio-vertical', value: note.place ?? 'right',
+        optionList: MAP_BLOCK_NOTE_PLACE_LIST.map((place) => ({ id: place, label: notePlaceLabelById[place] })),
+      },
+      'note.color': { id: 'note.color', label: 'Color', valueType: 'color', value: note.color ?? noteColorDefault },
+      'note.size': { id: 'note.size', label: 'Text size', valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT },
+      'note.symbolSize': { id: 'note.symbolSize', label: 'Mark size', valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT },
+      'note.isBold': { id: 'note.isBold', label: 'Bold', valueType: 'bool', value: note.isBold === true },
+    }
+    return {
+      levelTopSelectedId: this.editPropEditorState.levelTopSelectedId === 'layout' ? 'look' : this.editPropEditorState.levelTopSelectedId,
+      levelTopList: [
+        { id: 'basic', label: 'Basic', children: [{ id: 'note.text', type: 'property' }, { id: 'note.symbol', type: 'property' }, { id: 'note.place', type: 'property' }] },
+        { id: 'look', label: 'Look', children: [{ id: 'note.color', type: 'property' }, { id: 'note.size', type: 'property' }, { id: 'note.symbolSize', type: 'property' }, { id: 'note.isBold', type: 'property' }] },
+      ],
+      propertyById,
+    }
+  }
+
   get propEditorData() {
+    if (this.editPropEditorState.noteId) return this.notePropEditorData
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
     if (!component || component.kind !== 'block') return null
 
@@ -449,6 +563,26 @@ export class MapBlockStore {
           { id: '', label: 'None' },
           ...this.groupComponents.map((group) => ({ id: group.id, label: group.label })),
         ],
+      },
+      // the style it is drawn in: over the color of its group
+      style: {
+        id: 'style',
+        label: 'Style',
+        valueType: 'enum',
+        displayType: this.styleList.length > 2 ? 'radio-vertical' : 'segmented',
+        value: component.styleId ?? '',
+        optionList: [
+          { id: '', label: 'None' },
+          ...this.styleList.map((style) => ({ id: style.id, label: style.label || style.id })),
+        ],
+      },
+      labelDirection: {
+        id: 'labelDirection',
+        label: 'Written',
+        valueType: 'enum',
+        displayType: 'segmented',
+        value: component.labelDirection ?? 'horizontal',
+        optionList: [{ id: 'horizontal', label: 'Across' }, { id: 'vertical', label: 'Down' }],
       },
     }
     const layoutChildren: Array<{ id: string; type: 'property' }> = []
@@ -471,15 +605,17 @@ export class MapBlockStore {
     }
 
     return {
-      levelTopSelectedId: this.editPropEditorState.levelTopSelectedId,
+      levelTopSelectedId: this.editPropEditorState.levelTopSelectedId === 'look' ? 'basic' : this.editPropEditorState.levelTopSelectedId,
       levelTopList: [
         {
           id: 'basic',
           label: 'Basic',
           children: [
             { id: 'label', type: 'property' },
+            { id: 'labelDirection', type: 'property' },
             { id: 'color', type: 'property' },
             { id: 'group', type: 'property' },
+            ...(this.styleList.length > 0 ? [{ id: 'style', type: 'property' as const }] : []),
           ],
         },
         {
@@ -525,6 +661,10 @@ export class MapBlockStore {
       'grid.cellAspectRatio.width': { id: 'grid.cellAspectRatio.width', label: 'Cell Width', valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.width },
       'grid.cellAspectRatio.height': { id: 'grid.cellAspectRatio.height', label: 'Cell Height', valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.height },
       'view.backgroundColor': { id: 'view.backgroundColor', label: 'Background', valueType: 'color', value: view.backgroundColor },
+      // 0: the size the labels always had, by the window; more: in cells, growing with the map
+      'view.labelSize': { id: 'view.labelSize', label: 'Label Size', valueType: 'number', min: 0, max: MAP_BLOCK_LENGTH_MAX, step: 0.02, value: view.labelSize ?? 0 },
+      'view.isLegendShown': { id: 'view.isLegendShown', label: 'Legend', valueType: 'bool', value: view.isLegendShown === true },
+      ...Object.fromEntries(this.styleList.flatMap((style) => stylePropertyListBuild(style).map((property) => [property.id, property]))),
       ...Object.fromEntries(this.groupComponents.map((group) => [
         `view.groupGreyed.${group.id}`,
         { id: `view.groupGreyed.${group.id}`, label: group.label, valueType: 'bool', value: groupGreyedIdSet.has(group.id) },
@@ -549,9 +689,24 @@ export class MapBlockStore {
                 { id: 'grid.cellAspectRatio.width', type: 'property' },
                 { id: 'grid.cellAspectRatio.height', type: 'property' },
                 { id: 'view.backgroundColor', type: 'property' },
+                { id: 'view.labelSize', type: 'property' },
+                { id: 'view.isLegendShown', type: 'property' },
               ],
             },
           ],
+        },
+        // the styles of the map, each a group with its values, deleted by the cross before its
+        // name; a new one is made by the button under the panel (MapBlockEditor.tsx)
+        {
+          id: 'style',
+          label: 'Styles',
+          children: this.styleList.map((style) => ({
+            id: `style.${style.id}`,
+            label: style.label || style.id,
+            type: 'group',
+            leadingControlList: [{ id: 'delete', type: 'action', iconName: 'delete', kind: 'danger' }],
+            children: stylePropertyListBuild(style).map((property) => ({ id: property.id, type: 'property' })),
+          })),
         },
         {
           id: 'greyOut',
@@ -636,6 +791,7 @@ export class MapBlockStore {
     this.dataTextSaved = mapBlockDataTextBuild(this.data, 'tight')
     this.editState.densityHalve.isAsked = false
     this.editState.message = ''
+    noteSelectionClearAction(this)
     this.commitGeometryChange()
   }
 
@@ -685,6 +841,8 @@ export class MapBlockStore {
     for (const componentId of Array.from(this.editMultiSelectionState.selectedComponentIds)) if (!componentById.has(componentId)) this.editMultiSelectionState.selectedComponentIds.delete(componentId)
     if (this.editState.selectedComponentId && !componentById.has(this.editState.selectedComponentId)) this.editState.selectedComponentId = null
     if (this.editPropEditorState.componentId && !componentById.has(this.editPropEditorState.componentId)) this.closePropEditor()
+    if (this.editPropEditorState.noteId && !noteGetAction(this, this.editPropEditorState.noteId)) this.closePropEditor()
+    if (this.editState.note.selectedId && !noteGetAction(this, this.editState.note.selectedId)) noteSelectionClearAction(this)
     this.editState.densityHalve.isAsked = false
     this.editState.message = ''
     this.commitGeometryChange()
@@ -716,6 +874,8 @@ export class MapBlockStore {
     cancelPolygonDrawAction(this)
     cancelRectCreateDragAction(this)
     cancelPolygonPointDragAction(this)
+    noteDragClearAction(this)
+    noteTextEditCancelAction(this)
   }
 
   updateGridDisplayRange(key: GridDisplayRangeKey, delta: number) {
@@ -768,6 +928,30 @@ export class MapBlockStore {
       return { code: 0 }
     }
 
+    if (propertyPath === 'view.labelSize') {
+      const valueNext = Number(valueNextRaw)
+      if (!Number.isFinite(valueNext) || valueNext < 0) return { code: -1, message: 'Label size is a number of cells, 0 or more' }
+      this.dataChange(() => {
+        if (valueNext === 0) delete view.labelSize
+        else view.labelSize = Math.min(MAP_BLOCK_LENGTH_MAX, Math.round(valueNext * 1000) / 1000)
+      })
+      return { code: 0 }
+    }
+
+    if (propertyPath === 'view.isLegendShown') {
+      this.dataChange(() => {
+        if (Boolean(valueNextRaw)) view.isLegendShown = true
+        else delete view.isLegendShown
+      })
+      return { code: 0 }
+    }
+
+    // a value of a style: style.{styleId}.{key}
+    if (propertyPath.startsWith('style.')) {
+      const [, styleId, key] = propertyPath.split('.')
+      return styleValueSetAction(this, styleId, key as StyleValueKey, valueNextRaw)
+    }
+
     if (propertyPath.startsWith('view.groupGreyed.')) {
       const groupId = propertyPath.replace(/^view\.groupGreyed\./, '')
       if (!this.groupComponents.some((group) => group.id === groupId)) return { code: -1, message: 'Group is not found' }
@@ -796,10 +980,107 @@ export class MapBlockStore {
       return { code: 0 }
     }
 
+    // the cross before the name of a style
+    if (eventType === 'propertyDirectItemAction') {
+      const styleId = this.styleList.find((style) => eventData.itemId === `style.${style.id}`)?.id
+      if (!styleId || eventData.actionId !== 'delete') return { code: -1, message: 'Unknown action' }
+      return this.styleDelete(styleId)
+    }
+
     if (eventType !== 'propertyChangeAttempt') return { code: -1, message: `Unknown editor event: ${eventType}` }
     const propertyPath = typeof eventData.propertyPath === 'string' ? eventData.propertyPath : null
     if (!propertyPath) return { code: -1, message: 'propertyPath is required' }
     return this.setMapConfigValue(propertyPath, eventData.valueNext)
+  }
+
+  // ---------- styles and notes (MapBlockStoreLook.ts, doc/map-block-style.md) ----------
+
+  styleCreate() {
+    const result = styleCreateAction(this)
+    if (result.code === 0) this.mapConfigEditorState.levelTopSelectedId = 'style'
+    return result
+  }
+
+  styleDelete(styleId: string) {
+    return styleDeleteAction(this, styleId)
+  }
+
+  styleValueSet(styleId: string, key: StyleValueKey, value: unknown) {
+    return styleValueSetAction(this, styleId, key, value)
+  }
+
+  setComponentStyle(componentId: string, styleId: string) {
+    return componentStyleSetAction(this, componentId, styleId)
+  }
+
+  setComponentLabelDirection(componentId: string, direction: string) {
+    return componentLabelDirectionSetAction(this, componentId, direction)
+  }
+
+  createNoteAt(pointerGridRow: number, pointerGridCol: number) {
+    const result = noteCreateAtAction(this, pointerGridRow, pointerGridCol)
+    // a note is made by one click: the tool Select is back for what follows (moving it, typing)
+    if (result.code === 0) this.editState.tool = 'select'
+    return result
+  }
+
+  selectNote(noteId: string) {
+    return noteSelectAction(this, noteId)
+  }
+
+  deleteNote(noteId: string) {
+    return noteDeleteAction(this, noteId)
+  }
+
+  setNoteValue(noteId: string, key: NoteValueKey, value: unknown) {
+    return noteValueSetAction(this, noteId, key, value)
+  }
+
+  beginNoteTextEdit(noteId: string) {
+    return noteTextEditBeginAction(this, noteId)
+  }
+
+  commitNoteTextEdit(noteId: string, text: string) {
+    const result = noteTextEditCommitAction(this, noteId, text)
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    return result
+  }
+
+  cancelNoteTextEdit() {
+    noteTextEditCancelAction(this)
+  }
+
+  beginNoteDrag(noteId: string, pointerGridRow: number, pointerGridCol: number) {
+    noteDragBeginAction(this, noteId, pointerGridRow, pointerGridCol)
+  }
+
+  updateNoteDrag(pointerGridRow: number, pointerGridCol: number) {
+    noteDragUpdateAction(this, pointerGridRow, pointerGridCol)
+  }
+
+  commitNoteDrag() {
+    return noteDragCommitAction(this)
+  }
+
+  cancelNoteDrag() {
+    noteDragClearAction(this)
+  }
+
+  // the properties of a note in the popup of the properties, beside it
+  toggleNotePropEditor(noteId: string, anchorRect: ViewRect, viewportSize: ViewSize, boundaryRect?: ViewRect) {
+    if (!noteGetAction(this, noteId)) return { code: -1, message: 'Note not found' }
+    const editorState = this.editPropEditorState
+    if (editorState.isShown && editorState.noteId === noteId) {
+      this.closePropEditor()
+      return { code: 0 }
+    }
+    this.selectNote(noteId)
+    editorState.isShown = true
+    editorState.componentId = null
+    editorState.noteId = noteId
+    editorState.pos = chooseAnchoredPopupPos(anchorRect, editorState.popupSize, boundaryRect ?? rectFromViewportSize(viewportSize))
+    editorState.drag.isDragging = false
+    return { code: 0 }
   }
 
   // every cell split into 2 x 2 cells: exact, and undone exactly by halving
@@ -812,7 +1093,9 @@ export class MapBlockStore {
       grid.colEnd = gridLineDouble(grid.colEnd + 1) - 1
       for (const component of this.data.compList) {
         component.shape = shapeDensityDouble(component.shape)
+        compLabelAtMap(component, ([row, col]) => [gridLineDouble(row), gridLineDouble(col)])
       }
+      lookDensityScale(this, 2)
       this.editState.densityHalve.isAsked = false
     })
   }
@@ -864,7 +1147,9 @@ export class MapBlockStore {
           shapeHalved.colEnd = Math.min(grid.colEnd, Math.max(shapeHalved.colStart, shapeHalved.colEnd))
         }
         component.shape = shapeHalved
+        compLabelAtMap(component, ([row, col]) => [(row + 1) / 2, (col + 1) / 2])
       }
+      lookDensityScale(this, 0.5)
     })
     this.editState.message = polygonLostLabelList.length ? `Too small for the coarser grid, made rectangles: ${polygonLostLabelList.join(', ')}` : ''
     return { code: 0 }
@@ -1136,6 +1421,8 @@ export class MapBlockStore {
     this.editState.selectionMode = 'single'
     this.editState.selectedComponentId = componentId
     this.clearEditMultiSelection()
+    // a block and a note are never selected together
+    noteSelectionClearAction(this)
   }
 
   getEditSelectionIds() {
@@ -1155,6 +1442,7 @@ export class MapBlockStore {
     }
     this.editState.selectionMode = 'multi'
     this.editState.selectedComponentId = null
+    noteSelectionClearAction(this)
     this.editMultiSelectionState.selectedComponentIds.clear()
     componentIdList.forEach((componentId) => this.editMultiSelectionState.selectedComponentIds.add(componentId))
   }
@@ -1173,6 +1461,7 @@ export class MapBlockStore {
     this.editState.selectionMode = 'single'
     this.editState.selectedComponentId = null
     this.clearEditMultiSelection()
+    noteSelectionClearAction(this)
   }
 
   // the properties of a block, in a popup beside it: inside boundaryRect when given (the column
@@ -1187,6 +1476,7 @@ export class MapBlockStore {
     }
     this.selectEditComponent(componentId)
     editorState.isShown = true
+    editorState.noteId = null
     editorState.componentId = componentId
     editorState.pos = chooseAnchoredPopupPos(anchorRect, editorState.popupSize, boundaryRect ?? rectFromViewportSize(viewportSize))
     editorState.drag.isDragging = false
@@ -1196,6 +1486,7 @@ export class MapBlockStore {
   closePropEditor() {
     this.editPropEditorState.isShown = false
     this.editPropEditorState.componentId = null
+    this.editPropEditorState.noteId = null
     this.editPropEditorState.drag.isDragging = false
   }
 
@@ -1245,6 +1536,8 @@ export class MapBlockStore {
     if (propertyPath === 'label') return this.renameComponent(componentId, String(valueNext))
     if (propertyPath === 'color') return this.setComponentColor(componentId, String(valueNext))
     if (propertyPath === 'group') return this.setComponentGroup(componentId, String(valueNext ?? ''))
+    if (propertyPath === 'style') return this.setComponentStyle(componentId, String(valueNext ?? ''))
+    if (propertyPath === 'labelDirection') return this.setComponentLabelDirection(componentId, String(valueNext ?? ''))
     if (propertyPath === 'range.rowStart' || propertyPath === 'range.rowEnd' || propertyPath === 'range.colStart' || propertyPath === 'range.colEnd') {
       return this.setComponentRectValue(componentId, propertyPath, valueNext)
     }
@@ -1265,6 +1558,12 @@ export class MapBlockStore {
     }
 
     if (eventType !== 'propertyChangeAttempt') return { code: -1, message: `Unknown editor event: ${eventType}` }
+    const noteId = this.editPropEditorState.noteId
+    if (noteId) {
+      const key = typeof eventData.propertyPath === 'string' ? eventData.propertyPath.replace(/^note\./, '') : ''
+      const valueNext = key === 'isBold' ? Boolean(eventData.valueNext) : eventData.valueNext
+      return this.setNoteValue(noteId, key as NoteValueKey, valueNext)
+    }
     const componentId = this.editPropEditorState.componentId
     const propertyPath = typeof eventData.propertyPath === 'string' ? eventData.propertyPath : null
     if (!componentId || !propertyPath) return { code: -1, message: 'Property editor selection is missing' }
@@ -1457,5 +1756,31 @@ function componentLabelNew(kind: 'block' | 'group', compList: readonly MapBlockC
     if (!labelSet.has(`${prefix} ${index}`)) return `${prefix} ${index}`
   }
 }
+
+// the color of a note that names none (MapBlock.css: .map-block-note)
+const noteColorDefault = '#D92D20FF'
+const noteSymbolLabelById: Record<string, string> = { cross: 'Cross', circle: 'Circle', dot: 'Dot', check: 'Check' }
+const notePlaceLabelById: Record<string, string> = { right: 'Right of the point', left: 'Left of it', above: 'Above it', below: 'Below it', center: 'On it' }
+
+// the values of one style as properties of the map config panel, their ids style.{styleId}.{key}
+function stylePropertyListBuild(style: MapBlockStyle) {
+  const id = (key: string) => `style.${style.id}.${key}`
+  const lengthProperty = (key: 'borderWidth' | 'radius' | 'textSize', label: string, step: number) => ({ id: id(key), label, valueType: 'number', min: 0, max: MAP_BLOCK_LENGTH_MAX, step, value: style[key] ?? 0 })
+  return [
+    { id: id('label'), label: 'Meaning', valueType: 'text', value: style.label },
+    { id: id('fill'), label: 'Fill', valueType: 'color', value: style.fill ?? styleColorUnsetShown },
+    { id: id('border'), label: 'Border', valueType: 'color', value: style.border ?? styleColorUnsetShown },
+    lengthProperty('borderWidth', 'Border Width', 0.01),
+    { id: id('borderLine'), label: 'Border Line', valueType: 'enum', displayType: 'segmented', value: style.borderLine ?? 'solid', optionList: MAP_BLOCK_STYLE_LINE_LIST.map((line) => ({ id: line, label: line[0].toUpperCase() + line.slice(1) })) },
+    lengthProperty('radius', 'Corner', 0.02),
+    { id: id('textColor'), label: 'Text', valueType: 'color', value: style.textColor ?? '#172033FF' },
+    lengthProperty('textSize', 'Text Size', 0.02),
+    { id: id('pattern'), label: 'Pattern', valueType: 'enum', displayType: 'segmented', value: style.pattern ?? 'none', optionList: [{ id: 'none', label: 'None' }, ...MAP_BLOCK_STYLE_PATTERN_LIST.map((pattern) => ({ id: pattern, label: pattern[0].toUpperCase() + pattern.slice(1) }))] },
+    { id: id('patternColor'), label: 'Pattern Color', valueType: 'color', value: style.patternColor ?? '#64748BFF' },
+  ]
+}
+
+// what the color field of a style shows while the style names no color
+const styleColorUnsetShown = '#FFFFFFFF'
 
 export { shapeCellRectGet, shapeIsPolygon }

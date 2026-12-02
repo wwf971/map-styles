@@ -1,0 +1,24 @@
+itemId: w72klwtghpq
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65il1ops1t
+versionIdHead: w72klwthhxc
+isDeleted: false
+isLocked: false
+timeCreated: 20261202_15152308+09
+versionList:
+  - versionId: w72klwthhxc
+    versionIdPrevList: []
+    time: 20261202_15152308+09
+    note: map of the frontend object Japanese areas
+    size: 1933
+    hash: 8337f92a2e9171daa659a8db9ddb09e41248fd97
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261202_15152308+09
+    versionId: w72klwthhxc

@@ -13,3 +13,51 @@ assetList:
     name: 日本都道府県タイルマップ (16×20, 2026-06-22)
     pathList:
       - /example/map/jp-prefecture-wide
+  - key: basis.example.chiiki
+    kind: basis
+    itemId: w6letb0k8lq
+    name: 市区町村 (chiiki.xlsx)
+    pathList:
+      - /example/basis/chiiki
+  - key: name-alias.example.kana-kanji
+    kind: name-alias
+    itemId: w6letb1zi0c
+    name: かな書きの名前の漢字表記
+    pathList:
+      - /example/name-alias/kana-kanji
+  - key: group.example.designated-city
+    kind: group
+    itemId: w6letb36pm7
+    name: 政令指定都市
+    pathList:
+      - /example/group/designated-city
+  - key: group.example.prefectural-capital
+    kind: group
+    itemId: w6letb4cn6x
+    name: 県庁所在地
+    pathList:
+      - /example/group/prefectural-capital
+  - key: jp-prefecture-square
+    kind: map
+    itemId: w72klws0pby
+    name: 日本都道府県タイルマップ（正方形）
+    pathList:
+      - /example/map/jp-prefecture-square
+  - key: jp-region
+    kind: map
+    itemId: w72klwtghpq
+    name: 日本地方区分マップ
+    pathList:
+      - /example/map/jp-region
+  - key: jp-kanto
+    kind: map
+    itemId: w72klwupriy
+    name: 関東地方マップ
+    pathList:
+      - /example/map/jp-kanto
+  - key: jp-tokyo-ward
+    kind: map
+    itemId: w72klwvy2ta
+    name: 東京23区タイルマップ
+    pathList:
+      - /example/map/jp-tokyo-ward

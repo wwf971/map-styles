@@ -1,0 +1,151 @@
+import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
+import { polygonLabelPointGet } from '../MapBlockGeom';
+
+// A block map made ready to draw (doc/map-block-single.md#the-compiled-map): what the component of
+// a single file draws from. Everything a drawing needs is worked out here, once, so that the file
+// carries no geometry and no rules of the format: every shape has its box in percent of the map,
+// a polygon its outline as a clip path and as the points of its border, a label its point, a
+// block the fill and the border of its style or of its group. The component only places them.
+//
+//   mapSingleCompile(mapData) -> {
+//     label, cols, aspect, widthMax, background, labelSize,
+//     shapeList [{ id, kind, label, at [left, top, width, height], blockIdList? (a group),
+//                  groupId? (a block), clip?, ring?, labelAt?, isVertical?, style?, ringStyle? }],
+//     noteList  [{ id, text, at [left, top], place, symbol?, style }],
+//     legendList [{ id, label, style }],
+//   }
+//
+// Lengths of styles and notes stay in cells: the component turns them into the width of a cell
+// of the map as drawn (--tile-map-cell), as the page's own render does.
+
+// the fills of the groups in turn, where a group names none (MapBlock.css: .map-block-color-…)
+const GROUP_FILL_LIST = ['#bceee0', '#f3e889', '#f2a391', '#ee8cad', '#b994d1', '#8a91d9'];
+// the size of the labels of a map that names none, in cells: three letters fit a cell
+const LABEL_SIZE_DEFAULT = 0.3;
+
+const percent = (value) => Math.round(value * 10000) / 10000;
+const cellLength = (cells) => `calc(var(--tile-map-cell) * ${cells})`;
+
+export function mapSingleCompile(mapDataRaw) {
+	const data = mapBlockDataNormalize(mapDataRaw);
+	const grid = data.grid;
+	const rowCount = grid.rowEnd - grid.rowStart + 1;
+	const colCount = grid.colEnd - grid.colStart + 1;
+	const styleById = new Map((data.styleList ?? []).map((style) => [style.id, style]));
+	const groupList = data.compList.filter((component) => component.kind === 'group');
+	const groupByBlockId = new Map(groupList.flatMap((group) => group.childIdList.map((blockId) => [blockId, group])));
+	const groupFillGet = (group) => group.color || GROUP_FILL_LIST[groupList.indexOf(group) % GROUP_FILL_LIST.length];
+	const xGet = (col) => percent(((col - grid.colStart) / colCount) * 100);
+	const yGet = (row) => percent(((row - grid.rowStart) / rowCount) * 100);
+
+	const shapeList = data.compList.map((component) => {
+		const range = shapeCellRectGet(component.shape);
+		if (!range) return null;
+		const width = range.colEnd - range.colStart + 1;
+		const height = range.rowEnd - range.rowStart + 1;
+		// a point of the map as a point of the box of this shape, in percent of the box
+		const inBox = ([row, col]) => [percent(((col - range.colStart) / width) * 100), percent(((row - range.rowStart) / height) * 100)];
+		const shape = {
+			id: component.id,
+			kind: component.kind,
+			label: component.label,
+			at: [xGet(range.colStart), yGet(range.rowStart), percent((width / colCount) * 100), percent((height / rowCount) * 100)],
+		};
+		const isPolygon = shapeIsPolygon(component.shape);
+		if (isPolygon) {
+			const pointList = component.shape.pointList.map(inBox);
+			shape.clip = `polygon(${pointList.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
+			shape.ring = pointList.map(([x, y]) => `${x},${y}`).join(' ');
+		}
+		if (component.kind === 'group') {
+			shape.blockIdList = component.childIdList.filter((blockId) => data.compList.some((one) => one.id === blockId && one.kind === 'block'));
+			shape.style = { backgroundColor: groupFillGet(component) };
+			return shape;
+		}
+		const group = groupByBlockId.get(component.id);
+		if (group) shape.groupId = group.id;
+		const labelPoint = component.labelAt ?? (isPolygon ? polygonLabelPointGet(component.shape.pointList) : null);
+		if (labelPoint) shape.labelAt = inBox(labelPoint);
+		if (component.labelDirection === 'vertical') shape.isVertical = true;
+		const style = component.styleId ? styleById.get(component.styleId) : null;
+		const look = styleCompile(style, isPolygon);
+		if (!style?.fill && group) look.style.backgroundColor = groupFillGet(group);
+		if (Object.keys(look.style).length > 0) shape.style = look.style;
+		if (Object.keys(look.ringStyle).length > 0) shape.ringStyle = look.ringStyle;
+		return shape;
+	}).filter(Boolean);
+
+	const noteList = (data.noteList ?? []).map((note) => ({
+		id: note.id,
+		text: note.text,
+		at: [xGet(note.at[1]), yGet(note.at[0])],
+		place: note.place ?? 'right',
+		...(note.symbol ? { symbol: note.symbol } : {}),
+		style: {
+			...(note.color ? { color: note.color } : {}),
+			...(note.isBold ? { fontWeight: 800 } : {}),
+			'--tile-map-note': note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT,
+			'--tile-map-mark': note.symbol ? note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT : 0,
+		},
+	}));
+
+	const legendList = data.view.isLegendShown === true
+		? (data.styleList ?? []).filter((style) => style.label).map((style) => ({ id: style.id, label: style.label, style: swatchStyleGet(style) }))
+		: [];
+
+	return {
+		label: data.label,
+		cols: colCount,
+		aspect: `${percent(colCount * grid.cellAspectRatio.width)} / ${percent(rowCount * grid.cellAspectRatio.height)}`,
+		widthMax: data.view.mapWidthMax,
+		background: data.view.backgroundColor,
+		labelSize: data.view.labelSize ?? LABEL_SIZE_DEFAULT,
+		shapeList,
+		noteList,
+		legendList,
+	};
+}
+
+// a style as the css of a block: of the block itself, and of the ring of a polygon, whose border
+// is a line drawn over it (twice as wide: the half outside the polygon is cut away)
+function styleCompile(style, isPolygon) {
+	const look = { style: {}, ringStyle: {} };
+	if (!style) return look;
+	if (style.fill) look.style.backgroundColor = style.fill;
+	if (style.textColor) look.style.color = style.textColor;
+	if (style.textSize) look.style.fontSize = cellLength(style.textSize);
+	if (style.pattern) Object.assign(look.style, patternStyleGet(style, 'var(--tile-map-cell)'));
+	if (isPolygon) {
+		if (style.border) look.ringStyle.stroke = style.border;
+		if (style.borderWidth) look.ringStyle.strokeWidth = cellLength(style.borderWidth * 2);
+		if (style.borderLine === 'dashed') look.ringStyle.strokeDasharray = '8 6';
+		if (style.borderLine === 'dotted') look.ringStyle.strokeDasharray = '2 5';
+		return look;
+	}
+	if (style.border) look.style.borderColor = style.border;
+	if (style.borderWidth) look.style.borderWidth = `max(1px, ${cellLength(style.borderWidth)})`;
+	if (style.borderLine) look.style.borderStyle = style.borderLine;
+	if (style.radius) look.style.borderRadius = cellLength(style.radius);
+	return look;
+}
+
+function swatchStyleGet(style) {
+	return {
+		...(style.fill ? { backgroundColor: style.fill } : {}),
+		...(style.border ? { borderColor: style.border } : {}),
+		...(style.borderLine ? { borderStyle: style.borderLine } : {}),
+		...(style.radius ? { borderRadius: 5 } : {}),
+		...(style.pattern ? patternStyleGet(style, '18px') : {}),
+	};
+}
+
+// lines or dots over the fill, their pitch a part of a cell (of `unit`)
+function patternStyleGet(style, unit) {
+	const color = style.patternColor ?? '#64748b';
+	const line = `calc(${unit} * 0.045)`;
+	const pitch = `calc(${unit} * 0.2)`;
+	const stripe = (angle) => `repeating-linear-gradient(${angle}, ${color} 0 ${line}, transparent ${line} ${pitch})`;
+	if (style.pattern === 'hatch') return { backgroundImage: stripe('-45deg') };
+	if (style.pattern === 'cross') return { backgroundImage: `${stripe('-45deg')}, ${stripe('45deg')}` };
+	return { backgroundImage: `radial-gradient(circle, ${color} calc(${unit} * 0.05), transparent calc(${unit} * 0.06))`, backgroundSize: `calc(${unit} * 0.25) calc(${unit} * 0.25)` };
+}
