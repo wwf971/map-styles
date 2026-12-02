@@ -8,6 +8,8 @@ import { ShikuchosonStore } from './ShikuchosonStore.js';
 import { kindConfigList } from './storeMunicipality.js';
 import { prefectureKindConfigList } from './storePrefecture.js';
 import { mapBlockAssetListGet, mapBlockAssetRead } from '../map-block/MapBlockObject.js';
+import { shikuchosonEffectiveSignature, shikuchosonPartDataOf, shikuchosonStackOf } from './ShikuchosonObject.js';
+import { SHIKUCHOSON_KIND_BASIS } from './ShikuchosonStack.js';
 
 // The mode "selector" of a frontend object of the type shikuchoson.jp (doc/shikuchoson.md): the
 // selectors of regions, prefectures (with a map of them) and municipalities, working together.
@@ -15,6 +17,10 @@ import { mapBlockAssetListGet, mapBlockAssetRead } from '../map-block/MapBlockOb
 //
 //   param.map    the map of the prefectures: an asset reference; absent, the object's
 //                metadata.mapPrefecture, else its first map
+//
+// Its municipalities, their other names and its special filters are the parts of the object in
+// effect (doc/shikuchoson.md#parts-and-plugins): the basis, the name aliases and the groups as their
+// stacks combine them (ShikuchosonStack.js); the mode Contents shows and changes the stacks.
 //
 // The selections are the reader's while the page is open; nothing is written.
 
@@ -33,15 +39,33 @@ export const ShikuchosonSelector = observer(function ShikuchosonSelector({ data 
     shikuchoson.storeConfig.mapDataSet(mapData);
   }, [shikuchoson, mapData]);
 
+  // the parts in effect: given to the stores again only when what is in effect changes
+  const stack = service ? shikuchosonStackOf(service) : null;
+  const signature = stack ? shikuchosonEffectiveSignature(stack) : '';
+  const stackBasis = stack?.byKind[SHIKUCHOSON_KIND_BASIS];
+  const basisNote = !stackBasis ? '' : basisNoteOf(stackBasis);
+  useEffect(() => {
+    if (stack) shikuchoson.storeMunicipality.partDataSet(shikuchosonPartDataOf(stack));
+  }, [shikuchoson, signature]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!service) return <p className="doc-error">ShikuchosonSelector is a mode of a frontend object (ObjectFrontend).</p>;
   return (
     <div className="shikuchoson-object not-prose">
       {read?.status === 'error' ? <p className="doc-error">{`The map of the prefectures cannot be read: ${read.message}`}</p> : null}
       {!mapRef ? <p className="doc-error">The object has no map of the prefectures: its mode Editor makes one.</p> : null}
+      {basisNote ? <p className={stackBasis.instanceList.some((one) => one.state === 'loading') ? 'shikuchoson-note' : 'doc-error'}>{basisNote}</p> : null}
       <ShikuchosonPanelObserved shikuchoson={shikuchoson} />
     </div>
   );
 });
+
+// what to say when no basis is in effect: being read, or none (the mode Contents shows the stack)
+function basisNoteOf(stackBasis) {
+  if (stackBasis.effective.instanceKey) return '';
+  if (stackBasis.instanceList.some((one) => one.state === 'loading')) return 'Reading the list of municipalities…';
+  if (stackBasis.instanceList.length === 0) return 'The object has no list of municipalities (a basis): its mode Contents shows its parts.';
+  return 'No list of municipalities is in effect: every basis is disabled or cannot be read (the mode Contents shows the stack).';
+}
 
 // the region, prefecture and municipality selectors of one block, and the summary of what they
 // hold. everything it shows and changes is in the stores of the block (ShikuchosonStore.js)

@@ -1,0 +1,22 @@
+# municipalities whose official names are written in kana (むつ市), found by the kanji the names stand for
+# (陸奥市): a plugin of kind name-alias (doc/shikuchoson.md#parts-and-plugins)
+label: かな書きの名前の漢字表記
+description: municipalities whose official names are written in kana, found by the kanji the names stand for
+order: 0
+isDisabled: false
+entryList:
+  - { municipalityId: "02208", nameList: [陸奥市] }   # 青森県むつ市
+  - { municipalityId: "02209", nameList: [津軽市] }   # 青森県つがる市
+  - { municipalityId: "11100", nameList: [埼玉市] }   # 埼玉県さいたま市
+  - { municipalityId: "07204", nameList: [磐城市, 岩城市, 石城市] }   # 福島県いわき市
+  - { municipalityId: "08220", nameList: [筑波市] }   # 茨城県つくば市
+  - { municipalityId: "08235", nameList: [筑波未来市] }   # 茨城県つくばみらい市
+  - { municipalityId: "08221", nameList: [常陸那珂市] }   # 茨城県ひたちなか市
+  - { municipalityId: "37207", nameList: [東香川市] }   # 香川県東かがわ市
+  - { municipalityId: "46220", nameList: [南薩摩市] }   # 鹿児島県南さつま市
+  - { municipalityId: "47213", nameList: [宇流麻市] }   # 沖縄県うるま市
+  - { municipalityId: "01395", nameList: [二世古町] }   # 北海道虻田郡ニセコ町
+  - { municipalityId: "45209", nameList: [蝦野市] }   # 宮崎県えびの市
+  - { municipalityId: "02412", nameList: [奥入瀬町] }   # 青森県上北郡おいらせ町
+  - { municipalityId: "01586", nameList: [鵡川町] }   # 北海道勇払郡むかわ町
+  - { municipalityId: "01609", nameList: [襟裳町] }   # 北海道幌泉郡えりも町

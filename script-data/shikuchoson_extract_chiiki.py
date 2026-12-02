@@ -194,6 +194,22 @@ def write_json(output_path: Path, payload: object) -> None:
     )
 
 
+# a basis of the Japanese area selector (doc/shikuchoson.md#parts-and-plugins): the envelope of an
+# instance and its municipalityList, a key a line and a municipality a line, as the mode Contents
+# writes it (ShikuchosonObject.js, shikuchosonJsonTextBuild), so a replaced basis reads well in a diff
+def write_basis(output_path: Path, basis: dict) -> None:
+    line_list = []
+    for key, value in basis.items():
+        key_text = json.dumps(key, ensure_ascii=False)
+        if key == "municipalityList":
+            entry_text = ",\n".join(f"    {json.dumps(entry, ensure_ascii=False)}" for entry in value)
+            line_list.append(f"  {key_text}: [\n{entry_text}\n  ]")
+        else:
+            line_list.append(f"  {key_text}: {json.dumps(value, ensure_ascii=False)}")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text("{\n" + ",\n".join(line_list) + "\n}\n", encoding="utf-8")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Extract municipality search candidates from the chiiki.xlsx workbook."
@@ -202,9 +218,11 @@ def main() -> None:
     # beside this script)
     parser.add_argument("--input", type=Path, default=Path(__file__).with_name("chiiki.xlsx"))
     parser.add_argument("--sheet", default="Sheet1")
-    # the master data of the municipality selector (doc/shikuchoson.md#data)
-    parser.add_argument("--output", type=Path, default=Path(__file__).resolve().parents[1] / "comp-mdx" / "shikuchoson" / "data" / "municipalities.json")
-    parser.add_argument("--full", action="store_true", help="Write the full extraction payload.")
+    # a basis of the selector (doc/shikuchoson.md#data): a file of its own, which the mode Contents
+    # puts into the object (at /basis/{name}, Replace from a file…, while the document is edited)
+    parser.add_argument("--output", type=Path, help="The file the basis is written to (a .json file).")
+    parser.add_argument("--label", default="市区町村 (chiiki.xlsx)", help="The label of the basis.")
+    parser.add_argument("--full", action="store_true", help="Write the full extraction payload instead of a basis.")
     parser.add_argument("--stats", action="store_true", help="Print counts without writing the output file.")
     args = parser.parse_args()
 
@@ -218,11 +236,14 @@ def main() -> None:
         "count": len(candidates),
         "items": candidates,
     }
-    payload_compact = {
+    basis = {
+        "label": args.label,
+        "description": "the municipalities of Japan, read from the workbook of local government codes chiiki.xlsx by script-data/shikuchoson_extract_chiiki.py",
+        "order": 0,
+        "isDisabled": False,
         "source": payload_full["source"],
         "generatedAt": payload_full["generatedAt"],
-        "count": payload_full["count"],
-        "items": [build_compact_candidate(candidate) for candidate in candidates],
+        "municipalityList": [build_compact_candidate(candidate) for candidate in candidates],
     }
 
     if args.stats:
@@ -233,7 +254,12 @@ def main() -> None:
         print(json.dumps({"count": len(candidates), "byKind": by_kind}, ensure_ascii=False, indent=2))
         return
 
-    write_json(args.output, payload_full if args.full else payload_compact)
+    if args.output is None:
+        parser.error("--output names the file to write (or --stats prints the counts only)")
+    if args.full:
+        write_json(args.output, payload_full)
+    else:
+        write_basis(args.output, basis)
     print(f"Wrote {len(candidates)} candidates to {args.output}")
 
 

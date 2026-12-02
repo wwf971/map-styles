@@ -4,3 +4,7 @@ compList:
   - tagName: ShikuchosonSelector
     entry: ./shikuchoson-comp.js
     export: ShikuchosonSelectorDefine
+  # the mode Contents: the parts of the object and their stacks, walked by paths
+  - tagName: ShikuchosonContents
+    entry: ./shikuchoson-comp.js
+    export: ShikuchosonContentsDefine

@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { MinusIcon, PlusIcon, SegmentedControl } from '@wwf971/react-comp-misc';
+import { LaneLabel, MinusIcon, PlusIcon, SegmentedControl, useLaneLabelFollow } from '@wwf971/react-comp-misc';
+import { configShikuchoson } from './configShikuchoson.js';
 import { HighlightText, getItemDisplayData, getTextMatchRange, normalizeVisibleMatchText } from './MunicipalityTextHighlight.jsx';
 import { KindIcon, PrefectureBadge, getItemIconText } from './MunicipalitySelectedTags.jsx';
 
@@ -228,15 +229,26 @@ function CompactMunicipalityName({ text, searchText }) {
   );
 }
 
+// The label of a lane of the table (a region, a prefecture), kept readable while the table
+// scrolls. KEEP THIS FEATURE (configShikuchoson.isLaneLabelFollowEnabled, doc/shikuchoson.md#lane-labels):
+// with the switch off, the plain label the table had before.
+function CompactLaneLabel({ text, searchText }) {
+  const content = <HighlightText text={text} range={getCompactCellMatchRange(text, searchText)} />;
+  if (!configShikuchoson.isLaneLabelFollowEnabled) return content;
+  return <LaneLabel data={{ text, content }} config={{ isTextVertical: true }} />;
+}
+
 export function MunicipalityCompactResultTable({ itemList = [], itemSelectedIdSet, searchText = '', onEvent }) {
   const regionRowList = buildMunicipalityCompactRows(itemList);
+  // the table is the scroll container whose lane labels follow the scroll (CompactLaneLabel)
+  const refTableScroll = useLaneLabelFollow({ isEnabled: configShikuchoson.isLaneLabelFollowEnabled });
 
   if (itemList.length === 0) {
     return <div className="municipality-empty">候補なし</div>;
   }
 
   return (
-    <div className="municipality-compact-table" role="listbox" aria-label="地域別市区町村候補">
+    <div className="municipality-compact-table" role="listbox" aria-label="地域別市区町村候補" ref={refTableScroll}>
       {regionRowList.map((region) => (
         <div className="municipality-compact-region-row" key={region.id}>
           <div
@@ -244,13 +256,13 @@ export function MunicipalityCompactResultTable({ itemList = [], itemSelectedIdSe
             style={{ '--municipality-compact-region-bg': region.colorValue }}
             title={region.label}
           >
-            <HighlightText text={region.label} range={getCompactCellMatchRange(region.label, searchText)} />
+            <CompactLaneLabel text={region.label} searchText={searchText} />
           </div>
           <div className="municipality-compact-prefecture-row-list">
             {region.prefectureRowList.map((prefecture) => (
               <div className="municipality-compact-prefecture-row" key={prefecture.id}>
                 <div className="municipality-compact-prefecture-cell" title={prefecture.label}>
-                  <HighlightText text={prefecture.label} range={getCompactCellMatchRange(prefecture.label, searchText)} />
+                  <CompactLaneLabel text={prefecture.label} searchText={searchText} />
                 </div>
                 <div className="municipality-compact-item-list">
                   {prefecture.itemList.map((item) => {

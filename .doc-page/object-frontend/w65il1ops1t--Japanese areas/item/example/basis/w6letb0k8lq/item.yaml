@@ -1,0 +1,24 @@
+itemId: w6letb0k8lq
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65il1ops1t
+versionIdHead: w6letb0j82k
+isDeleted: false
+isLocked: false
+timeCreated: 20261124_02031998+09
+versionList:
+  - versionId: w6letb0j82k
+    versionIdPrevList: []
+    time: 20261124_02031998+09
+    note: basis of the frontend object Japanese areas
+    size: 419774
+    hash: 3962614ef70c5399f4c8577352bcc31ed426f4e4
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261124_02031998+09
+    versionId: w6letb0j82k

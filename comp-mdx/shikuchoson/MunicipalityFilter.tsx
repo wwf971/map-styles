@@ -1,7 +1,7 @@
 // @ts-nocheck
 import React, { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { LeftIcon, RightIcon } from '@wwf971/react-comp-misc';
+import { CrossIcon, LeftIcon, RightIcon } from '@wwf971/react-comp-misc';
 import {
   getSingleLineItemList,
   getSingleLinePreviewFromPoint,
@@ -165,7 +165,7 @@ function MunicipalityFilterPrefectureTag({ item, dragState, dragMode, onDragPrev
           onEvent(item.isActive ? 'prefectureFilterDeactivate' : 'prefectureFilterRemove', { prefectureId: item.id });
         }}
       >
-        ÁE
+        <CrossIcon size={12} />
       </button>
     </span>
   );

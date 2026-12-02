@@ -5,4 +5,7 @@ description: >-
   Maps drawn in styles of their own, kept as frontend objects: block maps on a grid of cells
   (rectangles and polygons, in groups), edited in place and used as selectors, and on them the
   selection of Japanese regions, prefectures and municipalities.
-packageDependList: []
+# the path bar of the mode Contents is the path-based view of the switch layer of cloud-dev-vis
+# (comp-mdx/shikuchoson/ShikuchosonContents.jsx; its card-diagram-flexible-switch.md#a-path-based-view-anywhere)
+packageDependList:
+  - name: cloud-dev-vis

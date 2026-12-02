@@ -1,9 +1,5 @@
 import { action, computed, makeObservable, observable } from 'mobx';
 import { configShikuchoson } from './configShikuchoson.js';
-import designatedCitiesData from './data/municipalities.designatedCities.json';
-import prefecturalCapitalsData from './data/municipalities.prefecturalCapitals.json';
-import municipalitiesData from './data/municipalities.json';
-import municipalitySearchEnhancementsData from './data/municipalities.searchEnhancements.json';
 import { normalizeSearchBundle, SelectorStoreBase } from './storePrefecture.js';
 
 export const kindConfigList = [
@@ -14,7 +10,9 @@ export const kindConfigList = [
 ];
 
 // the municipality selector of one block: it reads the prefectures of the prefecture store it is
-// given (their names prefix the municipalities, and they are its filter tags)
+// given (their names prefix the municipalities, and they are its filter tags). Its municipalities,
+// their other names and its special filters are the parts of the object in effect (partDataSet,
+// from ShikuchosonStack.js): empty until the block has read them
 export class StoreMunicipality extends SelectorStoreBase {
   municipalityItemById = {};
   municipalityIdList = [];
@@ -31,12 +29,8 @@ export class StoreMunicipality extends SelectorStoreBase {
     super();
     this.storePrefecture = storePrefecture;
     this.selectorData.dropdownDisplayMode = 'compact';
-    this.loadMunicipalityData(municipalitiesData.items || []);
-    const filterDataList = [
-      configShikuchoson.isDesignatedCityFilterEnabled ? designatedCitiesData : null,
-      configShikuchoson.isPrefecturalCapitalFilterEnabled ? prefecturalCapitalsData : null,
-    ].filter(Boolean);
-    this.loadSpecialFilterData(filterDataList);
+    this.loadMunicipalityData([], {});
+    this.loadSpecialFilterData([]);
     makeObservable(this, {
       selectorData: observable,
       onEvent: observable.ref,
@@ -51,6 +45,7 @@ export class StoreMunicipality extends SelectorStoreBase {
       selectorSelectedSyncToAvailableList: action.bound,
       loadMunicipalityData: action.bound,
       loadSpecialFilterData: action.bound,
+      partDataSet: action.bound,
       getMunicipalityIdListByPrefectureFilter: action.bound,
       prefectureFilterAvailableListApply: action.bound,
       prefectureFilterEnabledSet: action.bound,
@@ -98,17 +93,28 @@ export class StoreMunicipality extends SelectorStoreBase {
     });
   }
 
-  loadMunicipalityData(itemList) {
+  // the parts in effect (ShikuchosonStack.js): the basis, the names the name aliases add, the
+  // filters of the groups. what is selected or active and is no longer there is let go
+  partDataSet({ municipalityList = [], nameTextById = {}, filterList = [] } = {}) {
+    this.loadMunicipalityData(municipalityList, nameTextById);
+    this.loadSpecialFilterData(filterList);
+    const filterIdSet = new Set(this.specialFilterDefinitionList.map((filter) => filter.id));
+    this.filterConfig.activeSpecialFilterIdList = this.filterConfig.activeSpecialFilterIdList.filter((filterId) => filterIdSet.has(filterId));
+    this.selectorData.itemSelectedIdList = this.selectorData.itemSelectedIdList.filter((itemId) => this.municipalityItemById[itemId]);
+    // the prefecture filter taken again over the new list, when one is in force (null: every
+    // municipality is a candidate, as before any prefecture is chosen)
+    if (this.selectorData.availableItemIdList !== null) this.prefectureFilterAvailableListApply();
+  }
+
+  // the municipalities of the basis; nameTextById: the other names of a municipality, found by search
+  loadMunicipalityData(itemList, nameTextById = {}) {
     this.municipalityItemById = {};
     this.municipalityIdList = [];
-    const searchEnhancementById = Object.fromEntries(
-      (municipalitySearchEnhancementsData.items || []).map((item) => [item.municipalityId, item.searchText || '']),
-    );
     itemList.forEach((item) => {
       const prefectureId = String(item.id).slice(0, 2);
       const prefectureItem = this.storePrefecture.prefectureItemById[prefectureId] || null;
       const displayName = String(item.displayName || '');
-      const searchText = [item.searchText, searchEnhancementById[item.id]].filter(Boolean).join(' ');
+      const searchText = [item.searchText, nameTextById[item.id]].filter(Boolean).join(' ');
       const nameCompact = prefectureItem?.displayName && displayName.startsWith(prefectureItem.displayName)
         ? displayName.slice(prefectureItem.displayName.length)
         : displayName;
@@ -129,16 +135,17 @@ export class StoreMunicipality extends SelectorStoreBase {
     });
   }
 
-  loadSpecialFilterData(filterDataList) {
-    this.specialFilterDefinitionList = filterDataList.map((filterData) => {
+  // the special filters: one per group instance in effect, in stack order ({ id, label, groupList })
+  loadSpecialFilterData(filterList) {
+    this.specialFilterDefinitionList = filterList.map((filter) => {
       const municipalityIdSet = new Set(
-        (filterData.items || []).flatMap((group) => group.municipalityIdList || []),
+        (filter.groupList || []).flatMap((group) => group.municipalityIdList || []),
       );
       return {
-        id: filterData.id,
-        label: filterData.label,
+        id: filter.id,
+        label: filter.label,
         itemCount: municipalityIdSet.size,
-        groupList: filterData.items || [],
+        groupList: filter.groupList || [],
         predicate: (item) => municipalityIdSet.has(item.id),
       };
     });

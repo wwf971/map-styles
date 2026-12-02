@@ -1,0 +1,24 @@
+itemId: w6letb4cn6x
+name: ""
+lang: yaml
+contentType: text/yaml
+fileExt: yaml
+owner:
+  ref: frontend:w65il1ops1t
+versionIdHead: w6letb4c3at
+isDeleted: false
+isLocked: false
+timeCreated: 20261124_02032007+09
+versionList:
+  - versionId: w6letb4c3at
+    versionIdPrevList: []
+    time: 20261124_02032007+09
+    note: group of the frontend object Japanese areas
+    size: 7678
+    hash: fe6be62183d521c37163a0c05af1a1188ff5bf99
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261124_02032007+09
+    versionId: w6letb4c3at

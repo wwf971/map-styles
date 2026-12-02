@@ -1,0 +1,343 @@
+/* The mode Contents of a Japanese area selector (ShikuchosonContents.jsx): a path bar over a panel
+   of one height, whatever place it shows. A place is what it says on top and its table below,
+   taking the rest of the panel: the list of react-comp-misc (FolderView), restyled here under the
+   block's own class as the mode Documents of the package cv restyles it (folder.css is unlayered) */
+
+.shikuchoson-contents {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border: 1px solid #d9e3ee;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #22354b;
+  font-size: 12.5px;
+  line-height: 1.4;
+  overflow: hidden;
+}
+
+.shikuchoson-contents-bar {
+  flex: 0 0 auto;
+  border-bottom: 1px solid #e3ebf3;
+}
+
+.shikuchoson-contents-message {
+  flex: 0 0 auto;
+  padding: 3px 12px;
+  border-bottom: 1px solid #e3ebf3;
+  background: #f2f8f2;
+  color: #2f5a35;
+  font-size: 12px;
+}
+
+.shikuchoson-contents-message.is-error {
+  background: #fdf1f0;
+  color: #9b2c22;
+}
+
+/* the panel under the bar: a place fills it; what does not fit (a long stack over its table, a map)
+   scrolls inside it, and the wheel stays in it at both ends */
+.shikuchoson-contents-body {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+
+.shikuchoson-contents-place {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.shikuchoson-contents-head {
+  flex: none;
+  padding: 8px 12px 6px;
+}
+
+.shikuchoson-contents-pad {
+  padding: 8px 12px;
+}
+
+.shikuchoson-contents-lead {
+  margin: 0 0 6px;
+  color: #43566c;
+}
+
+.shikuchoson-contents-note {
+  margin: 4px 0;
+  color: #5c6e82;
+  font-size: 12px;
+}
+
+.shikuchoson-contents-note.is-error,
+.shikuchoson-contents-facts .is-error {
+  color: #9b2c22;
+}
+
+.shikuchoson-contents-heading {
+  margin: 10px 0 4px;
+  color: #33475e;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.shikuchoson-contents-muted {
+  color: #6b7c90;
+}
+
+/* ---------- the tables: FolderView of react-comp-misc ---------- */
+
+.shikuchoson-contents-table {
+  position: relative;
+  flex: none;
+}
+
+/* the table of a place takes the room left under what the place says, at least a few rows */
+.shikuchoson-contents-table.is-fill {
+  flex: 1 1 0;
+  min-height: 160px;
+  border-top: 1px solid #e3ebf3;
+}
+
+/* a table as tall as its rows (the stack, in what a place says): columns dragged wider than the
+   panel scroll it sideways, inside its frame */
+.shikuchoson-contents-head .shikuchoson-contents-table {
+  border: 1px solid #e3ebf3;
+}
+
+.shikuchoson-contents-table .folder-view-container {
+  border: 0;
+  border-radius: 0;
+}
+
+.shikuchoson-contents-table .folder-view-switcher-content.has-body-height {
+  overscroll-behavior-y: contain;
+}
+
+/* the head stays on top while the rows scroll: its ground is opaque */
+.shikuchoson-contents-table .folder-header {
+  font-size: 12px;
+  font-weight: 700;
+  color: #52647a;
+  background: #f4f7fa;
+  border-bottom: 1px solid #d3dee9;
+}
+
+.shikuchoson-contents-table .folder-header-cell {
+  padding: 3px 8px;
+  border-right: 1px solid #e3ebf3;
+}
+
+.shikuchoson-contents-table .folder-header-resize-handle:hover,
+.shikuchoson-contents-table .folder-header-resize-handle:active {
+  background: rgba(45, 87, 158, 0.25);
+}
+
+.shikuchoson-contents-table .folder-col-resize-indicator,
+.shikuchoson-contents-table .folder-header-separator-indicator {
+  background: #2d579e;
+}
+
+.shikuchoson-contents-table .folder-body {
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* rows ruled, their words selectable; a cell's text breaks into lines, the cells of a row start at its top */
+.shikuchoson-contents-table .folder-body .folder-body-row {
+  border-right: 0;
+  border-bottom: 1px solid #edf1f5;
+  user-select: text;
+  cursor: default;
+}
+
+.shikuchoson-contents-table .folder-body.selection-none .folder-body-row:hover {
+  background: #f6f9fc;
+}
+
+.shikuchoson-contents-table .folder-body-cell {
+  align-items: flex-start;
+  padding: 3px 8px;
+  border-right: 0;
+}
+
+.shikuchoson-contents-table .folder-body-cell-content {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.shikuchoson-contents-table .folder-body .is-state-shadowed,
+.shikuchoson-contents-table .folder-body .is-state-disabled,
+.shikuchoson-contents-table .folder-body .is-state-overridden {
+  color: #8a98a8;
+}
+
+.shikuchoson-contents-table-empty {
+  padding: 4px 8px;
+}
+
+/* ---------- what is drawn in cells and in what a place says ---------- */
+
+.shikuchoson-contents-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #22558f;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.shikuchoson-contents-link:hover {
+  text-decoration: underline;
+}
+
+.shikuchoson-contents-chip {
+  display: inline-block;
+  margin: 0 3px 2px 0;
+  padding: 0 6px;
+  border: 1px solid #d6e0ea;
+  border-radius: 9px;
+  background: #f4f7fa;
+  font-size: 11.5px;
+}
+
+.shikuchoson-contents-state {
+  display: inline-block;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: #eef2f6;
+  color: #5c6e82;
+  font-size: 11.5px;
+}
+
+.shikuchoson-contents-state.is-in-effect {
+  background: #e3f3e5;
+  color: #2f6b37;
+}
+
+.shikuchoson-contents-state.is-unread {
+  background: #fbe9e7;
+  color: #9b2c22;
+}
+
+.shikuchoson-contents-facts {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr);
+  gap: 2px 10px;
+  margin: 0 0 6px;
+}
+
+.shikuchoson-contents-facts dt {
+  color: #6b7c90;
+}
+
+.shikuchoson-contents-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.shikuchoson-contents-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 6px;
+}
+
+.shikuchoson-contents-button,
+.shikuchoson-contents-chip-button,
+.shikuchoson-contents-icon-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+  padding: 0 8px;
+  border: 1px solid #c8d4e2;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #33475e;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.shikuchoson-contents-icon-button {
+  width: 24px;
+  justify-content: center;
+  padding: 0;
+}
+
+.shikuchoson-contents-button:disabled,
+.shikuchoson-contents-icon-button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.shikuchoson-contents-button.is-primary {
+  border-color: #2d579e;
+  background: #2d579e;
+  color: #ffffff;
+}
+
+.shikuchoson-contents-button.is-danger {
+  border-color: #b3372b;
+  color: #b3372b;
+}
+
+.shikuchoson-contents-chip-button.is-active {
+  border-color: #2d579e;
+  background: #e8eef8;
+  color: #1f437c;
+}
+
+.shikuchoson-contents-row-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.shikuchoson-contents-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.shikuchoson-contents-toggle.is-labelled {
+  padding: 0 6px;
+}
+
+.shikuchoson-contents-ask {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #9b2c22;
+}
+
+.shikuchoson-contents-map {
+  padding: 8px 12px;
+}
+
+.shikuchoson-contents-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 100%;
+  min-height: 360px;
+  padding: 8px 12px;
+}
+
+.shikuchoson-contents-edit-text {
+  flex: 1 1 auto;
+  min-height: 300px;
+  padding: 8px;
+  border: 1px solid #c8d4e2;
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}

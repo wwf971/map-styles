@@ -773,8 +773,11 @@
   background: #f6f9fc;
 }
 
+/* the floated controls and the tags of the wrapped row carry a bottom margin of 4px each: the row
+   drops its bottom padding by as much, so toggling 1行 / 折返 keeps the height of the row */
 .municipality-filter-row.is-wrap {
   display: block;
+  padding-bottom: 0;
 }
 
 .municipality-filter-row.is-wrap::after {

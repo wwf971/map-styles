@@ -49,6 +49,80 @@ param:
 
 The map is `param.map`, else `metadata.mapPrefecture` of the object, else its first map. The selections are the reader's while the page is open; nothing is written, in reading mode as in edit mode.
 
+## Parts and plugins
+
+What the selector knows about the municipalities is data of its object, not of the code: items of the object, in its **partitions** (those of block maps: `example`, tracked by git, and `playground`, kept out of git, to try things in), each one **instance** of a **part kind**:
+
+| part kind | an instance holds | how the enabled instances combine | the example's |
+| --- | --- | --- | --- |
+| `basis` | the list of municipalities: id (the local government code), name with its prefecture, kind (city, ward, town, village), search text with readings | the top-most is the basis; the ones below are overridden | `/example/basis/chiiki`: the 1917 of chiiki.xlsx |
+| `name-alias`, a plugin | other names a municipality is found by | each adds its names, the lower ones first, each name once | `/example/name-alias/kana-kanji`: the kanji of the 15 names written in kana (むつ市: 陸奥市) |
+| `group`, a plugin | a special filter of the municipality selector: groups of municipalities | each is a filter, its button in stack order | `/example/group/designated-city` (政令指定都市), `/example/group/prefectural-capital` (県庁所在地) |
+
+A **plugin** changes or adds to what the selector does with the basis; the basis is not one. Every instance says the same envelope, then the data of its kind (its schema is in `type.yaml`, checked on every write):
+
+```yaml
+label: かな書きの名前の漢字表記     # for people; a group's label is the words of its filter button
+description: …
+order: 0                         # within its partition: a lower order is lower in the stack
+isDisabled: false                # a disabled instance gives nothing
+entryList:                       # name-alias: [{ municipalityId, nameList, note? }]
+  - { municipalityId: "02208", nameList: [陸奥市] }   # 青森県むつ市
+```
+
+A basis holds `municipalityList` (and `source`, `generatedAt`), kept as json with a municipality a line; a group holds `groupList: [{ id, label, regionLabel, prefectureLabel, municipalityIdList }]`.
+
+**The stack** of a part kind, the lowest first (`ShikuchosonStack.js`, its rules tested in `ShikuchosonStack.test.js`), stacked as the config layers of the package app-config are (react-doc: `package/app-config/doc/README.md#the-stack`):
+
+1. An instance is named by the last segment of its path: `/example/name-alias/kana-kanji` is `kana-kanji`. Its key is `{kind}.{partition}.{name}`, its path `/{partition}/{kind}/{name}`.
+2. **Shadowing.** In a partition ranked higher, an instance of the same name shadows the one below: only the highest stands. The tracked data is so changed, disabled or moved for a while without being touched: copy it into playground (**Copy to playground** in the mode Contents), change the copy, and delete the copy to come back.
+3. The standing instances are ranked by partition (`metadata.partitionOrder` of the object, else the order the type declares them: example, then playground), then `order`, then name.
+4. Those enabled and read take effect, combined as their kind says. One that cannot be read, or whose data is not a mapping, gives nothing and says why.
+
+```text
+the stack of name aliases, the lowest first      state
+  example     kana-kanji    15 municipalities      shadowed by the one in playground
+  playground  kana-kanji    a copy, changed        in effect
+  playground  old-name      the names before …     in effect
+-> the names of the two in effect, each municipality's names once
+```
+
+**The selector** reads what is in effect (`StoreMunicipality.partDataSet`: the municipalities of the basis, the other names added to their search text, one filter per group), again only when what is in effect changes (`shikuchosonEffectiveSignature`). While the basis is read it says so; with none in effect it says that the mode Contents shows the stack.
+
+**A new part kind** is a kind in `type.yaml`, an entry of `shikuchosonPartKindList` with its rule in `shikuchosonEffectiveBuild` (`ShikuchosonStack.js`), what the selector takes of it, and its places in the mode Contents. The prefectures and the regions are still constants of the code (`storePrefecture.js`, `prefectureRegionConfig.js`).
+
+## The mode Contents
+
+```yaml
+object: frontend:w65il1ops1t
+mode: contents
+param:
+  path: /name-alias       # the place shown first (/ by default)
+  height: 560             # the height of the panel under its path bar, in px
+```
+
+What the object holds, walked by paths: the path-based view of the switch layer of the package cloud-dev-vis (`PathNav.js`, `PathNavBar.jsx`; react-doc: `package/cloud-dev-vis/doc/card-diagram-flexible-switch.md#a-path-based-view-anywhere`), as the mode Documents of the package cv walks its documents. Back, forward and up, a segment a click away, the chevron before it listing what lies beside it; the top is a house. The panel keeps one height wherever it is, and each place how far it was scrolled.
+
+A place is what it says on top (its stack, its facts, its tools) and its table below, taking the rest of the panel. **Every table is the list of react-comp-misc, `FolderView`**, drawn as the mode Documents of cv draws its own (`ContentsTable` of `ShikuchosonContents.jsx`: `bodyHeight` measured before the page is painted, so its head stays on top while its rows scroll; a cell component asking its row; the look restyled under `.shikuchoson-contents-table`): its columns are resized and moved by dragging their heads, kept with the block while the page is open. The mode builds no table, path bar or dialog of its own (react-doc `AGENTS.md`, Reuse before building).
+
+| place | shows |
+| --- | --- |
+| `/` | the parts at a glance, and the partitions |
+| `/municipality` | the municipalities in effect, by prefecture, with their counts by kind |
+| `/municipality/{code}` | those of one prefecture (`/municipality/13`: 東京都), with their other names and their groups |
+| `/name-alias` | the stack of name aliases, and the municipalities found by other names, each name with the instance giving it |
+| `/group` | the stack of groups, and the filters in effect in the order of their buttons |
+| `/basis` | the stack of bases, and the one in effect |
+| `/{kind}/{name}` | one instance: its state, partition, order, path and what it holds; the copies it shadows; what of its data does not fit its kind |
+| `/map`, `/map/{key}` | the block maps of the object; one map |
+
+In reading mode it only shows. While the document is edited, and enabled when the object (and the partition written) can be written:
+
+- **in a stack**: an instance enabled or disabled, moved up or down within its partition (the orders of the partition numbered again by tens, only the ones changing written), and **New** (name aliases, groups) in the partition chosen beside it, playground by default, saying where it goes and whether git keeps it; a new instance holds one example entry and its place is opened;
+- **at an instance**: **Enabled**, **Edit…** (its yaml in a dialog, saved as its next version; not offered for a basis), **Replace from a file…** (a basis made by the script, [Data](#data)), **Copy to playground** (the shadowing copy), **Delete…** (asked first, with whether git keeps it).
+
+A key of the envelope is set in the text in place: the comments and the layout of a hand-written instance are kept (`yaml` `parseDocument`), and a json basis is written again in its layout.
+
 ## Stores and their wiring
 
 Each block has its own stores, made together by `ShikuchosonStore` (`ShikuchosonStore.js`), so two blocks on a page select independently:
@@ -57,7 +131,7 @@ Each block has its own stores, made together by `ShikuchosonStore` (`Shikuchoson
 | --- | --- |
 | `StoreRegion` | the regions, their order, the ones selected |
 | `StorePrefecture` | the 47 prefectures (their names and readings), the state of the prefecture selector: search text, selected ids in order, the prefectures offered (`availableItemIdList`, null for all), the dropdown and its display mode, the drag of a tag |
-| `StoreMunicipality` | the municipalities (`data/municipalities.json`), the state of the municipality selector, and its filters (`filterConfig`) |
+| `StoreMunicipality` | the municipalities of the basis in effect, with the names the name aliases add to their search text, and the special filters of the groups in effect, given by `partDataSet` ([Parts and plugins](#parts-and-plugins)); the state of the municipality selector, and its filters (`filterConfig`) |
 | `StoreConfig` | the colors of the regions (a session's own, from `prefectureRegionConfig.js`), and the map of the prefectures with those colors (`prefectureMapData`) |
 
 Each selector is the truth of its own selection; what one needs of another goes through the wiring of `ShikuchosonStore`, never by a store reaching into another one:
@@ -209,66 +283,39 @@ The municipality selector has two special filters:
 - 政令指定都市
 - 県庁所在地
 
-Both filters use the same data-driven design. A filter is not implemented as custom UI logic. It is a JSON data definition loaded by the municipality store. The render component only receives a list of filter buttons and sends toggle events upward.
+Both filters use the same data-driven design. A filter is not implemented as custom UI logic. It is an instance of the part kind `group` of the object, a plugin ([Parts and plugins](#parts-and-plugins)), given to the municipality store with the other filters in effect. The render component only receives a list of filter buttons and sends toggle events upward.
 
 ### Core Design
 
-A special filter is a named set of municipality IDs.
+A special filter is a named set of groups of municipality IDs: one group instance, its name the id of the filter and its label the words of its button.
 
-```json
-{
-  "id": "prefectural-capital",
-  "label": "県庁所在地",
-  "items": [
-    {
-      "id": "saitama-saitama",
-      "label": "さいたま市",
-      "prefectureLabel": "埼玉県",
-      "municipalityIdList": ["11100", "11101"]
-    }
-  ]
-}
+```yaml
+label: 県庁所在地
+order: 20
+isDisabled: false
+groupList:
+  - { id: saitama-saitama, label: さいたま市, regionLabel: 関東, prefectureLabel: 埼玉県, municipalityIdList: ["11100", "11101", …] }
 ```
 
 Each item represents one logical city or place. `municipalityIdList` can contain one ID or many IDs.
 
 This matters because some cities are represented by multiple municipality records. For example, a designated city has a root city ID and ward IDs. `さいたま市` is the prefectural capital of 埼玉県, and it is stored as `さいたま市`, not `サイタマ市` or `埼玉市`.
 
-### Data Files
+### Where they are
 
-The filter data lives next to the municipality master data, in `data/`.
+The two filters are items of the object: `/example/group/designated-city` and `/example/group/prefectural-capital`. Which filters there are, and the order of their buttons, is their stack: an instance disabled gives no button, and one made in playground adds one, without anything of the code changing (the switches `isDesignatedCityFilterEnabled` and `isPrefecturalCapitalFilterEnabled` of `configShikuchoson.js` are gone with the files they switched).
 
-- `data/municipalities.designatedCities.json`
-- `data/municipalities.prefecturalCapitals.json`
-
-Both files use the same shape:
-
-- `id`: filter id
-- `label`: button label shown in UI
-- `items`: grouped municipality ID lists
-
-The store flattens all `municipalityIdList` values into a set. A municipality passes the filter when its ID is in this set.
+The store flattens all `municipalityIdList` values of a filter into a set. A municipality passes the filter when its ID is in this set.
 
 ### Store Logic
 
-`storeMunicipality.js` loads the enabled special filter definitions.
-
-```js
-const filterDataList = [
-  configShikuchoson.isDesignatedCityFilterEnabled ? designatedCitiesData : null,
-  configShikuchoson.isPrefecturalCapitalFilterEnabled ? prefecturalCapitalsData : null,
-].filter(Boolean);
-
-this.loadSpecialFilterData(filterDataList);
-```
-
-`loadSpecialFilterData` converts each JSON definition into a filter predicate. The UI does not need to know how the filter is calculated.
+`StoreMunicipality.partDataSet` gives `loadSpecialFilterData` the filters in effect (`{ id, label, groupList }`, in stack order), and it converts each into a filter predicate. The UI does not need to know how the filter is calculated.
 
 ```js
 predicate: (item) => municipalityIdSet.has(item.id)
 ```
 
-This keeps the implementation symmetric. Adding another special filter should usually mean adding another JSON file and enabling it in the same loader path.
+This keeps the implementation symmetric. Adding another special filter means adding a group instance (**New** at `/group` of the mode Contents), nothing in the code.
 
 ### UI Logic
 
@@ -302,40 +349,74 @@ The important part of a special filter is data correctness.
 
 Useful checks:
 
-- every municipality ID in a special filter that exists in `municipalities.json`
+- every municipality ID in a special filter exists in the basis (the mode Contents shows the names of the IDs of a group instance; an ID not in the basis shows as itself)
 - `県庁所在地` has one item for each of the 47 prefectures
 - designated-city capitals include the root city ID and ward IDs
 - 東京都 uses `新宿区`
 - 埼玉県 uses `さいたま市` in hiragana
 
+## Lane labels
+
+**Keep this feature.** It was asked for (2026-11-24) and is meant to stay: when changing the dropdown, turn it off with its switch rather than removing it.
+
+In the view 地域 of the municipality dropdown, every region and every prefecture is a lane: a band of rows of municipalities with its name beside it, in a column of its own, written top to bottom. The name used to stand at the middle of its band, so a band taller than the dropdown (北海道, 近畿) showed its name only when that middle was scrolled into view. Now the names of both columns follow the scroll:
+
+| the lane | its name |
+| --- | --- |
+| spans the whole height of the dropdown | at the middle of the dropdown, moving with the scroll |
+| partly in view, the name at the middle of the band seen at least 75% | at the middle of the band, as before |
+| partly in view, the name seen less than 25%, or not at all | a small grey name with an arrow toward where the name is (↑ above it, ↓ below it), at the edge of the lane's visible part |
+| leaving the view | the small name stays inside the lane and leaves with it |
+
+Between 25% and 75% seen, the name keeps the look it had, so it does not flicker while a band passes the edge of the dropdown. The idea is that of the group labels of a timeline (vis-timeline).
+
+<!--renderComp=Image-->
+```yaml
+src: ./image/shikuchoson-lane-labels.png
+alt: "The view 地域 scrolled into 北海道・東北: the region's name at the middle of the dropdown, ↑ 北海道 at the top, 青森 at the middle of its band, 岩手 ↓ at the bottom"
+width: 430
+```
+
+Above: 北海道・東北 spans the dropdown, so its name stands at the middle of it; the band of 北海道 ends near the top, its name above, out of view (↑); 青森 is seen at the middle of its band; the name of 岩手 is below the dropdown (↓).
+
+What does it is general, in `@wwf971/react-comp-misc` (`src/layout/lane-label/`), for any scrolled list of bands: `LaneLabel`, the label placed in a lane; `useLaneLabelFollow`, the ref of the scroll container, which places the labels of its lanes on every scroll without a render of React; and `getLaneLabelPlacement`, the rules as a pure function with their tests (the ratios are parameters). Here `CompactLaneLabel` of `MunicipalityDropdown.jsx` puts one in the region cell and in the prefecture cell, and the table is the scroll container.
+
+The switch is `isLaneLabelFollowEnabled` of `configShikuchoson.js`, a switch of the code, not shown to readers: `false` gives the plain centered names back, the table as it was.
+
 ## Data
 
-| file | what | made by |
+| where | what | made by |
 | --- | --- | --- |
-| `data/municipalities.json` | the 1917 municipalities: id (the local government code), name with the prefecture, kind (city, ward, town, village), the search text with readings | `script-data/shikuchoson_extract_chiiki.py` from the workbook chiiki.xlsx |
-| `data/municipalities.searchEnhancements.json` | other names a municipality is searched by (陸奥市, 埼玉市) | by hand |
-| `data/municipalities.designatedCities.json`, `data/municipalities.prefecturalCapitals.json` | the special filters ([above](#special-municipality-filters)) | by hand |
+| `/example/basis/chiiki`, an item of the object | the 1917 municipalities: id (the local government code), name with the prefecture, kind (city, ward, town, village), the search text with readings | `script-data/shikuchoson_extract_chiiki.py` from the workbook chiiki.xlsx |
+| `/example/name-alias/kana-kanji` | other names a municipality is found by: the kanji of the 15 names written in kana (陸奥市, 埼玉市) | by hand |
+| `/example/group/designated-city`, `/example/group/prefectural-capital` | the special filters ([above](#special-municipality-filters)) | by hand |
 | `storePrefecture.js` | the 47 prefectures, their readings and icons | in the code |
 | `prefectureRegionConfig.js` | the six regions, their prefectures and default colors | in the code |
 | the map of the prefectures | an asset of the object ([above](#the-map-of-the-prefectures)) | the block map editor |
 
+These were files of the code (`comp-mdx/shikuchoson/data/*.json`) until 2026-11-24; they are the items above now, made from those files unchanged, and the code holds none.
+
 The workbook is not kept in the repository. To make the municipalities again:
 
 ```text
-python3 script-data/shikuchoson_extract_chiiki.py --input /path/to/chiiki.xlsx [--stats]
+python3 script-data/shikuchoson_extract_chiiki.py --input /path/to/chiiki.xlsx --output /path/to/basis.json [--label 市区町村 (chiiki.xlsx)]
+python3 script-data/shikuchoson_extract_chiiki.py --input /path/to/chiiki.xlsx --stats      # the counts only
 ```
 
-It writes `comp-mdx/shikuchoson/data/municipalities.json` (`--output` names another file, `--stats` prints counts only).
+It writes a basis, the envelope of an instance and its municipalities, a municipality a line. To put it into the object: in the mode Contents, with the document edited, at `/basis/chiiki`, **Replace from a file…**; or first in a copy of it in playground (**Copy to playground**, then **Replace from a file…** there), which shadows the tracked one until it is deleted.
 
 ## Files
 
 | file | what |
 | --- | --- |
-| `ShikuchosonSelector.jsx` | the mode: the map read from the object, the panel of the three selectors and the summary |
+| `ShikuchosonSelector.jsx` | the mode selector: the map and the parts read from the object, the panel of the three selectors and the summary |
 | `ShikuchosonStore.js` | the stores of a block and their wiring |
-| `storeRegion.js`, `storePrefecture.js`, `storeMunicipality.js`, `storeConfig.js`, `configShikuchoson.js` | the stores, the switches of the special filters |
+| `ShikuchosonStack.js`, `ShikuchosonStack.test.js` | the part kinds, their stacks and how their instances combine; pure ([Parts and plugins](#parts-and-plugins)) |
+| `ShikuchosonObject.js` | the parts as items of the object: reading them, the stack of an object, what the selector takes, the writes of the mode Contents |
+| `ShikuchosonContents.jsx`, `ShikuchosonContentsTree.js`, `ShikuchosonContents.css` | the mode Contents and its places ([The mode Contents](#the-mode-contents)); its tables are `FolderView` of react-comp-misc |
+| `storeRegion.js`, `storePrefecture.js`, `storeMunicipality.js`, `storeConfig.js`, `configShikuchoson.js` | the stores, the switch of the [lane labels](#lane-labels) |
 | `RegionSelector.jsx` | the region selector |
-| `MunicipalitySelector.jsx`, `MunicipalityDropdown.jsx`, `MunicipalityFilter.tsx`, `MunicipalitySelectedTags.jsx`, `MunicipalityTextHighlight.jsx` | the selector used for prefectures and municipalities alike, its dropdown, its filter row, its tags, the marks of a match |
+| `MunicipalitySelector.jsx`, `MunicipalityDropdown.jsx`, `MunicipalityFilter.tsx`, `MunicipalitySelectedTags.jsx`, `MunicipalityTextHighlight.jsx` | the selector used for prefectures and municipalities alike, its dropdown (with the [lane labels](#lane-labels) of its view 地域), its filter row, its tags, the marks of a match |
 | `PrefectureDropdown.jsx`, `PrefectureMapSelectJp.jsx` | the dropdown of the prefectures: map, regions, list |
 | `ShikuchosonConfigPopup.jsx`, `SettingsIcon.jsx` | the colors of the regions |
 | `dragReorderGeometry.js` | where a dragged tag goes |

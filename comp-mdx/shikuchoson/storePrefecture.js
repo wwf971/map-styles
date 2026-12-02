@@ -1,7 +1,8 @@
 import { action, makeObservable, observable } from 'mobx';
 import { prefectureRegionByLabel } from './prefectureRegionConfig.js';
 
-const prefectureSourceList = [
+// the 47 prefectures: [code, name, reading, the kind word of its name]
+export const prefectureSourceList = [
   ['01', '北海道', 'ほっかいどう', '道'],
   ['02', '青森県', 'あおもりけん', '県'],
   ['03', '岩手県', 'いわてけん', '県'],
