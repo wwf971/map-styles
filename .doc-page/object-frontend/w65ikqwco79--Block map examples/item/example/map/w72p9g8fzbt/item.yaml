@@ -1,0 +1,27 @@
+itemId: w72p9g8fzbt
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65ikqwco79
+versionIdHead: w72p9g8gvj3
+isDeleted: false
+isLocked: false
+timeCreated: 20261202_16480791+09
+versionList:
+  - versionId: w72p9g8gvj3
+    versionIdPrevList: []
+    time: 20261202_16480791+09
+    note: ""
+    size: 8116
+    hash: 526cc3d6810d25e690a796b3df6e021989b31a6e
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261202_16480791+09
+    versionId: w72p9g8gvj3
+  - eventType: updateInPlace
+    time: 20261202_16485490+09
+    versionId: w72p9g8gvj3

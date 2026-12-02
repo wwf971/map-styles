@@ -51,7 +51,7 @@ typeList:
                     id: { type: string }
                     text: { type: string }
                     at: { type: array, items: { type: number }, minItems: 2, maxItems: 2 }
-                    place: { enum: [left, above, below, center] }
+                    place: { enum: [left, above, below, upper-right, lower-right, upper-left, lower-left, center] }
                     symbol: { enum: [cross, circle, dot, check] }
               grid:
                 type: object

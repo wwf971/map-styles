@@ -2,6 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { CrossIcon, LeftIcon, RightIcon } from '@wwf971/react-comp-misc';
+import { t } from '../i18n/map-styles-i18n.js';
 import {
   getSingleLineItemList,
   getSingleLinePreviewFromPoint,
@@ -152,7 +153,7 @@ function MunicipalityFilterPrefectureTag({ item, dragState, dragMode, onDragPrev
       <button
         type="button"
         className="municipality-filter-prefecture-remove"
-        aria-label={`${item.prefectureLabel} をフィルターから外す`}
+        aria-label={t('{name} をフィルターから外す', { name: item.prefectureLabel })}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -306,10 +307,10 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
   if (prefectureFilterList.length === 0 && specialFilterList.length === 0 && !isKindFilterShown) return null;
 
   return (
-    <div className={`municipality-filter-row is-${displayMode} ${dragState.isDragging ? 'is-dragging' : ''}`} aria-label="検索対象フィルター">
+    <div className={`municipality-filter-row is-${displayMode} ${dragState.isDragging ? 'is-dragging' : ''}`} aria-label={t('検索対象フィルター')}>
       <div className="municipality-filter-control-list">
         {isKindFilterShown ? (
-          <div className="municipality-kind-filter-list" aria-label="市区町村種別フィルター">
+          <div className="municipality-kind-filter-list" aria-label={t('市区町村種別フィルター')}>
             {config.kindConfigList.map((item) => {
               const isEnabled = data.kindEnabledByKind[item.kind];
               return (
@@ -319,20 +320,20 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
                   className={`municipality-kind-toggle ${isEnabled ? 'active' : ''}`}
                   onClick={() => onEvent('kindToggle', { kind: item.kind })}
                 >
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </button>
               );
             })}
           </div>
         ) : null}
         {specialFilterList.length > 0 ? (
-          <div className="municipality-special-filter-list" aria-label="特別フィルター">
+          <div className="municipality-special-filter-list" aria-label={t('特別フィルター')}>
             {specialFilterList.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 className={`municipality-special-filter-toggle ${item.isActive ? 'active' : ''}`}
-                title={item.itemCount ? `${item.label}: ${item.itemCount}件` : item.label}
+                title={item.itemCount ? t('{label}: {count}件', { label: item.label, count: item.itemCount }) : item.label}
                 onClick={() => onEvent('specialFilterToggle', { filterId: item.id })}
               >
                 <span>{item.label}</span>
@@ -343,10 +344,10 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
         <button
           type="button"
           className="municipality-filter-mode-toggle"
-          aria-label="フィルター表示を切り替え"
+          aria-label={t('フィルター表示を切り替え')}
           onClick={() => onEvent('filterDisplayModeToggle', {})}
         >
-          {displayMode === 'single' ? '1行' : '折返'}
+          {displayMode === 'single' ? t('1行') : t('折返')}
         </button>
       </div>
       <div className="municipality-filter-content-shell">
@@ -395,7 +396,7 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
         <button
           type="button"
           className="municipality-drag-scroll municipality-drag-scroll-left municipality-filter-drag-scroll"
-          aria-label="左へスクロール"
+          aria-label={t('左へスクロール')}
           onPointerEnter={() => setDragStateForMode('single', (dragStateCurrent) => ({ ...dragStateCurrent, isScrollLeftHover: dragStateCurrent.isDragging, isScrollRightHover: false, isCancelDropHover: false }))}
           onPointerLeave={() => setDragStateForMode('single', (dragStateCurrent) => ({ ...dragStateCurrent, isScrollLeftHover: false }))}
           onDragOver={(event) => {
@@ -415,7 +416,7 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
         <button
           type="button"
           className="municipality-drag-scroll municipality-drag-scroll-right municipality-filter-drag-scroll"
-          aria-label="右へスクロール"
+          aria-label={t('右へスクロール')}
           onPointerEnter={() => setDragStateForMode('single', (dragStateCurrent) => ({ ...dragStateCurrent, isScrollRightHover: dragStateCurrent.isDragging, isScrollLeftHover: false, isCancelDropHover: false }))}
           onPointerLeave={() => setDragStateForMode('single', (dragStateCurrent) => ({ ...dragStateCurrent, isScrollRightHover: false }))}
           onDragOver={(event) => {
@@ -435,8 +436,8 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
         <button
           type="button"
           className={`municipality-drag-cancel-drop municipality-filter-drag-cancel-drop is-${displayMode} ${displayMode === 'single' && !isSingleLineDragScrollShown ? 'is-without-scroll-zones' : ''}`}
-          aria-label="ドラッグをキャンセル"
-          title="ドラッグをキャンセル"
+          aria-label={t('ドラッグをキャンセル')}
+          title={t('ドラッグをキャンセル')}
           onDragEnter={(event) => {
             event.preventDefault();
             setDragStateForMode(displayMode, (dragStateCurrent) => ({ ...dragStateCurrent, isCancelDropHover: dragStateCurrent.isDragging, isScrollLeftHover: false, isScrollRightHover: false }));
@@ -455,7 +456,7 @@ function MunicipalityFilter({ data, config, onEvent }: MunicipalityFilterProps) 
           }}
           onClick={handleDragClear}
         >
-          ドラッグをキャンセル
+          {t('ドラッグをキャンセル')}
         </button>
       ) : null}
     </div>

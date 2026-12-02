@@ -1,7 +1,12 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { SegmentedControl } from '@wwf971/react-comp-misc';
+import { mapStylesLanguage, t, tData } from '../../i18n/map-styles-i18n.js';
+import { MapStylesLanguageSwitch } from '../../i18n/MapStylesLanguageSwitch.jsx';
+import { demoMapChoiceListGet, demoMapRead } from './showcase-map.js';
 import { showcaseAtBuild, showcaseAtRead, showcasePlanRead } from './showcase-plan.js';
+import { ShowcaseEditor } from './ShowcaseEditor.jsx';
+import { ShowcaseEditorStore } from './ShowcaseEditorStore.js';
 import { ShowcaseStage } from './ShowcaseStage.jsx';
 import { ShowcaseStore } from './ShowcaseStore.js';
 import './MapStylesShowcase.css';
@@ -26,12 +31,17 @@ import './MapStylesShowcase.css';
 // The whole page is one window high on a desktop: nothing is scrolled to. Everything shown is data
 // of the portal (param, in portal.yaml of the object providing it): showcase-plan.js reads it.
 //
-//   param.title, param.text   the head of the page
+//   param.title, param.text   the head of the page (byLanguage: its words in another language)
 //   param.topicList           the topics and their demonstrations
 //   param.linkList            links of the bar leading elsewhere: [{ label, url }]
 //
-// The place of the portal is the topic shown and the demonstration enlarged (/map, /map/jp-square),
-// so both are links, and Back of the browser leaves an enlarged demonstration.
+// A topic of kind editor is no ring: it is the editor (ShowcaseEditor.jsx), where the reader makes
+// maps of their own, kept in the browser (ShowcaseEditorStore.js); the head of the page folds away
+// there as it does for a demonstration enlarged.
+//
+// The place of the portal is the topic shown, the demonstration enlarged and the variant it shows
+// (/map, /map/jp-prefecture, /map/jp-prefecture/square), so all are links, and Back of the browser
+// leaves an enlarged demonstration.
 
 // the alias the package gives its own documents (.doc-page/source.yaml)
 const DOC_ALIAS = 'map-styles';
@@ -41,14 +51,27 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 	const service = config.objectFrontend;
 	const plan = useMemo(() => showcasePlanRead(data.param), [data.param]);
 	const [store] = useState(() => new ShowcaseStore());
+	const [editor] = useState(() => new ShowcaseEditorStore());
 	const place = showcaseAtRead(portal?.at, plan);
 	const topic = plan.topicList.find((one) => one.id === place.topicId) ?? null;
 	const demoFocused = topic?.demoList.find((one) => one.id === place.demoId) ?? null;
+	const topicEditor = plan.topicList.find((one) => one.kind === 'editor') ?? null;
+	const isEditorShown = topic?.kind === 'editor';
 
-	// a demonstration enlarged by the address (a link, Back) is the one in the middle
+	// a demonstration enlarged by the address (a link, Back) is the one in the middle, in the variant
+	// the address names
 	useEffect(() => {
-		if (topic && demoFocused) store.demoShow(topic, demoFocused.id);
-	}, [store, topic, demoFocused]);
+		if (!topic || !demoFocused) return;
+		store.demoShow(topic, demoFocused.id);
+		if (place.variantId) store.variantIdSet(topic.id, demoFocused.id, place.variantId);
+	}, [store, topic, demoFocused, place.variantId]);
+
+	// the way into the editor enlarged by the address (a link from before the editor was a topic):
+	// the editor, in place of it
+	const pageRef = useRef(null);
+	useEffect(() => {
+		if (demoFocused?.kind === 'editor') pageRef.current?.editorOpen?.({ object: demoFocused.object, map: demoFocused.map }, 'replace');
+	}, [demoFocused]);
 
 	if (!portal || !service) return <p className="doc-error">MapStylesShowcase is the component of a portal of a frontend object holding block maps.</p>;
 
@@ -60,10 +83,38 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 		portal,
 		topic,
 		demoFocused,
+		editor,
 		topicShow: (topicId) => portal.atSet(showcaseAtBuild(topicId), { historyMode: 'push' }),
-		// a demonstration enlarged, and let go again
-		demoFocus: (demo, topicId = topic?.id) => portal.atSet(showcaseAtBuild(topicId, demo.id), { historyMode: 'push' }),
+		// a demonstration enlarged, in the variant it shows, and let go again; the way into the editor
+		// opens the editor instead
+		demoFocus: (demo, topicId = topic?.id) => {
+			if (demo.kind === 'editor') {
+				page.editorOpen?.({ object: demo.object, map: demo.map });
+				return;
+			}
+			const topicOf = plan.topicList.find((one) => one.id === topicId);
+			const variantId = demo.variantList ? store.variantIdGet(topicId, demo) : '';
+			portal.atSet(showcaseAtBuild(topicId, demo.id, topicOf && variantId ? variantId : ''), { historyMode: 'push' });
+		},
 		demoLeave: () => portal.atSet(showcaseAtBuild(topic?.id), { historyMode: 'push' }),
+		// another variant of a demonstration shown: in the address too while it is enlarged
+		variantShow: (demo, variantId) => {
+			store.variantIdSet(topic.id, demo.id, variantId);
+			if (demoFocused?.id === demo.id) portal.atSet(showcaseAtBuild(topic.id, demo.id, variantId), { historyMode: 'replace' });
+		},
+		// the editor shown, with a copy of a map of the page when one is given ({ object, map })
+		editorOpen: topicEditor ? (mapRef, historyMode = 'push') => {
+			if (mapRef?.map) {
+				const read = demoMapRead(page, { object: mapRef.object || '', map: mapRef.map });
+				if (read.status === 'done') {
+					const object = mapRef.object || '';
+					const choice = demoMapChoiceListGet(page).find((one) => one.object === object && one.map === read.asset.key);
+					editor.draftFromMap(read.data, { object, map: read.asset.key, name: choice?.name || read.asset.name || read.asset.key });
+					store.editorPickingSet(false);
+				}
+			}
+			portal.atSet(showcaseAtBuild(topicEditor.id), { historyMode });
+		} : null,
 		// the first demonstration of a kind in any topic, enlarged with a map of the reader's choice
 		// (the component of a map looked at in another topic)
 		demoOfKindFocus: (kind, mapRef) => {
@@ -80,16 +131,18 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 			if (path && answer?.code !== 0) portal.docOpen();
 		} : null,
 	};
+	pageRef.current = page;
 
 	return (
-		<div className={`map-showcase not-prose ${demoFocused ? 'is-focused' : ''}`} data-device={portal.device}>
+		<div className={`map-showcase not-prose ${demoFocused ? 'is-focused' : ''} ${isEditorShown ? 'is-editor' : ''}`} data-device={portal.device} lang={mapStylesLanguage.code}>
 			<header className="map-showcase-bar">
-				<button type="button" className="map-showcase-brand" onClick={() => portal.atSet('', { historyMode: 'push' })} title="The home of the package">
+				<button type="button" className="map-showcase-brand" onClick={() => portal.atSet('', { historyMode: 'push' })} title={t('The home of the package')}>
 					<ShowcaseMark />
 					<span>map-styles</span>
 				</button>
-				<nav className="map-showcase-bar-link-list" aria-label="Elsewhere">
-					{page.docOpen ? <button type="button" className="map-showcase-bar-link" onClick={() => page.docOpen()}>Documents</button> : null}
+				<nav className="map-showcase-bar-link-list" aria-label={t('Elsewhere')}>
+					<MapStylesLanguageSwitch className="map-showcase-language" />
+					{page.docOpen ? <button type="button" className="map-showcase-bar-link" onClick={() => page.docOpen()}>{t('Documents')}</button> : null}
 					{plan.linkList.map((link) => (
 						<a key={link.url} className="map-showcase-bar-link" href={link.url} target="_blank" rel="noreferrer">{link.label}<span aria-hidden="true"> ↗</span></a>
 					))}
@@ -97,27 +150,28 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 			</header>
 			<main className="map-showcase-main">
 				<section className="map-showcase-head">
-					<h1 className="map-showcase-title">{plan.title || 'map-styles'}</h1>
-					{plan.text ? <p className="map-showcase-lead">{plan.text}</p> : null}
+					<h1 className="map-showcase-title">{tData(plan, 'title') || 'map-styles'}</h1>
+					{plan.text ? <p className="map-showcase-lead">{tData(plan, 'text')}</p> : null}
 				</section>
 				{plan.topicList.length > 0 ? (
-					<nav className="map-showcase-topic" aria-label="What the package gives">
+					<nav className="map-showcase-topic" aria-label={t('What the package gives')}>
 						<SegmentedControl
-							data={{ valueSelected: topic?.id, options: plan.topicList.map((one) => ({ value: one.id, label: one.label })) }}
+							data={{ valueSelected: topic?.id, options: plan.topicList.map((one) => ({ value: one.id, label: tData(one, 'label') })) }}
 							config={{ color: '#1c2430', widthMode: 'equal', classNameTrack: 'map-showcase-topic-track' }}
 							onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) page.topicShow(eventData.valueSelected); }}
 						/>
 						{topic ? (
 							<p className="map-showcase-topic-line" key={topic.id}>
-								<strong>{topic.title}</strong>
-								{topic.text ? <span>{topic.text}</span> : null}
+								<strong>{tData(topic, 'title')}</strong>
+								{topic.text ? <span>{tData(topic, 'text')}</span> : null}
 							</p>
 						) : null}
 					</nav>
-				) : <p className="map-showcase-empty">This portal has no topic yet: its parameter topicList lists them.</p>}
-				{topic ? <ShowcaseStage key={topic.id} page={page} /> : null}
+				) : <p className="map-showcase-empty">{t('This portal has no topic yet: its parameter topicList lists them.')}</p>}
+				{topic && isEditorShown ? <ShowcaseEditor page={page} /> : null}
+				{topic && !isEditorShown ? <ShowcaseStage key={topic.id} page={page} /> : null}
 				{plan.problemList.length > 0 ? (
-					<p className="map-showcase-problem" role="status">{`Left out of the plan: ${plan.problemList.join('; ')}`}</p>
+					<p className="map-showcase-problem" role="status">{t('Left out of the plan: {list}', { list: plan.problemList.join('; ') })}</p>
 				) : null}
 			</main>
 		</div>

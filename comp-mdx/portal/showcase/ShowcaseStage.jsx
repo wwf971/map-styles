@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { ShowcaseDemo } from './ShowcaseDemo.jsx';
 import { showcaseOffsetGet } from './showcase-plan.js';
+import { t, tData } from '../../i18n/map-styles-i18n.js';
 
 // The stage of the portal Showcase (doc/map-styles-showcase.md#the-stage): the demonstrations of
 // the topic shown, as cards side by side on a ring. One stands in the middle, its neighbours
@@ -16,12 +17,19 @@ import { showcaseOffsetGet } from './showcase-plan.js';
 //                            closed (its button, Esc, Back)
 //
 // A card is placed by how far it stands from the middle (--offset): the transitions of css do
-// the moving, so nothing is measured here.
+// the moving, so nothing is measured here. A turn costs no work beyond the moving: every card of the
+// topic is drawn once and stays drawn (those near the middle at once, the others when the browser
+// has nothing else to do), a card is a box of its own for the browser (MapStylesShowcase.css:
+// contain), and what a card shows is not drawn again when it comes to the middle or leaves it.
 
 // how long a demonstration stays in the middle
 const TURN_MS = 6500;
-// a card farther than this from the middle is not drawn
-const OFFSET_DRAWN_MAX = 2;
+// the cards drawn at once when a topic is shown: those this near the middle
+const OFFSET_DRAWN_FIRST_MAX = 1;
+// the dots under the ring: their size, how far apart, how much longer the pill is than a dot
+const DOT_PX = 9;
+const DOT_PITCH_PX = 16;
+const DOT_PILL_EXTRA_PX = 25;
 // a drag sideways that turns the ring, and the wheel sideways that does
 const SWIPE_PX = 48;
 const WHEEL_PX = 60;
@@ -74,6 +82,21 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 	}, [isFocused, store]);
 
 	const offsetList = demoList.map((_, index) => showcaseOffsetGet(index, indexActive, count));
+
+	// the cards drawn: those near the middle at first, then the others one at a time while the
+	// browser is idle, so that none is drawn while the ring turns
+	const [drawnIdSet, drawnIdSetSet] = useState(() => new Set(demoList.filter((_, index) => Math.abs(offsetList[index]) <= OFFSET_DRAWN_FIRST_MAX).map((demo) => demo.id)));
+	const demoIdUndrawn = demoList.find((demo) => !drawnIdSet.has(demo.id))?.id ?? '';
+	useEffect(() => {
+		if (!demoIdUndrawn) return undefined;
+		const draw = () => drawnIdSetSet((idSet) => new Set(idSet).add(demoIdUndrawn));
+		if (typeof window.requestIdleCallback === 'function') {
+			const handle = window.requestIdleCallback(draw, { timeout: 1500 });
+			return () => window.cancelIdleCallback(handle);
+		}
+		const timer = setTimeout(draw, 250);
+		return () => clearTimeout(timer);
+	}, [demoIdUndrawn]);
 	// a card that goes around behind the others (from one end of the ring to the other) does not
 	// sweep across the stage: it is put at its new place unseen, and appears there
 	const jumpIdSet = new Set(demoList.filter((demo, index) => {
@@ -142,7 +165,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 	};
 
 	return (
-		<section className={`map-showcase-stage-shell ${isFocused ? 'is-focused' : ''}`} aria-roledescription="carousel" aria-label={`${topic.label}: demonstrations`}>
+		<section className={`map-showcase-stage-shell ${isFocused ? 'is-focused' : ''}`} aria-roledescription="carousel" aria-label={t('{label}: demonstrations', { label: tData(topic, 'label') })}>
 			<div
 				ref={stageRef}
 				className="map-showcase-stage"
@@ -157,60 +180,66 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 					const offset = offsetList[index];
 					const isActive = index === indexActive;
 					const isThisFocused = isFocused && demoFocused.id === demo.id;
-					const isDrawn = Math.abs(offset) <= OFFSET_DRAWN_MAX || isThisFocused;
+					const isDrawn = drawnIdSet.has(demo.id) || isThisFocused;
 					return (
 						<article
 							key={demo.id}
 							className={`map-showcase-card is-kind-${demo.kind} ${isActive ? 'is-active' : ''} ${isThisFocused ? 'is-focused' : ''} ${isFocused && !isThisFocused ? 'is-away' : ''} ${jumpIdSet.has(demo.id) ? 'is-jump' : ''}`}
 							style={{ '--offset': offset, '--offset-abs': Math.abs(offset) }}
 							aria-roledescription="slide"
-							aria-label={`${index + 1} of ${count}: ${demo.title}`}
+							aria-label={t('{index} of {count}: {title}', { index: index + 1, count, title: tData(demo, 'title') })}
 							aria-hidden={isFocused ? !isThisFocused : Math.abs(offset) > 1}
 							onPointerEnter={isActive && !isFocused ? () => store.heldSet(true) : undefined}
 							onPointerLeave={isActive && !isFocused ? () => store.heldSet(false) : undefined}
 						>
-							{isDrawn ? <ShowcaseDemo page={page} demo={demo} isActive={isActive} isFocused={isThisFocused} /> : null}
+							<div className="map-showcase-card-lift" aria-hidden="true" />
+							<div className="map-showcase-card-face">
+							{isDrawn ? <ShowcaseDemo page={page} demo={demo} isFocused={isThisFocused} /> : null}
 							{isThisFocused ? (
-								<button type="button" className="map-showcase-card-close" onClick={page.demoLeave} title="Back to the demonstrations (Esc)">
+								<button type="button" className="map-showcase-card-close" onClick={page.demoLeave} title={t('Back to the demonstrations (Esc)')}>
 									<span aria-hidden="true">✕</span>
-									<span>Close</span>
+									<span>{t('Close')}</span>
 								</button>
 							) : (
 								<button
 									type="button"
 									className="map-showcase-card-hit"
 									tabIndex={-1}
-									aria-label={isActive ? `Enlarge: ${demo.title}` : `Show: ${demo.title}`}
+									aria-label={t(isActive ? 'Enlarge: {title}' : 'Show: {title}', { title: tData(demo, 'title') })}
 									onClick={() => cardPress(demo, index)}
 								>
-									{isActive ? <span className="map-showcase-card-open" aria-hidden="true">Open<span className="map-showcase-card-open-mark">⤢</span></span> : null}
+									{isActive ? <span className="map-showcase-card-open" aria-hidden="true">{t('Open')}<span className="map-showcase-card-open-mark">⤢</span></span> : null}
 								</button>
 							)}
+							</div>
 						</article>
 					);
 				})}
 			</div>
 			{count > 1 ? (
 				<div className="map-showcase-turn" onPointerEnter={() => store.heldSet(true)} onPointerLeave={() => store.heldSet(false)} aria-hidden={isFocused}>
-					<button type="button" className="map-showcase-turn-arrow" onClick={() => turn(-1)} aria-label="The demonstration before" tabIndex={isFocused ? -1 : 0}>‹</button>
-					<div className="map-showcase-turn-dot-list">
+					<button type="button" className="map-showcase-turn-arrow" onClick={() => turn(-1)} aria-label={t('The demonstration before')} tabIndex={isFocused ? -1 : 0}>‹</button>
+					{/* a dot a demonstration, and a pill over the one in the middle: both are moved by
+					    transforms only, so a turn lays out nothing (doc/map-styles-showcase.md#the-stage) */}
+					<div className="map-showcase-turn-dot-list" style={{ width: `${(count - 1) * DOT_PITCH_PX + DOT_PX + DOT_PILL_EXTRA_PX}px` }}>
 						{demoList.map((demo, index) => (
 							<button
 								key={demo.id}
 								type="button"
-								className={`map-showcase-turn-dot ${index === indexActive ? 'is-active' : ''} ${index === indexActive && isTurning ? 'is-turning' : ''}`}
-								style={{ '--turn-ms': `${TURN_MS}ms` }}
-								aria-label={demo.title}
+								className={`map-showcase-turn-dot ${index === indexActive ? 'is-active' : ''}`}
+								style={{ transform: `translateX(${index * DOT_PITCH_PX + (index > indexActive ? DOT_PILL_EXTRA_PX : 0)}px)` }}
+								aria-label={tData(demo, 'title')}
 								aria-current={index === indexActive}
-								title={demo.title}
+								title={tData(demo, 'title')}
 								tabIndex={isFocused ? -1 : 0}
 								onClick={() => store.indexSet(topic, index)}
-							>
-								{index === indexActive ? <span key={store.stepCount} className="map-showcase-turn-fill" /> : null}
-							</button>
+							/>
 						))}
+						<span className={`map-showcase-turn-pill ${isTurning ? 'is-turning' : ''}`} style={{ transform: `translateX(${indexActive * DOT_PITCH_PX}px)`, '--turn-ms': `${TURN_MS}ms` }} aria-hidden="true">
+							<span key={store.stepCount} className="map-showcase-turn-fill" />
+						</span>
 					</div>
-					<button type="button" className="map-showcase-turn-arrow" onClick={() => turn(1)} aria-label="The next demonstration" tabIndex={isFocused ? -1 : 0}>›</button>
+					<button type="button" className="map-showcase-turn-arrow" onClick={() => turn(1)} aria-label={t('The next demonstration')} tabIndex={isFocused ? -1 : 0}>›</button>
 				</div>
 			) : null}
 		</section>

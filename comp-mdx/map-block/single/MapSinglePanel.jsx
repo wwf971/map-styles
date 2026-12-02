@@ -5,6 +5,7 @@ import { SegmentedControl } from '@wwf971/react-comp-misc';
 import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST, mapSingleFileBuild } from './map-single-build.js';
 import { mapSingleCompile } from './map-single-compile.js';
 import { MAP_SINGLE_SOURCE_BY_NAME } from './map-single-source.js';
+import { mapBlockWord } from '../map-block-word';
 import { TileMap } from './MapSingleView.jsx';
 import { TileMap as TileMapMobx, TileMapStore } from './MapSingleViewMobx.jsx';
 import { TileMapSelect } from './MapSingleSelect.jsx';
@@ -97,6 +98,7 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 	const labelById = useMemo(() => new Map((mapData?.compList ?? []).map((component) => [component.id, component.label])), [mapData]);
 	const lineCount = built.code === 0 ? built.text.split('\n').length : 0;
 	const sizeText = built.code === 0 ? `${(new Blob([built.text]).size / 1024).toFixed(1)} KB` : '';
+	const optionListOf = (list) => list.map((one) => ({ value: one.id, label: mapBlockWord(one.label) }));
 
 	const download = () => {
 		if (built.code !== 0) return;
@@ -108,15 +110,15 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 		link.click();
 		link.remove();
 		setTimeout(() => URL.revokeObjectURL(url), 2000);
-		store.messageSet('Downloaded');
+		store.messageSet(mapBlockWord('Downloaded'));
 	};
 	const copy = async () => {
 		if (built.code !== 0) return;
 		try {
 			await navigator.clipboard.writeText(built.text);
-			store.messageSet('Copied');
+			store.messageSet(mapBlockWord('Copied'));
 		} catch {
-			store.messageSet('The browser did not allow copying');
+			store.messageSet(mapBlockWord('The browser did not allow copying'));
 		}
 	};
 
@@ -134,24 +136,24 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 					<div className="map-single-readout" aria-live="polite">
 						<span className="map-single-readout-name">{store.flavor === 'mobx' ? 'store.selectedIdList' : 'onChange'}</span>
 						<span className="map-single-readout-value">
-							{store.selectedIdList.length ? store.selectedIdList.map((id) => labelById.get(id) || id).join('、') : 'nothing selected: press a block, a group, or drag a box'}
+							{store.selectedIdList.length ? store.selectedIdList.map((id) => labelById.get(id) || id).join('、') : mapBlockWord('nothing selected: press a block, a group, or drag a box')}
 						</span>
 					</div>
 				) : null}
 			</div>
 			<div className="map-single-side">
 				<div className="map-single-option">
-					<span className="map-single-option-label">Made as</span>
+					<span className="map-single-option-label">{mapBlockWord('Made as')}</span>
 					<SegmentedControl
-						data={{ valueSelected: store.kind, options: MAP_SINGLE_KIND_LIST.map((one) => ({ value: one.id, label: one.label })) }}
+						data={{ valueSelected: store.kind, options: optionListOf(MAP_SINGLE_KIND_LIST) }}
 						config={{ color: '#1c2430', widthMode: 'auto' }}
 						onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) store.kindSet(eventData.valueSelected); }}
 					/>
 				</div>
 				<div className="map-single-option">
-					<span className="map-single-option-label">State in</span>
+					<span className="map-single-option-label">{mapBlockWord('State in')}</span>
 					<SegmentedControl
-						data={{ valueSelected: store.flavor, options: MAP_SINGLE_FLAVOR_LIST.map((one) => ({ value: one.id, label: one.label })) }}
+						data={{ valueSelected: store.flavor, options: optionListOf(MAP_SINGLE_FLAVOR_LIST) }}
 						config={{ color: '#1c2430', widthMode: 'auto' }}
 						onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) store.flavorSet(eventData.valueSelected); }}
 					/>
@@ -160,14 +162,14 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 					<>
 						<div className="map-single-file">
 							<span className="map-single-file-name">{built.fileName}</span>
-							<span className="map-single-file-fact">{`${lineCount} lines · ${sizeText} · imports ${built.importList.join(', ')}`}</span>
+							<span className="map-single-file-fact">{mapBlockWord('{lineCount} lines · {size} · imports {importList}', { lineCount, size: sizeText, importList: built.importList.join(', ') })}</span>
 						</div>
 						<div className="map-single-action">
-							<button type="button" className="map-single-button is-primary" onClick={download}>Download the file</button>
-							<button type="button" className="map-single-button" onClick={copy}>Copy</button>
+							<button type="button" className="map-single-button is-primary" onClick={download}>{mapBlockWord('Download the file')}</button>
+							<button type="button" className="map-single-button" onClick={copy}>{mapBlockWord('Copy')}</button>
 							<span className="map-single-message" role="status">{store.message}</span>
 						</div>
-						<pre className="map-single-code" tabIndex={0} aria-label={`The file ${built.fileName}`}>{built.text}</pre>
+						<pre className="map-single-code" tabIndex={0} aria-label={mapBlockWord('The file {name}', { name: built.fileName })}>{built.text}</pre>
 					</>
 				)}
 			</div>

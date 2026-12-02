@@ -1,4 +1,5 @@
 import { makeAutoObservable } from 'mobx'
+import { mapBlockWord } from './map-block-word'
 import { chooseAnchoredPopupPos, rectFromViewportSize } from './popupPlacement'
 import { handleMapBlockEvent } from './MapBlockStoreEvent'
 import {
@@ -503,13 +504,13 @@ export class MapBlockStore {
     const note = noteGetAction(this, this.editPropEditorState.noteId)
     if (note) {
       return {
-        titleText: `${note.text || 'Mark'} · Note`,
+        titleText: mapBlockWord('{name} · Note', { name: note.text || mapBlockWord('Mark') }),
         groupCollapsedByPath: this.editPropEditorState.groupCollapsedByPath,
       }
     }
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
     return {
-      titleText: component ? `${component.label} Properties` : 'Block Properties',
+      titleText: component ? mapBlockWord('{name} · Properties', { name: component.label }) : mapBlockWord('Block Properties'),
       groupCollapsedByPath: this.editPropEditorState.groupCollapsedByPath,
     }
   }
@@ -519,25 +520,25 @@ export class MapBlockStore {
     const note = noteGetAction(this, this.editPropEditorState.noteId)
     if (!note) return null
     const propertyById: Record<string, Record<string, unknown>> = {
-      'note.text': { id: 'note.text', label: 'Words', valueType: 'text', value: note.text },
+      'note.text': { id: 'note.text', label: mapBlockWord('Words'), valueType: 'text', value: note.text },
       'note.symbol': {
-        id: 'note.symbol', label: 'Mark', valueType: 'enum', displayType: 'radio-vertical', value: note.symbol ?? 'none',
-        optionList: [{ id: 'none', label: 'None' }, ...MAP_BLOCK_NOTE_SYMBOL_LIST.map((symbol) => ({ id: symbol, label: noteSymbolLabelById[symbol] }))],
+        id: 'note.symbol', label: mapBlockWord('Mark'), valueType: 'enum', displayType: 'radio-vertical', value: note.symbol ?? 'none',
+        optionList: [{ id: 'none', label: mapBlockWord('None') }, ...MAP_BLOCK_NOTE_SYMBOL_LIST.map((symbol) => ({ id: symbol, label: mapBlockWord(noteSymbolLabelById[symbol]) }))],
       },
       'note.place': {
-        id: 'note.place', label: 'Place', valueType: 'enum', displayType: 'radio-vertical', value: note.place ?? 'right',
-        optionList: MAP_BLOCK_NOTE_PLACE_LIST.map((place) => ({ id: place, label: notePlaceLabelById[place] })),
+        id: 'note.place', label: mapBlockWord('Place'), valueType: 'enum', displayType: 'radio-vertical', value: note.place ?? 'right',
+        optionList: MAP_BLOCK_NOTE_PLACE_LIST.map((place) => ({ id: place, label: mapBlockWord(notePlaceLabelById[place]) })),
       },
-      'note.color': { id: 'note.color', label: 'Color', valueType: 'color', value: note.color ?? noteColorDefault },
-      'note.size': { id: 'note.size', label: 'Text size', valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT },
-      'note.symbolSize': { id: 'note.symbolSize', label: 'Mark size', valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT },
-      'note.isBold': { id: 'note.isBold', label: 'Bold', valueType: 'bool', value: note.isBold === true },
+      'note.color': { id: 'note.color', label: mapBlockWord('Color'), valueType: 'color', value: note.color ?? noteColorDefault },
+      'note.size': { id: 'note.size', label: mapBlockWord('Text size'), valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT },
+      'note.symbolSize': { id: 'note.symbolSize', label: mapBlockWord('Mark size'), valueType: 'number', min: 0.05, max: MAP_BLOCK_LENGTH_MAX, step: 0.05, value: note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT },
+      'note.isBold': { id: 'note.isBold', label: mapBlockWord('Bold'), valueType: 'bool', value: note.isBold === true },
     }
     return {
       levelTopSelectedId: this.editPropEditorState.levelTopSelectedId === 'layout' ? 'look' : this.editPropEditorState.levelTopSelectedId,
       levelTopList: [
-        { id: 'basic', label: 'Basic', children: [{ id: 'note.text', type: 'property' }, { id: 'note.symbol', type: 'property' }, { id: 'note.place', type: 'property' }] },
-        { id: 'look', label: 'Look', children: [{ id: 'note.color', type: 'property' }, { id: 'note.size', type: 'property' }, { id: 'note.symbolSize', type: 'property' }, { id: 'note.isBold', type: 'property' }] },
+        { id: 'basic', label: mapBlockWord('Basic'), children: [{ id: 'note.text', type: 'property' }, { id: 'note.symbol', type: 'property' }, { id: 'note.place', type: 'property' }] },
+        { id: 'look', label: mapBlockWord('Look'), children: [{ id: 'note.color', type: 'property' }, { id: 'note.size', type: 'property' }, { id: 'note.symbolSize', type: 'property' }, { id: 'note.isBold', type: 'property' }] },
       ],
       propertyById,
     }
@@ -550,49 +551,49 @@ export class MapBlockStore {
 
     const groupOfBlock = this.groupByBlockId.get(component.id)
     const propertyById: Record<string, Record<string, unknown>> = {
-      label: { id: 'label', label: 'Label', valueType: 'text', value: component.label },
-      color: { id: 'color', label: 'Color', valueType: 'color', value: this.getBlockColorValue(component.id) },
+      label: { id: 'label', label: mapBlockWord('Label'), valueType: 'text', value: component.label },
+      color: { id: 'color', label: mapBlockWord('Color'), valueType: 'color', value: this.getBlockColorValue(component.id) },
       group: {
         id: 'group',
-        label: 'Group',
+        label: mapBlockWord('Group'),
         valueType: 'enum',
         // a few groups side by side, more in a list (a map of regions has six or more)
         displayType: this.groupComponents.length > 2 ? 'radio-vertical' : 'segmented',
         value: groupOfBlock?.id ?? '',
         optionList: [
-          { id: '', label: 'None' },
+          { id: '', label: mapBlockWord('None') },
           ...this.groupComponents.map((group) => ({ id: group.id, label: group.label })),
         ],
       },
       // the style it is drawn in: over the color of its group
       style: {
         id: 'style',
-        label: 'Style',
+        label: mapBlockWord('Style'),
         valueType: 'enum',
         displayType: this.styleList.length > 2 ? 'radio-vertical' : 'segmented',
         value: component.styleId ?? '',
         optionList: [
-          { id: '', label: 'None' },
+          { id: '', label: mapBlockWord('None') },
           ...this.styleList.map((style) => ({ id: style.id, label: style.label || style.id })),
         ],
       },
       labelDirection: {
         id: 'labelDirection',
-        label: 'Written',
+        label: mapBlockWord('Written'),
         valueType: 'enum',
         displayType: 'segmented',
         value: component.labelDirection ?? 'horizontal',
-        optionList: [{ id: 'horizontal', label: 'Across' }, { id: 'vertical', label: 'Down' }],
+        optionList: [{ id: 'horizontal', label: mapBlockWord('Across') }, { id: 'vertical', label: mapBlockWord('Down') }],
       },
     }
     const layoutChildren: Array<{ id: string; type: 'property' }> = []
 
     if (shapeIsRect(component.shape)) {
       const range = component.shape
-      propertyById['range.rowStart'] = { id: 'range.rowStart', label: 'Row Start', valueType: 'number', step: 1, value: range.rowStart, min: this.data.grid.rowStart, max: this.data.grid.rowEnd }
-      propertyById['range.rowEnd'] = { id: 'range.rowEnd', label: 'Row End', valueType: 'number', step: 1, value: range.rowEnd, min: this.data.grid.rowStart, max: this.data.grid.rowEnd }
-      propertyById['range.colStart'] = { id: 'range.colStart', label: 'Col Start', valueType: 'number', step: 1, value: range.colStart, min: this.data.grid.colStart, max: this.data.grid.colEnd }
-      propertyById['range.colEnd'] = { id: 'range.colEnd', label: 'Col End', valueType: 'number', step: 1, value: range.colEnd, min: this.data.grid.colStart, max: this.data.grid.colEnd }
+      propertyById['range.rowStart'] = { id: 'range.rowStart', label: mapBlockWord('Row Start'), valueType: 'number', step: 1, value: range.rowStart, min: this.data.grid.rowStart, max: this.data.grid.rowEnd }
+      propertyById['range.rowEnd'] = { id: 'range.rowEnd', label: mapBlockWord('Row End'), valueType: 'number', step: 1, value: range.rowEnd, min: this.data.grid.rowStart, max: this.data.grid.rowEnd }
+      propertyById['range.colStart'] = { id: 'range.colStart', label: mapBlockWord('Col Start'), valueType: 'number', step: 1, value: range.colStart, min: this.data.grid.colStart, max: this.data.grid.colEnd }
+      propertyById['range.colEnd'] = { id: 'range.colEnd', label: mapBlockWord('Col End'), valueType: 'number', step: 1, value: range.colEnd, min: this.data.grid.colStart, max: this.data.grid.colEnd }
       layoutChildren.push(
         { id: 'range.rowStart', type: 'property' },
         { id: 'range.rowEnd', type: 'property' },
@@ -600,7 +601,7 @@ export class MapBlockStore {
         { id: 'range.colEnd', type: 'property' },
       )
     } else {
-      propertyById['shape.pointCount'] = { id: 'shape.pointCount', label: 'Corners', valueType: 'text', value: String(component.shape.pointList.length), isReadOnly: true }
+      propertyById['shape.pointCount'] = { id: 'shape.pointCount', label: mapBlockWord('Corners'), valueType: 'text', value: String(component.shape.pointList.length), isReadOnly: true }
       layoutChildren.push({ id: 'shape.pointCount', type: 'property' })
     }
 
@@ -609,7 +610,7 @@ export class MapBlockStore {
       levelTopList: [
         {
           id: 'basic',
-          label: 'Basic',
+          label: mapBlockWord('Basic'),
           children: [
             { id: 'label', type: 'property' },
             { id: 'labelDirection', type: 'property' },
@@ -620,7 +621,7 @@ export class MapBlockStore {
         },
         {
           id: 'layout',
-          label: 'Layout',
+          label: mapBlockWord('Layout'),
           children: layoutChildren,
         },
       ],
@@ -652,18 +653,18 @@ export class MapBlockStore {
     const view = this.mapViewConfig
     const groupGreyedIdSet = new Set(view.groupGreyedIdList)
     const propertyById: Record<string, Record<string, unknown>> = {
-      'config.mode': { id: 'config.mode', label: 'Mode', valueType: 'enum', value: this.config.mode, optionList: [
-        { id: 'display', label: 'Display' },
-        { id: 'select', label: 'Select' },
-        { id: 'edit', label: 'Edit' },
+      'config.mode': { id: 'config.mode', label: mapBlockWord('Mode'), valueType: 'enum', value: this.config.mode, optionList: [
+        { id: 'display', label: mapBlockWord('Display') },
+        { id: 'select', label: mapBlockWord('Select') },
+        { id: 'edit', label: mapBlockWord('Edit') },
       ] },
-      'view.mapWidthMax': { id: 'view.mapWidthMax', label: 'Map Width', valueType: 'number', min: MAP_BLOCK_MAP_WIDTH_MIN, max: MAP_BLOCK_MAP_WIDTH_MAX, step: 10, value: view.mapWidthMax },
-      'grid.cellAspectRatio.width': { id: 'grid.cellAspectRatio.width', label: 'Cell Width', valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.width },
-      'grid.cellAspectRatio.height': { id: 'grid.cellAspectRatio.height', label: 'Cell Height', valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.height },
-      'view.backgroundColor': { id: 'view.backgroundColor', label: 'Background', valueType: 'color', value: view.backgroundColor },
+      'view.mapWidthMax': { id: 'view.mapWidthMax', label: mapBlockWord('Map Width'), valueType: 'number', min: MAP_BLOCK_MAP_WIDTH_MIN, max: MAP_BLOCK_MAP_WIDTH_MAX, step: 10, value: view.mapWidthMax },
+      'grid.cellAspectRatio.width': { id: 'grid.cellAspectRatio.width', label: mapBlockWord('Cell Width'), valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.width },
+      'grid.cellAspectRatio.height': { id: 'grid.cellAspectRatio.height', label: mapBlockWord('Cell Height'), valueType: 'number', min: 0.2, max: 2.5, step: 0.05, value: this.data.grid.cellAspectRatio.height },
+      'view.backgroundColor': { id: 'view.backgroundColor', label: mapBlockWord('Background'), valueType: 'color', value: view.backgroundColor },
       // 0: the size the labels always had, by the window; more: in cells, growing with the map
-      'view.labelSize': { id: 'view.labelSize', label: 'Label Size', valueType: 'number', min: 0, max: MAP_BLOCK_LENGTH_MAX, step: 0.02, value: view.labelSize ?? 0 },
-      'view.isLegendShown': { id: 'view.isLegendShown', label: 'Legend', valueType: 'bool', value: view.isLegendShown === true },
+      'view.labelSize': { id: 'view.labelSize', label: mapBlockWord('Label Size'), valueType: 'number', min: 0, max: MAP_BLOCK_LENGTH_MAX, step: 0.02, value: view.labelSize ?? 0 },
+      'view.isLegendShown': { id: 'view.isLegendShown', label: mapBlockWord('Legend'), valueType: 'bool', value: view.isLegendShown === true },
       ...Object.fromEntries(this.styleList.flatMap((style) => stylePropertyListBuild(style).map((property) => [property.id, property]))),
       ...Object.fromEntries(this.groupComponents.map((group) => [
         `view.groupGreyed.${group.id}`,
@@ -677,11 +678,11 @@ export class MapBlockStore {
       levelTopList: [
         {
           id: 'view',
-          label: 'View',
+          label: mapBlockWord('View'),
           children: [
             {
               id: 'layout',
-              label: 'Layout',
+              label: mapBlockWord('Layout'),
               type: 'group',
               children: [
                 { id: 'config.mode', type: 'property' },
@@ -699,7 +700,7 @@ export class MapBlockStore {
         // name; a new one is made by the button under the panel (MapBlockEditor.tsx)
         {
           id: 'style',
-          label: 'Styles',
+          label: mapBlockWord('Styles'),
           children: this.styleList.map((style) => ({
             id: `style.${style.id}`,
             label: style.label || style.id,
@@ -710,11 +711,11 @@ export class MapBlockStore {
         },
         {
           id: 'greyOut',
-          label: 'Grey Out',
+          label: mapBlockWord('Grey Out'),
           children: [
             {
               id: 'groups',
-              label: 'Groups',
+              label: mapBlockWord('Groups'),
               type: 'group',
               children: this.groupComponents.map((group) => ({ id: `view.groupGreyed.${group.id}`, type: 'property' })),
             },
@@ -1760,23 +1761,23 @@ function componentLabelNew(kind: 'block' | 'group', compList: readonly MapBlockC
 // the color of a note that names none (MapBlock.css: .map-block-note)
 const noteColorDefault = '#D92D20FF'
 const noteSymbolLabelById: Record<string, string> = { cross: 'Cross', circle: 'Circle', dot: 'Dot', check: 'Check' }
-const notePlaceLabelById: Record<string, string> = { right: 'Right of the point', left: 'Left of it', above: 'Above it', below: 'Below it', center: 'On it' }
+const notePlaceLabelById: Record<string, string> = { right: 'Right of the point', left: 'Left of it', above: 'Above it', below: 'Below it', 'upper-right': 'Upper right', 'lower-right': 'Lower right', 'upper-left': 'Upper left', 'lower-left': 'Lower left', center: 'On it' }
 
 // the values of one style as properties of the map config panel, their ids style.{styleId}.{key}
 function stylePropertyListBuild(style: MapBlockStyle) {
   const id = (key: string) => `style.${style.id}.${key}`
   const lengthProperty = (key: 'borderWidth' | 'radius' | 'textSize', label: string, step: number) => ({ id: id(key), label, valueType: 'number', min: 0, max: MAP_BLOCK_LENGTH_MAX, step, value: style[key] ?? 0 })
   return [
-    { id: id('label'), label: 'Meaning', valueType: 'text', value: style.label },
-    { id: id('fill'), label: 'Fill', valueType: 'color', value: style.fill ?? styleColorUnsetShown },
-    { id: id('border'), label: 'Border', valueType: 'color', value: style.border ?? styleColorUnsetShown },
+    { id: id('label'), label: mapBlockWord('Meaning'), valueType: 'text', value: style.label },
+    { id: id('fill'), label: mapBlockWord('Fill'), valueType: 'color', value: style.fill ?? styleColorUnsetShown },
+    { id: id('border'), label: mapBlockWord('Border'), valueType: 'color', value: style.border ?? styleColorUnsetShown },
     lengthProperty('borderWidth', 'Border Width', 0.01),
-    { id: id('borderLine'), label: 'Border Line', valueType: 'enum', displayType: 'segmented', value: style.borderLine ?? 'solid', optionList: MAP_BLOCK_STYLE_LINE_LIST.map((line) => ({ id: line, label: line[0].toUpperCase() + line.slice(1) })) },
+    { id: id('borderLine'), label: mapBlockWord('Border Line'), valueType: 'enum', displayType: 'segmented', value: style.borderLine ?? 'solid', optionList: MAP_BLOCK_STYLE_LINE_LIST.map((line) => ({ id: line, label: mapBlockWord(line[0].toUpperCase() + line.slice(1)) })) },
     lengthProperty('radius', 'Corner', 0.02),
-    { id: id('textColor'), label: 'Text', valueType: 'color', value: style.textColor ?? '#172033FF' },
+    { id: id('textColor'), label: mapBlockWord('Text'), valueType: 'color', value: style.textColor ?? '#172033FF' },
     lengthProperty('textSize', 'Text Size', 0.02),
-    { id: id('pattern'), label: 'Pattern', valueType: 'enum', displayType: 'segmented', value: style.pattern ?? 'none', optionList: [{ id: 'none', label: 'None' }, ...MAP_BLOCK_STYLE_PATTERN_LIST.map((pattern) => ({ id: pattern, label: pattern[0].toUpperCase() + pattern.slice(1) }))] },
-    { id: id('patternColor'), label: 'Pattern Color', valueType: 'color', value: style.patternColor ?? '#64748BFF' },
+    { id: id('pattern'), label: mapBlockWord('Pattern'), valueType: 'enum', displayType: 'segmented', value: style.pattern ?? 'none', optionList: [{ id: 'none', label: mapBlockWord('None') }, ...MAP_BLOCK_STYLE_PATTERN_LIST.map((pattern) => ({ id: pattern, label: mapBlockWord(pattern[0].toUpperCase() + pattern.slice(1)) }))] },
+    { id: id('patternColor'), label: mapBlockWord('Pattern Color'), valueType: 'color', value: style.patternColor ?? '#64748BFF' },
   ]
 }
 

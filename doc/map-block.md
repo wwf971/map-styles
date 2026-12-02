@@ -65,6 +65,7 @@ The files of the store, by subject:
 | `MapBlockStoreMove.ts` | moving one component, several, or the selected blocks; the drag of the property popup |
 | `MapBlockStoreResize.ts` | dragging an edge of a rectangle to another grid line |
 | `MapBlockStorePolygon.ts` | the tools rect and polygon, and the corners and segments of a polygon |
+| `map-block-word.ts` | the words of block maps, through a function set from outside ([Languages](map-styles-language.md)) |
 | `MapBlockStoreLook.ts` | the styles and the notes of the map, the style and the label of a block ([Styles and notes](map-block-style.md)) |
 
 ## Events
@@ -93,6 +94,8 @@ A pointer position is given in grid coordinates (`pointerGridRow`, `pointerGridC
 - a **rectangle** covers its cells, its border and its selection marks drawn by CSS;
 - a **polygon** is the button of its bounding box, cut to the polygon by `clip-path`, which also keeps the pointer inside the polygon: a click in the empty corner of an L reaches what lies below. Its border is an SVG ring over the fill, its label at a point inside it ([MapBlockGeom.ts](map-block-data.md#shapes)).
 
+Each component is drawn by `MapBlockItem`, an observer of its own: it reads its shape, its label and its style itself, and gets its state (selected, greyed, edited) from the render as plain values, with handlers that keep their identity. So a click draws again the components whose state it changed, never the whole map; the point of a polygon's label is worked out once per list of points.
+
 The colors come from the group of a block: its `color`, else a color of a palette by the order of the groups; a block in no group is a neutral grey. A block naming a style is drawn in it, over that color, and the notes of the map lie over the components ([Styles and notes](map-block-style.md)). Over the components lie the overlays of the mode: the selection box, the ghost of a moved shape, the edges of a selected rectangle, the corners and segments of a selected polygon, the shape being made.
 
 The gestures and their timings (a press becomes a drag after 4px; the click ending a drag is swallowed for 350ms) were tuned by hand in the reference implementation and are kept as they were ([map-block-select.md](map-block-select.md), [map-block-edit.md](map-block-edit.md)).
@@ -100,6 +103,8 @@ The gestures and their timings (a press becomes a drag after 4px; the click endi
 ## The editor
 
 `MapBlockEditor` is the render with what the edit mode needs: the map mode (a segmented control), the toolbar (tools, undo, redo, density, the JSON of the map), the hint of the tool, the map config panel beside the map (map width, the shape of a cell, the background, the groups greyed out), the property popup of a block (double-click), the menus (right-click) and the rename dialog. It is given a store, and who gives it decides what it may do: `isEditAllowed` offers the map mode edit or not, `toolbarTrailing` adds controls of the owner (Save and Revert, from the mode editor). Its texts can be given in another language (`textById`). Details: [map-block-edit.md](map-block-edit.md).
+
+**The parts of the editor are observers of what each shows** (the mode, the toolbar, the map, the selection under it, the map config): a click on a block draws the map again, never the toolbar or the map config, whose controls measure themselves when they are drawn. A press and a release in place, which is how a block is selected in the edit mode, starts a move that moves nothing: it is ended without writing the map ([Performance](#performance)).
 
 `MapBlockSelect` is the other way to use a map: as a selector whose selection belongs to a parent ([the selection a parent approves](map-block-select.md#the-selection-a-parent-approves)). The prefecture map of the Japanese area selector is one.
 
@@ -153,6 +158,16 @@ The `.gitignore` of the repository keeps `**/.doc-page/object-frontend/*/item/pl
 Both follow react-doc's reading and editing rule: in reading mode a mode shows its object without the controls that change it. The editor offers the map mode **edit**, **+ New map**, **Delete** and **Save** while the document is edited, enabled when the object can be written (`service.isEditable`); switching the map shown or the map mode is not a change of the object and works in both. The editor is a block-like box (`BlockPopupSurface`): it opens in react-doc's block popup without losing the map, its unsaved changes or its selection.
 
 A switch of map asks first when the map shown has unsaved changes: save it and go on, discard them, or stay. Delete asks in place, and takes the asset out of the object (deleted softly: its files and versions stay in the asset store).
+
+## Performance
+
+A map is drawn by the browser from a few hundred elements, and what costs is drawing them again and laying them out again, far more than the store. What keeps a click and a gesture fast:
+
+- **A change draws again what it changed**: the components are items of their own, the parts of the editor too ([The render](#the-render), [The editor](#the-editor)).
+- **Nothing is written that did not change**: a move by nothing (a click) ends without a change of the data, so nothing is drawn again for it and the spatial index is not rebuilt.
+- **Nothing measures itself on every draw**: a control reading its own layout while it is drawn forces the browser to lay out the page at once (react-comp-misc's `SegmentedControl` measures its segments again only when they change).
+
+Measured on a production build of the portal, a click on a province in the editor went from about 170 ms of script and 47 recalculations of style to 6 ms and 6. The words of the map go through `mapBlockWord`, in the language the package sets ([Languages](map-styles-language.md)).
 
 ## Files
 

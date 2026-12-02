@@ -1,30 +1,44 @@
 // What the portal Showcase shows (doc/map-styles-showcase.md#the-plan): its topics, and under each
-// the demonstrations that pass by. The plan is data of the portal (param.topicList in the
-// portal.yaml of the object providing it), so a demonstration is added, moved or reworded without
-// a line of code. This file reads it: what is right is kept, what is wrong is left out and said.
+// the demonstrations that pass by, or the editor. The plan is data of the portal (param.topicList in
+// the portal.yaml of the object providing it), so a demonstration is added, moved or reworded
+// without a line of code. This file reads it: what is right is kept, what is wrong is left out and
+// said.
 //
 //   topicList:
 //     - id: map                     # its name in the address: letters, digits, "-"
+//       kind: ring                  # ring (default): demonstrations passing by | editor: the editor
 //       label: Maps                 # on the control switching the topics
 //       title: An atlas of maps     # the line under the control
 //       text: …                     # one or two sentences
-//       demoList:
-//         - id: jp-square           # its name in the address, unique in the topic
+//       byLanguage: { ja: { label, title, text } }   # its words in another language (a demonstration's,
+//                                                    # a variant's, the page's too: doc/map-styles-language.md)
+//       demoList:                   # kind ring
+//         - id: jp-prefecture       # its name in the address, unique in the topic
 //           kind: map               # how it is drawn: map | component | editor | mode
 //           title: …
 //           text: …
 //           object: frontend:w65…   # the object holding what it shows; absent: the one providing the portal
 //           map: jp-prefecture-square      # kinds map, component, editor: the map, an asset reference
+//           variantList:            # kind map: the same thing drawn more than one way, one shown at a
+//             - id: square          # time, switched on the card (the first is shown first)
+//               map: jp-prefecture-square  # its map (object: as the demonstration's when absent)
+//               label: Squares      # on the switch
+//               text: …             # what this way of drawing it is
 //           interaction: select     # kind map: select (default) | display
 //           component: select       # kind component: select (default) | view
 //           state: react            # kind component: react (default) | mobx
-//           mapList: [shapes, …]    # kind editor: other maps offered beside it
 //           mode: selector          # kind mode: a mode of the object; param: its parameters
+//       templateList:               # kind editor: the maps offered to start from, [{ object?, map }];
+//         - { map: us-state }       # absent: every map a demonstration of the page shows
 //
-// The place of the portal (config.portal.at) is the topic shown, and the demonstration enlarged
-// when one is: /map, /map/jp-square.
+// A demonstration of kind editor stands in a ring as the way into the editor: enlarged, it opens
+// the topic of kind editor with a copy of its map.
+//
+// The place of the portal (config.portal.at) is the topic shown, the demonstration enlarged when
+// one is, and the variant it shows: /map, /map/jp-prefecture, /map/jp-prefecture/square.
 
 export const SHOWCASE_DEMO_KIND_LIST = ['map', 'component', 'editor', 'mode'];
+export const SHOWCASE_TOPIC_KIND_LIST = ['ring', 'editor'];
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
 
 const textGet = (value) => (typeof value === 'string' ? value.trim() : '');
@@ -43,7 +57,20 @@ export function showcasePlanRead(param) {
 			problemList.push(`topic ${id}: its id is used twice`);
 			continue;
 		}
+		const kind = textGet(topicRaw.kind) || 'ring';
+		if (!SHOWCASE_TOPIC_KIND_LIST.includes(kind)) {
+			problemList.push(`topic ${id}: its kind is one of ${SHOWCASE_TOPIC_KIND_LIST.join(', ')} (${kind})`);
+			continue;
+		}
 		topicIdSet.add(id);
+		const topicBase = { id, kind, label: textGet(topicRaw.label) || id, title: textGet(topicRaw.title), text: textGet(topicRaw.text), ...byLanguageRead(topicRaw) };
+		if (kind === 'editor') {
+			const templateList = Array.isArray(topicRaw.templateList)
+				? topicRaw.templateList.map((one) => (typeof one === 'string' ? { map: textGet(one) } : { object: textGet(one?.object), map: textGet(one?.map) })).filter((one) => one.map).map((one) => ({ object: one.object || '', map: one.map }))
+				: null;
+			topicList.push({ ...topicBase, demoList: [], templateList });
+			continue;
+		}
 		const demoIdSet = new Set();
 		const demoList = [];
 		for (const [demoIndex, demoRaw] of (Array.isArray(topicRaw.demoList) ? topicRaw.demoList : []).entries()) {
@@ -60,7 +87,7 @@ export function showcasePlanRead(param) {
 			demoIdSet.add(read.demo.id);
 			demoList.push(read.demo);
 		}
-		topicList.push({ id, label: textGet(topicRaw.label) || id, title: textGet(topicRaw.title), text: textGet(topicRaw.text), demoList });
+		topicList.push({ ...topicBase, demoList });
 	}
 	const linkList = (Array.isArray(param?.linkList) ? param.linkList : [])
 		.filter((one) => textGet(one?.label) && /^https?:\/\//.test(textGet(one?.url)))
@@ -68,6 +95,7 @@ export function showcasePlanRead(param) {
 	return {
 		title: textGet(param?.title),
 		text: textGet(param?.text),
+		...byLanguageRead(param),
 		topicList,
 		linkList,
 		problemList,
@@ -78,7 +106,7 @@ function demoRead(demoRaw) {
 	const id = textGet(demoRaw?.id);
 	if (!ID_PATTERN.test(id)) return { problem: `its id is letters, digits and "-" (${id || 'none given'})` };
 	const kind = textGet(demoRaw.kind) || 'map';
-	const demo = { id, kind, title: textGet(demoRaw.title) || id, text: textGet(demoRaw.text), object: textGet(demoRaw.object) };
+	const demo = { id, kind, title: textGet(demoRaw.title) || id, text: textGet(demoRaw.text), ...byLanguageRead(demoRaw), object: textGet(demoRaw.object) };
 	if (!SHOWCASE_DEMO_KIND_LIST.includes(kind)) return { demo, problem: `its kind is one of ${SHOWCASE_DEMO_KIND_LIST.join(', ')} (${kind})` };
 	if (kind === 'mode') {
 		demo.mode = textGet(demoRaw.mode);
@@ -86,29 +114,75 @@ function demoRead(demoRaw) {
 		return { demo };
 	}
 	demo.map = textGet(demoRaw.map);
+	if (kind === 'map' && Array.isArray(demoRaw.variantList)) {
+		const read = variantListRead(demoRaw.variantList);
+		if (read.problem) return { demo, problem: read.problem };
+		if (read.variantList.length > 0) {
+			demo.variantList = read.variantList;
+			demo.map = demo.map || read.variantList[0].map;
+		}
+	}
 	if (!demo.map) return { demo, problem: 'it names no map' };
 	if (kind === 'map') demo.interaction = demoRaw.interaction === 'display' ? 'display' : 'select';
 	if (kind === 'component') {
 		demo.component = demoRaw.component === 'view' ? 'view' : 'select';
 		demo.state = demoRaw.state === 'mobx' ? 'mobx' : 'react';
 	}
-	if (kind === 'editor') demo.mapList = Array.from(new Set([demo.map, ...(Array.isArray(demoRaw.mapList) ? demoRaw.mapList.map(textGet).filter(Boolean) : [])]));
 	return { demo };
 }
 
-// the place of the portal read: the topic shown (the first where the place names none it has),
-// and the demonstration enlarged, '' when none is
-export function showcaseAtRead(at, plan) {
-	const [topicIdAt = '', demoIdAt = ''] = String(at ?? '').replace(/^[#/]+/, '').split(/[/?#]/);
-	const topic = plan.topicList.find((one) => one.id === topicIdAt) ?? plan.topicList[0] ?? null;
-	if (!topic) return { topicId: '', demoId: '' };
-	const demo = topic.id === topicIdAt ? topic.demoList.find((one) => one.id === demoIdAt) : null;
-	return { topicId: topic.id, demoId: demo?.id ?? '' };
+// the ways of drawing what a demonstration of a map shows: each its id, its map, its words
+function variantListRead(variantListRaw) {
+	const variantList = [];
+	for (const [index, raw] of variantListRaw.entries()) {
+		const id = textGet(raw?.id);
+		if (!ID_PATTERN.test(id)) return { problem: `variant ${index + 1}: its id is letters, digits and "-" (${id || 'none given'})` };
+		if (variantList.some((one) => one.id === id)) return { problem: `variant ${id}: its id is used twice` };
+		const map = textGet(raw.map);
+		if (!map) return { problem: `variant ${id}: it names no map` };
+		variantList.push({ id, map, object: textGet(raw.object), label: textGet(raw.label) || id, text: textGet(raw.text), ...byLanguageRead(raw) });
+	}
+	return { variantList };
 }
 
-export function showcaseAtBuild(topicId, demoId = '') {
+// the variant of a demonstration shown: the one named, else its first; none where it has none
+export function showcaseVariantGet(demo, variantId = '') {
+	const variantList = demo?.variantList ?? [];
+	return variantList.find((one) => one.id === variantId) ?? variantList[0] ?? null;
+}
+
+// what a demonstration shows in a variant: its map, and the object holding it
+export function showcaseDemoOfVariant(demo, variant) {
+	if (!variant) return demo;
+	return { ...demo, map: variant.map, object: variant.object || demo.object };
+}
+
+// the words of something of the plan in other languages: byLanguage.{code}.{key}, texts only
+function byLanguageRead(raw) {
+	const byLanguage = {};
+	for (const [code, wordByKey] of Object.entries(raw?.byLanguage && typeof raw.byLanguage === 'object' ? raw.byLanguage : {})) {
+		const wordList = Object.entries(wordByKey && typeof wordByKey === 'object' ? wordByKey : {}).filter(([, word]) => textGet(word));
+		if (wordList.length) byLanguage[code] = Object.fromEntries(wordList.map(([key, word]) => [key, textGet(word)]));
+	}
+	return Object.keys(byLanguage).length ? { byLanguage } : {};
+}
+
+// the place of the portal read: the topic shown (the first where the place names none it has),
+// the demonstration enlarged, '' when none is, and the variant it shows, '' when the place names
+// none it has
+export function showcaseAtRead(at, plan) {
+	const [topicIdAt = '', demoIdAt = '', variantIdAt = ''] = String(at ?? '').replace(/^[#/]+/, '').split(/[?#]/)[0].split('/');
+	const topic = plan.topicList.find((one) => one.id === topicIdAt) ?? plan.topicList[0] ?? null;
+	if (!topic) return { topicId: '', demoId: '', variantId: '' };
+	const demo = topic.id === topicIdAt ? topic.demoList.find((one) => one.id === demoIdAt) : null;
+	const variant = demo?.variantList?.find((one) => one.id === variantIdAt);
+	return { topicId: topic.id, demoId: demo?.id ?? '', variantId: variant?.id ?? '' };
+}
+
+export function showcaseAtBuild(topicId, demoId = '', variantId = '') {
 	if (!topicId) return '';
-	return demoId ? `/${topicId}/${demoId}` : `/${topicId}`;
+	if (!demoId) return `/${topicId}`;
+	return variantId ? `/${topicId}/${demoId}/${variantId}` : `/${topicId}/${demoId}`;
 }
 
 // the demonstration after or before another, around: the last is followed by the first
@@ -129,19 +203,21 @@ export function showcaseOffsetGet(index, indexActive, count) {
 	return offset;
 }
 
-// what a map is, in numbers a card shows: its blocks, its groups, its grid, and what it has more
-export function showcaseMapFactListGet(mapData) {
+// what a map is, in numbers a card shows: its blocks, its groups, its grid, and what it has more;
+// worded by word (the language shown: t), in English without it
+const wordFill = (text, valueByName) => text.replace(/\{(\w+)\}/g, (whole, name) => (name in valueByName ? String(valueByName[name]) : whole));
+export function showcaseMapFactListGet(mapData, word = wordFill) {
 	if (!mapData) return [];
 	const blockCount = mapData.compList.filter((component) => component.kind === 'block').length;
 	const groupCount = mapData.compList.length - blockCount;
 	const polygonCount = mapData.compList.filter((component) => component.shape?.type === 'polygon').length;
 	const rowCount = mapData.grid.rowEnd - mapData.grid.rowStart + 1;
 	const colCount = mapData.grid.colEnd - mapData.grid.colStart + 1;
-	const count = (number, one, many) => `${number} ${number === 1 ? one : many}`;
+	const count = (number, one, many) => word(number === 1 ? `{count} ${one}` : `{count} ${many}`, { count: number });
 	return [
 		count(blockCount, 'block', 'blocks'),
 		...(groupCount ? [count(groupCount, 'group', 'groups')] : []),
-		`${colCount} × ${rowCount} cells`,
+		word('{colCount} × {rowCount} cells', { colCount, rowCount }),
 		...(polygonCount ? [count(polygonCount, 'polygon', 'polygons')] : []),
 		...(mapData.styleList?.length ? [count(mapData.styleList.length, 'style', 'styles')] : []),
 		...(mapData.noteList?.length ? [count(mapData.noteList.length, 'note', 'notes')] : []),

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useInsertionEffect } from 'react';
 import { TILE_MAP_CSS } from './map-single-css.js';
 
 // The drawing of the map: its shapes as buttons placed in percent of the board, a polygon cut to
@@ -10,7 +10,22 @@ import { TILE_MAP_CSS } from './map-single-css.js';
 //   offIdSet        the blocks drawn faded, which take no press
 //   onPress         (shape, event): a block or a group was pressed; none: the map is only shown
 //   boardRef, boardProps, children   for what is drawn over the board (the box of a drag)
+// the look of the maps, written into the page once, whatever the number of maps on it: a style
+// element added later makes the browser work out the style of the whole page again
+const TILE_MAP_STYLE_ID = 'tile-map-style';
+
+function useTileMapStyle() {
+	useInsertionEffect(() => {
+		if (document.getElementById(TILE_MAP_STYLE_ID)) return;
+		const element = document.createElement('style');
+		element.id = TILE_MAP_STYLE_ID;
+		element.textContent = TILE_MAP_CSS;
+		document.head.appendChild(element);
+	}, []);
+}
+
 export function TileMapDraw({ map, selectedIdSet, offIdSet, onPress, boardRef, boardProps, children, className = '', style }) {
+	useTileMapStyle();
 	const isSelected = (shape) => {
 		if (!selectedIdSet) return false;
 		if (shape.kind === 'block') return selectedIdSet.has(shape.id);
@@ -18,7 +33,6 @@ export function TileMapDraw({ map, selectedIdSet, offIdSet, onPress, boardRef, b
 	};
 	return (
 		<div className={`tile-map ${className}`} style={{ maxWidth: map.widthMax, ...style }}>
-			<style>{TILE_MAP_CSS}</style>
 			<div
 				ref={boardRef}
 				className={`tile-map-board ${onPress ? 'is-selectable' : ''}`}

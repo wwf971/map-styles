@@ -69,8 +69,10 @@ The first application is the selection of **Japanese areas** (`shikuchoson`, 市
 | [map-block-edit.md](map-block-edit.md) | the editor: tools, gestures, polygons, density, undo, saving |
 | [map-block-style.md](map-block-style.md) | styles and notes: looks with a meaning, words and marks at points, the legend, labels sized and placed, lengths in cells |
 | [map-block-single.md](map-block-single.md) | a map as one file: a React component downloaded, how the file is put together in the page |
+| [map-block-image.md](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
 | [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
 | [map-styles-showcase.md](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
+| [map-styles-language.md](map-styles-language.md) | English and Japanese: what is translated, how, and why block maps know no language |
 | [Japanese areas](../comp-mdx/shikuchoson/comp-shikuchoson.md) | the demonstration of the selector |
 | [shikuchoson.md](shikuchoson.md) | the design of the selector: its stores and their wiring, the prefecture map, the filters, the data |
 
@@ -93,7 +95,8 @@ main/                               the repository is the package
 │   ├── shikuchoson/                the Japanese area selector, built on map-block
 │   │   ├── ShikuchosonSelector.jsx the mode            ShikuchosonStore  the stores of a block
 │   │   └── comp-shikuchoson.md     demonstration
-│   └── portal/showcase/            the portal Showcase: the home page of the package
+│   ├── portal/showcase/            the portal Showcase: the home page of the package
+│   └── i18n/                       English and Japanese
 ├── script-data/                    conversion of the first format; extraction of municipalities; the maps written as tables
 └── .doc-page/                      the doc page of the package, its objects and playground
 ```

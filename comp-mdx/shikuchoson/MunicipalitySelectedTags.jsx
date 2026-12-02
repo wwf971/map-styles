@@ -2,6 +2,7 @@ import React from 'react';
 import { CrossIcon } from '@wwf971/react-comp-misc';
 import { getSingleLinePreviewFromPoint, getWrapPreviewFromRowPoint } from './dragReorderGeometry.js';
 import { HighlightText, getItemDisplayData } from './MunicipalityTextHighlight.jsx';
+import { t } from '../i18n/map-styles-i18n.js';
 
 export function KindIcon({ kind, text, isShown = true, isPlain = false }) {
   if (!isShown) return null;
@@ -83,7 +84,7 @@ export function SelectedTag({ item, kindConfig, dragState, dragMode, isKindIconS
       <button
         type="button"
         className="municipality-tag-remove"
-        aria-label={`${item.displayName} を削除`}
+        aria-label={t('{name} を削除', { name: item.displayName })}
         onClick={(event) => {
           event.preventDefault();
           event.stopPropagation();

@@ -14,6 +14,11 @@ export class ShowcaseStore {
 	stepCount = 0;
 	// a map chosen in a demonstration that offers several, by `{topicId}/{demoId}`
 	mapByDemoKey = {};
+	// the variant shown by a demonstration drawn more than one way, by `{topicId}/{demoId}`: kept
+	// while the ring turns, and while the demonstration is enlarged and let go again
+	variantByDemoKey = {};
+	// the editor shows the choice of how to start a new map, not the map shown
+	isEditorPicking = false;
 
 	constructor() {
 		makeAutoObservable(this, {}, { autoBind: true });
@@ -50,5 +55,17 @@ export class ShowcaseStore {
 
 	mapSet(topicId, demoId, mapRef) {
 		this.mapByDemoKey[`${topicId}/${demoId}`] = mapRef;
+	}
+
+	editorPickingSet(isPicking) {
+		this.isEditorPicking = isPicking;
+	}
+
+	variantIdGet(topicId, demo) {
+		return this.variantByDemoKey[`${topicId}/${demo.id}`] ?? '';
+	}
+
+	variantIdSet(topicId, demoId, variantId) {
+		this.variantByDemoKey[`${topicId}/${demoId}`] = variantId;
 	}
 }

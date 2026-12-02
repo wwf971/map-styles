@@ -32,6 +32,7 @@ import {
   type MapBlockStyle,
 } from './MapBlockData'
 import { polygonLabelPointGet } from './MapBlockGeom'
+import { mapBlockWord } from './map-block-word'
 import './MapBlock.css'
 
 // The render of one block map (doc/map-block.md#the-render): the grid, its components and,
@@ -170,7 +171,10 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   const suppressComponentClickUntilRef = useRef(0)
   const pendingSelectGestureRef = useRef<PendingSelectGesture | null>(null)
   const pendingEditMultiSelectGestureRef = useRef<PendingEditMultiSelectGesture | null>(null)
-  const groups = data.compList.filter((component): component is MapBlockGroup => component.kind === 'group')
+  const groupsAll = data.compList.filter((component): component is MapBlockGroup => component.kind === 'group')
+  // the same groups give the same array, so what is worked out of them is kept between draws
+  const groupKey = groupsAll.map((group) => `${group.id}:${group.color ?? ''}:${group.childIdList.join(',')}`).join('|')
+  const groups = useMemo(() => groupsAll, [groupKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const selectedEditComp = config.editSelectedComponentId
     ? data.compList.find((component) => component.id === config.editSelectedComponentId) ?? null
     : null
@@ -798,16 +802,16 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     if (!isEditMode) return null
 
     return (
-      <div className="map-block-range-controls" aria-label="Grid display range controls">
+      <div className="map-block-range-controls" aria-label={mapBlockWord('Grid display range controls')}>
         <div className="map-block-range-axis map-block-range-axis-horizontal">
-          {renderRangeValueControl('colStart', data.grid.colStart, 'Left display grid index')}
+          {renderRangeValueControl('colStart', data.grid.colStart, mapBlockWord('Left display grid index'))}
           <div className="map-block-range-symbol map-block-range-symbol-horizontal" aria-hidden />
-          {renderRangeValueControl('colEnd', data.grid.colEnd, 'Right display grid index')}
+          {renderRangeValueControl('colEnd', data.grid.colEnd, mapBlockWord('Right display grid index'))}
         </div>
         <div className="map-block-range-axis map-block-range-axis-vertical">
-          {renderRangeValueControl('rowStart', data.grid.rowStart, 'Top display grid index')}
+          {renderRangeValueControl('rowStart', data.grid.rowStart, mapBlockWord('Top display grid index'))}
           <div className="map-block-range-symbol map-block-range-symbol-vertical" aria-hidden />
-          {renderRangeValueControl('rowEnd', data.grid.rowEnd, 'Bottom display grid index')}
+          {renderRangeValueControl('rowEnd', data.grid.rowEnd, mapBlockWord('Bottom display grid index'))}
         </div>
       </div>
     )
@@ -872,7 +876,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
               key={`middle-${index}`}
               className="map-block-polygon-midpoint-handle"
               style={{ top: `${top}%`, left: `${left}%` }}
-              title="Drag to add a corner"
+              title={mapBlockWord('Drag to add a corner')}
               onPointerDown={(event) => beginPolygonPointDrag(component, 'beginPolygonVertexDrag', index + 1, event, true)}
             />
           )
@@ -885,7 +889,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
               key={`vertex-${index}`}
               className={`map-block-polygon-vertex-handle ${isDragged ? 'is-dragged' : ''}`}
               style={{ top: `${top}%`, left: `${left}%` }}
-              title="Drag to move the corner; double-click to remove it"
+              title={mapBlockWord('Drag to move the corner; double-click to remove it')}
               onPointerDown={(event) => beginPolygonPointDrag(component, 'beginPolygonVertexDrag', index, event)}
               onDoubleClick={(event) => {
                 event.preventDefault()
@@ -1004,6 +1008,28 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
 
   const isMultiSelecting = config.editMultiSelection.rectDrag.isDragging || config.selectRectDrag.isDragging || isRectCreating
 
+  // the items get one object of handlers for their whole life: it calls the handlers of the latest
+  // draw, so an item does not draw again because the parent made new functions
+  const itemHandlerLatestRef = useRef({ beginMoveDrag, handleComponentClick, onComponentContextMenu, onComponentDoubleClick, isEditMode, editTool, onEvent })
+  itemHandlerLatestRef.current = { beginMoveDrag, handleComponentClick, onComponentContextMenu, onComponentDoubleClick, isEditMode, editTool, onEvent }
+  const itemHandler = useMemo<MapBlockItemHandler>(() => ({
+    pointerDown: (component, event) => itemHandlerLatestRef.current.beginMoveDrag(component, event),
+    click: (component, event) => itemHandlerLatestRef.current.handleComponentClick(component, event),
+    contextMenu: (component, event) => itemHandlerLatestRef.current.onComponentContextMenu(component, event),
+    doubleClick: (component, event) => {
+      const latest = itemHandlerLatestRef.current
+      if (latest.isEditMode && latest.editTool === 'polygon') {
+        event.preventDefault()
+        event.stopPropagation()
+        latest.onEvent('commitPolygonDraw', {})
+        return
+      }
+      if (latest.isEditMode && latest.editTool !== 'select') return
+      latest.onComponentDoubleClick(component, event)
+    },
+  }), [])
+  const gridFrame = useMemo(() => ({ rowStart: data.grid.rowStart, colStart: data.grid.colStart, rowCount, colCount }), [data.grid.rowStart, data.grid.colStart, rowCount, colCount])
+
   return (
     <section className="map-block">
       <div
@@ -1031,70 +1057,29 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
         >
           {isEditMode ? <div className="map-block-grid-lines" aria-hidden /> : null}
           {data.compList.map((component) => {
-            const range = shapeCellRectGet(component.shape)
-            if (!range) return null
+            // what the parent knows of a component: its group and its state, as plain values. a
+            // component is drawn by MapBlockItem, which shows its shape, its label and its style
+            // itself: a change of the selection draws again only the components it changes
             const groupId = component.kind === 'group' ? component.id : groupIdByBlockId.get(component.id)
-            const colorClassName = groupId ? colorClassByGroupId.get(groupId) : ''
-            const isSelectedDirect = component.kind === 'block' && config.selectedBlockIds.has(component.id)
-            const isSelectedFinal = component.kind === 'block'
-              ? config.selectedBlockIdsFinal.has(component.id)
-              : config.selectedGroupIds.has(component.id)
-            const isDisabled = config.disabledComponentIds?.has(component.id) === true
-            const isEditSelected = isEditMode && config.editSelectedComponentId === component.id
-            const isEditMultiSelected = isEditMode && config.editSelectionMode === 'multi' && config.editMultiSelection.selectedComponentIds.has(component.id)
-            const isPolygon = shapeIsPolygon(component.shape)
-            const { top, left, width, height } = getRectPosition(range)
             const group = groupId ? groupById.get(groupId) : null
-            const colorValue = typeof group?.color === 'string' ? group.color : undefined
-            // the style of a block, over the color of its group
-            const blockStyle = component.kind === 'block' && component.styleId ? styleById.get(component.styleId) ?? null : null
-            const isLabelVertical = component.kind === 'block' && component.labelDirection === 'vertical'
-            const labelAt = component.kind === 'block' ? component.labelAt ?? null : null
-            const styleLook = blockStyle ? styleLookGet(blockStyle, isPolygon ? 'polygon' : 'rect') : null
-            const style = {
-              top: `${top}%`,
-              left: `${left}%`,
-              width: `${width}%`,
-              height: `${height}%`,
-              // the fill of its style is over the color of its group
-              backgroundColor: blockStyle?.fill ? undefined : colorValue,
-              ...(styleLook?.style ?? {}),
-              ...(isPolygon ? { clipPath: polygonClipPathGet(component.shape) } : {}),
-            } as CSSProperties
-            const label = config.renderComponentLabel?.(component) ?? component.label
-
+            const isEditSelected = isEditMode && config.editSelectedComponentId === component.id
             return (
-              <button
+              <MapBlockItem
                 key={component.id}
-                type="button"
-                className={`map-block-map-component map-block-render-${component.kind} ${colorClassName ?? ''} ${isPolygon ? 'is-shape-polygon' : ''} ${styleLook ? `has-style ${styleLook.className}` : ''} ${isLabelVertical ? 'is-label-vertical' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''}`}
-                style={style}
-                aria-pressed={isEditMode ? isEditSelected || isEditMultiSelected : isSelectedFinal}
-                disabled={isDisabled}
-                draggable={false}
-                title={component.label}
-                onDragStart={(event) => event.preventDefault()}
-                onContextMenu={(event) => onComponentContextMenu(component, event)}
-                onPointerDown={(event) => beginMoveDrag(component, event)}
-                onClick={(event) => handleComponentClick(component, event)}
-                onDoubleClick={(event) => {
-                  if (isEditMode && editTool === 'polygon') {
-                    event.preventDefault()
-                    event.stopPropagation()
-                    onEvent('commitPolygonDraw', {})
-                    return
-                  }
-                  if (isEditMode && editTool !== 'select') return
-                  onComponentDoubleClick(component, event)
-                }}
-              >
-                {isPolygon ? <PolygonShapeOutline shape={component.shape} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} style={blockStyle} /> : null}
-                {isPolygon || labelAt ? (
-                  <span className="map-block-shape-label" style={labelAt ? labelAtStyleGet(labelAt, range) : polygonLabelStyleGet(component.shape, range)}>{label}</span>
-                ) : (
-                  <span>{label}</span>
-                )}
-              </button>
+                component={component}
+                grid={gridFrame}
+                colorClassName={groupId ? colorClassByGroupId.get(groupId) ?? '' : ''}
+                colorValue={typeof group?.color === 'string' ? group.color : undefined}
+                blockStyle={component.kind === 'block' && component.styleId ? styleById.get(component.styleId) ?? null : null}
+                isSelectedDirect={component.kind === 'block' && config.selectedBlockIds.has(component.id)}
+                isSelectedFinal={component.kind === 'block' ? config.selectedBlockIdsFinal.has(component.id) : config.selectedGroupIds.has(component.id)}
+                isDisabled={config.disabledComponentIds?.has(component.id) === true}
+                isEditMode={isEditMode}
+                isEditSelected={isEditSelected}
+                isEditMultiSelected={isEditMode && config.editSelectionMode === 'multi' && config.editMultiSelection.selectedComponentIds.has(component.id)}
+                labelRender={config.renderComponentLabel}
+                handler={itemHandler}
+              />
             )
           })}
           {renderNoteLayer()}
@@ -1118,7 +1103,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
 const PolygonShapeOutline = ({ shape, range, isSelectedFinal, isSelectedDirect, style = null }: { shape: MapBlockShape; range: GridRectRange; isSelectedFinal: boolean; isSelectedDirect: boolean; style?: MapBlockStyle | null }) => {
   if (!shapeIsPolygon(shape)) return null
   const pointsText = svgPointsText(shape.pointList)
-  const labelPoint = polygonLabelPointGet(shape.pointList)
+  const labelPoint = polygonLabelPointCachedGet(shape.pointList)
   return (
     <svg className="map-block-shape-outline" viewBox={`${range.colStart} ${range.rowStart} ${range.colEnd - range.colStart + 1} ${range.rowEnd - range.rowStart + 1}`} preserveAspectRatio="none" aria-hidden>
       {isSelectedFinal ? <polygon className="map-block-shape-ring-selected" points={pointsText} vectorEffect="non-scaling-stroke" /> : null}
@@ -1128,6 +1113,78 @@ const PolygonShapeOutline = ({ shape, range, isSelectedFinal, isSelectedDirect, 
   )
 }
 
+// ---------- one component of the map ----------
+
+type MapBlockItemHandler = {
+  pointerDown: (component: MapBlockComp, event: ReactPointerEvent<HTMLButtonElement>) => void
+  click: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+  contextMenu: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+  doubleClick: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+}
+
+type MapBlockItemProps = {
+  component: MapBlockComp
+  grid: { rowStart: number; colStart: number; rowCount: number; colCount: number }
+  colorClassName: string
+  colorValue: string | undefined
+  blockStyle: MapBlockStyle | null
+  isSelectedDirect: boolean
+  isSelectedFinal: boolean
+  isDisabled: boolean
+  isEditMode: boolean
+  isEditSelected: boolean
+  isEditMultiSelected: boolean
+  labelRender?: (component: MapBlockComp) => ReactNode
+  handler: MapBlockItemHandler
+}
+
+// A component of the map, drawn from its own data (its shape, its label, its style: an observer, so
+// a change of one of them draws it again) and from the state the parent gives it as plain values.
+// What the pointer does on it goes to the parent's handlers, as before.
+const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, blockStyle, isSelectedDirect, isSelectedFinal, isDisabled, isEditMode, isEditSelected, isEditMultiSelected, labelRender, handler }: MapBlockItemProps) => {
+  const shape = component.shape
+  const range = shapeCellRectGet(shape)
+  if (!range) return null
+  const isPolygon = shapeIsPolygon(shape)
+  const isLabelVertical = component.kind === 'block' && component.labelDirection === 'vertical'
+  const labelAt = component.kind === 'block' ? component.labelAt ?? null : null
+  const styleLook = blockStyle ? styleLookGet(blockStyle, isPolygon ? 'polygon' : 'rect') : null
+  const style = {
+    top: `${((range.rowStart - grid.rowStart) / grid.rowCount) * 100}%`,
+    left: `${((range.colStart - grid.colStart) / grid.colCount) * 100}%`,
+    width: `${((range.colEnd - range.colStart + 1) / grid.colCount) * 100}%`,
+    height: `${((range.rowEnd - range.rowStart + 1) / grid.rowCount) * 100}%`,
+    // the fill of its style is over the color of its group
+    backgroundColor: blockStyle?.fill ? undefined : colorValue,
+    ...(styleLook?.style ?? {}),
+    ...(isPolygon ? { clipPath: polygonClipPathGet(shape) } : {}),
+  } as CSSProperties
+  const label = labelRender?.(component) ?? component.label
+  return (
+    <button
+      type="button"
+      className={`map-block-map-component map-block-render-${component.kind} ${colorClassName} ${isPolygon ? 'is-shape-polygon' : ''} ${styleLook ? `has-style ${styleLook.className}` : ''} ${isLabelVertical ? 'is-label-vertical' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''}`}
+      style={style}
+      aria-pressed={isEditMode ? isEditSelected || isEditMultiSelected : isSelectedFinal}
+      disabled={isDisabled}
+      draggable={false}
+      title={component.label}
+      onDragStart={(event) => event.preventDefault()}
+      onContextMenu={(event) => handler.contextMenu(component, event)}
+      onPointerDown={(event) => handler.pointerDown(component, event)}
+      onClick={(event) => handler.click(component, event)}
+      onDoubleClick={(event) => handler.doubleClick(component, event)}
+    >
+      {isPolygon ? <PolygonShapeOutline shape={shape} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} style={blockStyle} /> : null}
+      {isPolygon || labelAt ? (
+        <span className="map-block-shape-label" style={labelAt ? labelAtStyleGet(labelAt, range) : polygonLabelStyleGet(shape, range)}>{label}</span>
+      ) : (
+        <span>{label}</span>
+      )}
+    </button>
+  )
+})
+
 // ---------- styles and notes (doc/map-block-style.md) ----------
 
 // the legend: the styles that say what they mean, each with a swatch drawn in it. the render draws
@@ -1136,7 +1193,7 @@ export const MapBlockLegend = ({ styleList, className = '' }: { styleList: reado
   const styleShownList = styleList.filter((style) => style.label)
   if (styleShownList.length === 0) return null
   return (
-    <ul className={`map-block-legend ${className}`} aria-label="Legend">
+    <ul className={`map-block-legend ${className}`} aria-label={mapBlockWord('Legend')}>
       {styleShownList.map((style) => {
         const look = styleLookGet(style, 'swatch')
         return (
@@ -1226,7 +1283,7 @@ const NoteTextField = ({ text, onCommit, onCancel }: { text: string; onCommit: (
       defaultValue={text}
       autoFocus
       size={Math.max(4, text.length + 2)}
-      aria-label="The words of the note"
+      aria-label={mapBlockWord('The words of the note')}
       onFocus={(event) => event.currentTarget.select()}
       onPointerDown={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
@@ -1293,6 +1350,17 @@ function polygonClipPathGet(shape: MapBlockShape) {
   return `polygon(${pointTextList.join(', ')})`
 }
 
+// the point of a polygon's label, worked out once per list of points: it may look at every cell of
+// the polygon's box, and a polygon is drawn again whenever its state changes, not its points
+const labelPointByPointList = new WeakMap<readonly GridPoint[], GridPoint>()
+function polygonLabelPointCachedGet(pointList: readonly GridPoint[]): GridPoint {
+  const pointKept = labelPointByPointList.get(pointList)
+  if (pointKept) return pointKept
+  const point = polygonLabelPointGet(pointList)
+  labelPointByPointList.set(pointList, point)
+  return point
+}
+
 // the label of a block at the point the block names, in percent of its box
 function labelAtStyleGet([row, col]: GridPoint, range: GridRectRange): CSSProperties {
   return {
@@ -1304,7 +1372,7 @@ function labelAtStyleGet([row, col]: GridPoint, range: GridRectRange): CSSProper
 // the label of a polygon at a point inside it, not at the middle of its box
 function polygonLabelStyleGet(shape: MapBlockShape, range: GridRectRange): CSSProperties {
   if (!shapeIsPolygon(shape)) return {}
-  const [row, col] = polygonLabelPointGet(shape.pointList)
+  const [row, col] = polygonLabelPointCachedGet(shape.pointList)
   const width = range.colEnd - range.colStart + 1
   const height = range.rowEnd - range.rowStart + 1
   return {

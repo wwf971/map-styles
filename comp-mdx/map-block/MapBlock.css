@@ -1570,6 +1570,32 @@
   text-align: center;
 }
 
+/* at a corner of the point: beside the mark, past the point (lower-right: right of the mark and
+   below the point, words under a border the mark sits on) */
+.map-block-note.is-place-lower-right > .map-block-note-text,
+.map-block-note.is-place-lower-right > .map-block-note-field {
+  top: calc(var(--map-block-cell) * 0.06);
+  left: var(--map-block-note-gap);
+}
+
+.map-block-note.is-place-upper-right > .map-block-note-text,
+.map-block-note.is-place-upper-right > .map-block-note-field {
+  bottom: calc(var(--map-block-cell) * 0.06);
+  left: var(--map-block-note-gap);
+}
+
+.map-block-note.is-place-lower-left > .map-block-note-text,
+.map-block-note.is-place-lower-left > .map-block-note-field {
+  top: calc(var(--map-block-cell) * 0.06);
+  right: var(--map-block-note-gap);
+}
+
+.map-block-note.is-place-upper-left > .map-block-note-text,
+.map-block-note.is-place-upper-left > .map-block-note-field {
+  bottom: calc(var(--map-block-cell) * 0.06);
+  right: var(--map-block-note-gap);
+}
+
 .map-block-note.is-place-center > .map-block-note-text,
 .map-block-note.is-place-center > .map-block-note-field {
   top: 0;
@@ -1681,4 +1707,24 @@
   height: 100%;
   padding: 16px 18px;
   container-type: inline-size;
+}
+
+/* ---------- a map as an image (image/MapBlockImageButtons.jsx): a word, then a button a format ---------- */
+
+.map-block-image-buttons {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-block-image-label {
+  color: #526174;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.map-block-image-message {
+  color: #b42318;
+  font-size: 12px;
 }

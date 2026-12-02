@@ -33,6 +33,10 @@ export const TILE_MAP_CSS = `
 .tile-map-note.is-above > .tile-map-note-text { bottom: var(--tile-map-gap); left: 0; transform: translateX(-50%); }
 .tile-map-note.is-below > .tile-map-note-text { top: var(--tile-map-gap); left: 0; transform: translateX(-50%); }
 .tile-map-note.is-center > .tile-map-note-text { top: 0; left: 0; transform: translate(-50%, -50%); }
+.tile-map-note.is-lower-right > .tile-map-note-text { top: calc(var(--tile-map-cell) * 0.06); left: var(--tile-map-gap); }
+.tile-map-note.is-upper-right > .tile-map-note-text { bottom: calc(var(--tile-map-cell) * 0.06); left: var(--tile-map-gap); }
+.tile-map-note.is-lower-left > .tile-map-note-text { top: calc(var(--tile-map-cell) * 0.06); right: var(--tile-map-gap); }
+.tile-map-note.is-upper-left > .tile-map-note-text { bottom: calc(var(--tile-map-cell) * 0.06); right: var(--tile-map-gap); }
 .tile-map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: #364152; font-size: 12.5px; line-height: 1.3; }
 .tile-map-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .tile-map-swatch { flex: 0 0 auto; box-sizing: border-box; width: 18px; height: 14px; border: 1.5px solid #9aa8b7; border-radius: 2px; background-color: #dfe6ee; }

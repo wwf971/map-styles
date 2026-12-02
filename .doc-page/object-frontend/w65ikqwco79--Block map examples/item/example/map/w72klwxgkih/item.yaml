@@ -13,12 +13,15 @@ versionList:
   - versionId: w72klwxhxw8
     versionIdPrevList: []
     time: 20261202_15152319+09
-    note: map of the frontend object Block map examples
-    size: 10079
-    hash: 74472bf8abff746ff611c5613ba60c660b6e07a5
+    note: ""
+    size: 10119
+    hash: 7d11fbd912872bd67da140d44bdd07f7fe74aa24
     isLocked: false
     dependencyList: []
 eventList:
   - eventType: create
     time: 20261202_15152319+09
+    versionId: w72klwxhxw8
+  - eventType: updateInPlace
+    time: 20261202_16480787+09
     versionId: w72klwxhxw8

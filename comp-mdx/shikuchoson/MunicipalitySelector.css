@@ -51,9 +51,12 @@
   color: #31465f;
 }
 
+/* at least as wide as four letters of Japanese, so the buttons of the three blocks line up; wider
+   where a word needs it (the titles in English) */
 .selector-block-title-label {
-  flex: 0 0 5.5em;
+  flex: 0 0 auto;
   min-width: 5.5em;
+  white-space: nowrap;
   font-size: 19px;
   font-weight: 900;
   line-height: 1.15;

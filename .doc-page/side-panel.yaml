@@ -26,6 +26,7 @@ sidePanelById:
             children:
               - doc: ~map-styles/doc/shikuchoson.md
           - doc: ~map-styles/doc/map-styles-showcase.md
+          - doc: ~map-styles/doc/map-styles-language.md
           # the playground: a document git ignores, made from .doc-page/playground/map-block.md; its
           # item stays while the document does not exist, and opens a page offering to create it
           - id: map-block-playground

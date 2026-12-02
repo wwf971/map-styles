@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { observer } from 'mobx-react-lite';
 import { PropEditor as PropertyEditor } from '@wwf971/react-comp-misc';
 import { chooseAnchoredPopupPos, rectFromViewportSize } from '../map-block/popupPlacement';
+import { t } from '../i18n/map-styles-i18n.js';
 
 const popupMargin = 8;
 const popupInitialTop = 72;
@@ -106,10 +107,10 @@ const ShikuchosonConfigPopup = observer(function ShikuchosonConfigPopup({ store 
         if (event.target === event.currentTarget) store.regionColorEditorOpenSet(false);
       }}
     >
-      <section className="shikuchoson-config-popup" ref={panelRef} style={popupStyle} role="dialog" aria-modal="true" aria-label="地域色設定">
+      <section className="shikuchoson-config-popup" ref={panelRef} style={popupStyle} role="dialog" aria-modal="true" aria-label={t('地域色設定')}>
         <div className="shikuchoson-config-popup-title" onPointerDown={beginDrag}>
-          <span>地域色設定</span>
-          <button type="button" className="shikuchoson-config-popup-close" onClick={() => store.regionColorEditorOpenSet(false)}>閉じる</button>
+          <span>{t('地域色設定')}</span>
+          <button type="button" className="shikuchoson-config-popup-close" onClick={() => store.regionColorEditorOpenSet(false)}>{t('閉じる')}</button>
         </div>
         <PropertyEditor
           data={store.propEditorData}

@@ -3,6 +3,7 @@ import { LaneLabel, MinusIcon, PlusIcon, SegmentedControl, useLaneLabelFollow } 
 import { configShikuchoson } from './configShikuchoson.js';
 import { HighlightText, getItemDisplayData, getTextMatchRange, normalizeVisibleMatchText } from './MunicipalityTextHighlight.jsx';
 import { KindIcon, PrefectureBadge, getItemIconText } from './MunicipalitySelectedTags.jsx';
+import { t } from '../i18n/map-styles-i18n.js';
 
 export const municipalityDropdownDisplayModeOptions = [
   { value: 'list', label: '一覧' },
@@ -12,23 +13,23 @@ export const municipalityDropdownDisplayModeOptions = [
 export function ColCountControl({ value = 1, onChange }) {
   const valueSafe = Math.min(6, Math.max(1, Number(value) || 1));
   return (
-    <div className="dropdown-col-control" aria-label="一覧列数">
+    <div className="dropdown-col-control" aria-label={t('一覧列数')}>
       <button
         type="button"
         className="dropdown-col-button"
         disabled={valueSafe <= 1}
         onClick={() => onChange(valueSafe - 1)}
-        aria-label="一覧列数を減らす"
+        aria-label={t('一覧列数を減らす')}
       >
         <MinusIcon width={14} height={14} strokeWidth={2.4} aria-hidden="true" />
       </button>
-      <div className="dropdown-col-value">{valueSafe}列</div>
+      <div className="dropdown-col-value">{t('{count}列', { count: valueSafe })}</div>
       <button
         type="button"
         className="dropdown-col-button"
         disabled={valueSafe >= 6}
         onClick={() => onChange(valueSafe + 1)}
-        aria-label="一覧列数を増やす"
+        aria-label={t('一覧列数を増やす')}
       >
         <PlusIcon width={14} height={14} strokeWidth={2.4} aria-hidden="true" />
       </button>
@@ -55,9 +56,9 @@ export function DeferredDropdownBody({ renderKey, children }) {
 
   if (!isReady) {
     return (
-      <div className="municipality-dropdown-loading" role="status" aria-live="polite" aria-label="候補を読み込み中">
+      <div className="municipality-dropdown-loading" role="status" aria-live="polite" aria-label={t('候補を読み込み中')}>
         <span className="municipality-dropdown-loading-spinner" aria-hidden />
-        <span className="municipality-dropdown-loading-text">候補を準備中</span>
+        <span className="municipality-dropdown-loading-text">{t('候補を準備中')}</span>
       </div>
     );
   }
@@ -75,7 +76,7 @@ export function ResultItemContent({ item, kindConfig, isKindIconShown, isPrefect
         <span className="municipality-result-name">
           <HighlightText text={itemDisplayData.mainText} range={itemDisplayData.rangeMain} />
         </span>
-        {isSelected ? <span className="municipality-result-selected-badge">選択済み</span> : null}
+        {isSelected ? <span className="municipality-result-selected-badge">{t('選択済み')}</span> : null}
       </>
     );
   }
@@ -86,7 +87,7 @@ export function ResultItemContent({ item, kindConfig, isKindIconShown, isPrefect
       <span className="municipality-result-name">
         <HighlightText text={item.displayName} range={getTextMatchRange(item.displayName, searchText)} />
       </span>
-      {isSelected ? <span className="municipality-result-selected-badge">選択済み</span> : null}
+      {isSelected ? <span className="municipality-result-selected-badge">{t('選択済み')}</span> : null}
     </>
   );
 }
@@ -100,7 +101,7 @@ export function MunicipalityResultList({ itemList, itemSelectedIdSet, kindConfig
       style={{ '--dropdown-list-col-count': columnCountSafe }}
     >
       {itemList.length === 0 ? (
-        <div className="municipality-empty">候補なし</div>
+        <div className="municipality-empty">{t('候補なし')}</div>
       ) : itemList.map((item) => {
         const kindConfig = kindConfigByKind[item.kind];
         const isSelected = itemSelectedIdSet?.has(item.id) === true;
@@ -244,11 +245,11 @@ export function MunicipalityCompactResultTable({ itemList = [], itemSelectedIdSe
   const refTableScroll = useLaneLabelFollow({ isEnabled: configShikuchoson.isLaneLabelFollowEnabled });
 
   if (itemList.length === 0) {
-    return <div className="municipality-empty">候補なし</div>;
+    return <div className="municipality-empty">{t('候補なし')}</div>;
   }
 
   return (
-    <div className="municipality-compact-table" role="listbox" aria-label="地域別市区町村候補" ref={refTableScroll}>
+    <div className="municipality-compact-table" role="listbox" aria-label={t('地域別市区町村候補')} ref={refTableScroll}>
       {regionRowList.map((region) => (
         <div className="municipality-compact-region-row" key={region.id}>
           <div
@@ -299,7 +300,7 @@ export function MunicipalityDropdownView({ dropdownDisplayMode, dropdownListColC
   return (
     <div className="municipality-dropdown-view">
       <div className="municipality-dropdown-header">
-        <div className="municipality-dropdown-title">表示</div>
+        <div className="municipality-dropdown-title">{t('表示')}</div>
         {dropdownDisplayMode === 'list' ? (
           <ColCountControl
             value={dropdownListColCount}
@@ -307,7 +308,7 @@ export function MunicipalityDropdownView({ dropdownDisplayMode, dropdownListColC
           />
         ) : <div className="dropdown-col-control-spacer" />}
         <SegmentedControl
-          data={{ valueSelected: dropdownDisplayMode, segList: municipalityDropdownDisplayModeOptions }}
+          data={{ valueSelected: dropdownDisplayMode, segList: municipalityDropdownDisplayModeOptions.map((option) => ({ ...option, label: t(option.label) })) }}
           config={{ colorHighlight: '#2d579e', widthModeSegment: 'auto' }}
           onEvent={(eventType, eventData) => {
             if (eventType === 'valueSelectedChange') {

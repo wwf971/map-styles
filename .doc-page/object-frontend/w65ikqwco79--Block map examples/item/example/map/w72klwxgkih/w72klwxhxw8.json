@@ -57,8 +57,8 @@
   "noteList": [
     {"id":"border-kz","text":"カザフスタン国境","at":[11.3,3],"symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
     {"id":"border-mn","text":"モンゴル国境","at":[11,33],"place":"above","symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
-    {"id":"border-ru-west","text":"ロシア国境","at":[2.7,44.6],"symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
-    {"id":"border-ru-east","text":"ロシア国境","at":[2.7,54],"symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
+    {"id":"border-ru-west","text":"ロシア国境","at":[2,44.6],"place":"lower-right","symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
+    {"id":"border-ru-east","text":"ロシア国境","at":[2,54],"place":"lower-right","symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
     {"id":"border-kp","text":"北朝鮮国境","at":[23,54.6],"place":"below","symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
     {"id":"border-vn","text":"ベトナム国境","at":[50,32.6],"place":"below","symbol":"cross","color":"#C81E1E","size":0.9,"symbolSize":1.7},
     {"id":"border-la","text":"ラオス国境","at":[49,24.7],"place":"below","symbol":"circle","color":"#15803D","size":0.9,"symbolSize":1.1},

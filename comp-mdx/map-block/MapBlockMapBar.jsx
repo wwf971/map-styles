@@ -5,8 +5,10 @@ import { SegmentedControl } from '@wwf971/react-comp-misc';
 // is shown, one chip per map of it, and, while the document is edited, a new map and the removal
 // of the one shown. It renders what it is given and reports what is clicked.
 //
-//   Maps   Partition [Example | Playground]   (Japan prefectures ●) (Map 2)   Component…   + New map   Delete
+//   Maps   Partition [Example | Playground]   (Japan prefectures ●) (Map 2)   Component…  Image PNG SVG   + New map   Delete
 //          a new map goes to item/playground/map/, kept out of git
+//
+// config.actionTrailing: what the owner puts after Component… (the map as an image)
 
 const MapBlockMapBar = observer(({ data, config = {}, onEvent }) => {
 	const {
@@ -61,6 +63,7 @@ const MapBlockMapBar = observer(({ data, config = {}, onEvent }) => {
 						<button type="button" className="map-block-header-button" title={`${mapShown.name || mapShown.key} as a React component in one file, to download`} onClick={() => onEvent('mapComponentOpen', { mapKey: mapShown.key })}>
 							Component…
 						</button>
+						{config.actionTrailing ?? null}
 					</div>
 				) : null}
 				{isEditing ? (

@@ -19,3 +19,15 @@ assetList:
     name: 240時間トランジットビザ免除で行ける地域
     pathList:
       - /example/map/cn-transit
+  - key: us-state
+    kind: map
+    itemId: w72p9g8fzbt
+    name: United States by state
+    pathList:
+      - /example/map/us-state
+  - key: jp-travel
+    kind: map
+    itemId: w72sc9tqcvn
+    name: 旅の記録（都道府県）
+    pathList:
+      - /example/map/jp-travel

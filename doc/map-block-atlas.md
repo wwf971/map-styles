@@ -9,12 +9,14 @@ The package holds maps ready to be used: places at more than one unit, and a uni
 
 | key | object | a map of | drawn | holds |
 | --- | --- | --- | --- | --- |
-| `jp-prefecture` | Japanese areas | Japan by prefecture | `tile`: blocks of one or two cells following the outline of the country | 47 blocks, 6 groups, 16 × 14 |
-| `jp-prefecture-square` | Japanese areas | Japan by prefecture | `square`: every prefecture one square | 47 blocks, 6 groups, 13 × 12 |
+| `jp-prefecture` | Japanese areas | Japan by prefecture | `tile`: blocks one or two squares long following the outline of the country, on a grid of half squares so that Shikoku stands half a square west and half a square up | 47 blocks, 6 groups, 32 × 28 |
+| `jp-prefecture-square` | Japanese areas | Japan by prefecture | `square`: squares of one size (兵庫 two, from sea to sea); the names of the groups a cell of sea away from any prefecture | 47 blocks, 6 groups, 13 × 12 |
 | `jp-prefecture-wide` | Japanese areas | Japan by prefecture | `wide`: a wider grid, more sea between the islands | 47 blocks, 6 groups, 20 × 16 |
 | `jp-region` | Japanese areas | Japan by region | `tile`: the eight regions, each a block in the color of its prefectures | 8 blocks, 12 × 8 |
 | `jp-kanto` | Japanese areas | Kanto by prefecture | `outline`: polygons keeping something of each outline | 7 blocks, 1 group, 9 × 7 |
 | `jp-tokyo-ward` | Japanese areas | Tokyo by ward | `square`: the 23 special wards, each with the code of its municipality | 23 blocks, 5 groups, 6 × 8 |
+| `us-state` | Block map examples | the United States by state | `outline`: the states on a grid of meridians and parallels, most of them rectangles; the Northeast drawn wider, Alaska and Hawaii as insets | 50 blocks, 4 groups, 68 × 24 |
+| `jp-travel` | Block map examples | Japan by prefecture | `travel record`: the square map, each prefecture in the style of how well a traveller knows it (lived, stayed, visited, set foot, passed through, not yet), a legend and two notes | 47 blocks, 13 × 12 |
 | `cn-transit` | Block map examples | the provinces of China | a thematic map: styles, notes, marks, a legend ([Styles and notes](map-block-style.md)) | 38 blocks, 64 × 55 |
 | `shapes` | Block map examples | nothing: the kinds of shapes | rectangles, polygons along the grid lines and across them | 6 blocks, 2 groups, 14 × 10 |
 
@@ -36,7 +38,13 @@ A map may say what it is a map of ([the format](map-block-data.md#the-subject-of
 
 **Maps of the same area and unit are variants of one another**: ways of drawing the same thing. The relation is said by the maps themselves, never by where they lie or how they are named, so a map copied into another object or another partition is still the variant it was. The portal shows the variants of a map enlarged (*Drawn otherwise*), found by this alone.
 
+**The tile map at twice its density.** `jp-prefecture` was drawn a square a cell; Shikoku was to stand half a square further west, so the map was doubled with the editor's own density (exact: every shape the same, [Density](map-block-data.md#density)) and the four prefectures of Shikoku moved by one of the finer cells; later (2026-12-02) one finer cell up as well, half a square nearer to Chūgoku. A square is now two cells, so the map says the size of its labels in cells (`view.labelSize` 0.58): they keep their size wherever the map is drawn, in the selector of Japanese areas as in the portal and in a downloaded component. The copy of it in *Block map examples* was changed the same way.
+
 A block may carry what an application needs of it in `metadata`, which the map never reads: the wards of `jp-tokyo-ward` carry `municipalityId` (13101 for 千代田), the code the selector's list of municipalities knows them by.
+
+## The United States
+
+Most borders between the states are meridians and parallels, which makes the country a map of rectangles. The script writes each state as its vertices in degrees (where two borders meet), and puts them on a grid of a row a degree of latitude and a column a degree of longitude, half a degree east of 77°W: the Northeast is drawn twice as wide as it is, so that its small states get room for their postal codes (the stretch every tile map of the country makes in its own way). The other borders (rivers, the Pacific coast, the Gulf) are polygons across the grid. Alaska and Hawaii are insets under California and Arizona, drawn on the grid directly. The groups are the four census regions. No two states cover the same place (checked by sampling every cell).
 
 ## Writing them
 

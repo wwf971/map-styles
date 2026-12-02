@@ -1,8 +1,9 @@
 # What this object provides beside its type (react-doc: main/doc_page_impl_portal.md): the portal
 # Showcase, the home page of the package (doc/map-styles-showcase.md), which only this object has.
-# What the page shows is its parameter: the head, and the topics with the demonstrations passing
-# by under each (comp-mdx/portal/showcase/showcase-plan.js reads it). A demonstration names a map
-# of this object, or of the object it says (object).
+# What the page shows is its parameter: the head, the topics with the demonstrations passing by
+# under each, and the editor (comp-mdx/portal/showcase/showcase-plan.js reads it). A demonstration names a map
+# of this object, or of the object it says (object). Its words in Japanese are its byLanguage
+# (doc/map-styles-language.md).
 portalList:
   - id: showcase
     label: map-styles
@@ -12,6 +13,10 @@ portalList:
     param:
       title: Maps drawn in styles of their own
       text: Tile maps of places, kept as plain data. Show one, select in it, take it home as a single file, or draw your own.
+      byLanguage:
+        ja:
+          title: 独自のスタイルで描く地図
+          text: 場所のタイルマップを、ただのデータとして。表示して、選んで、1 つのファイルとして持ち帰り、自分でも描けます。
       linkList:
         - { label: GitHub, url: "https://github.com/wwf971/map-styles" }
       topicList:
@@ -20,48 +25,88 @@ portalList:
           label: Maps
           title: An atlas of ready-made maps.
           text: Areas at more than one unit, and a unit in more than one drawing. Each is a grid, shapes and names, nothing else.
+          byLanguage:
+            ja:
+              label: 地図
+              title: すぐに使える地図の地図帳。
+              text: 同じ地域をいくつかの単位で、同じ単位をいくつかの描き方で。どれもグリッドと図形と名前だけでできています。
           demoList:
+            # one country by one unit, drawn three ways: the variants share their blocks, so what is
+            # selected stays selected when another is shown
             - id: jp-prefecture
               kind: map
               object: frontend:w65il1ops1t
-              map: jp-prefecture
               title: Japan by prefecture
-              text: Blocks of one or two cells that follow the outline of the country.
-            - id: jp-square
-              kind: map
-              object: frontend:w65il1ops1t
-              map: jp-prefecture-square
-              title: The same, as squares
-              text: Every prefecture one square, so that none outweighs another.
-            - id: jp-wide
-              kind: map
-              object: frontend:w65il1ops1t
-              map: jp-prefecture-wide
-              title: The same, with more sea
-              text: A wider grid that keeps the islands apart.
+              text: The 47 prefectures drawn three ways. The blocks are the same in each, so what you select stays selected when you switch.
+              byLanguage:
+                ja:
+                  title: 都道府県別の日本
+                  text: 47 都道府県を 3 通りに描きました。どの描き方もブロックは同じなので、切り替えても選択はそのままです。
+              variantList:
+                - id: outline
+                  map: jp-prefecture
+                  label: Outline
+                  text: Blocks one or two squares long that follow the outline of the country, on a grid fine enough to set Shikoku half a square apart.
+                  byLanguage:
+                    ja:
+                      label: 形に沿って
+                      text: 正方形 1 つか 2 つ分のブロックで国の形をなぞります。グリッドは四国を半マスずらせる細かさです。
+                - id: square
+                  map: jp-prefecture-square
+                  label: Squares
+                  text: Squares of one size in place of the outline, so that a large prefecture does not hide a small one.
+                  byLanguage:
+                    ja:
+                      label: 正方形
+                      text: 形の代わりに同じ大きさの正方形で。大きな県が小さな県を隠しません。
+                - id: wide
+                  map: jp-prefecture-wide
+                  label: More sea
+                  text: A wider grid that keeps the islands apart.
+                  byLanguage:
+                    ja:
+                      label: 海を広く
+                      text: グリッドを広げて、島と島の間を空けました。
             - id: jp-region
               kind: map
               object: frontend:w65il1ops1t
               map: jp-region
               title: Japan by region
               text: The same country at a coarser unit, eight blocks in all.
+              byLanguage:
+                ja:
+                  title: 地方別の日本
+                  text: 同じ国をより粗い単位で。全部で 8 ブロックです。
             - id: jp-kanto
               kind: map
               object: frontend:w65il1ops1t
               map: jp-kanto
               title: Kanto, closer
               text: One region as polygons. The long Tokyo, the boot of Chiba.
+              byLanguage:
+                ja:
+                  title: 関東を近くで
+                  text: 1 つの地方を多角形で。東西に長い東京、長靴のような千葉。
             - id: jp-tokyo-ward
               kind: map
               object: frontend:w65il1ops1t
               map: jp-tokyo-ward
               title: Tokyo by ward
               text: One prefecture by its municipalities, each block with its code.
+              byLanguage:
+                ja:
+                  title: 東京 23 区
+                  text: 1 つの都道府県を市区町村で。どのブロックも市区町村コードを持っています。
         # what works at once: a map as one file, and the selector of Japanese areas
         - id: component
           label: Components
           title: One file, and it works.
           text: Any map as a React component in a single file, the map, its look and the code together. A plain map or a selector, its state in React or in a MobX store.
+          byLanguage:
+            ja:
+              label: コンポーネント
+              title: ファイル 1 つで、すぐ動く。
+              text: どの地図も、地図と見た目とコードをまとめた 1 つの React コンポーネントのファイルに。地図だけでもセレクターでも、状態は React でも MobX のストアでも。
           demoList:
             - id: select
               kind: component
@@ -71,6 +116,10 @@ portalList:
               state: react
               title: A prefecture selector in one file
               text: Press a prefecture, press a region to take all of it, or drag a box. It imports React and nothing else.
+              byLanguage:
+                ja:
+                  title: 1 ファイルの都道府県セレクター
+                  text: 都道府県をクリック、地方をクリックでまとめて選択、ドラッグで範囲選択。import するのは React だけです。
             - id: select-mobx
               kind: component
               object: frontend:w65il1ops1t
@@ -79,6 +128,10 @@ portalList:
               state: mobx
               title: The same over a MobX store
               text: The selection lives in a store. The map follows it, and so does anything else that observes it.
+              byLanguage:
+                ja:
+                  title: 同じものを MobX のストアで
+                  text: 選択はストアにあります。地図はそれに従い、ストアを observe するほかのものも同じく従います。
             - id: view
               kind: component
               map: cn-transit
@@ -86,32 +139,88 @@ portalList:
               state: react
               title: Just the map
               text: A styled map shown as it is, its notes and its legend included.
+              byLanguage:
+                ja:
+                  title: 地図だけ
+                  text: スタイル付きの地図をそのまま表示。注記も凡例も含みます。
             - id: area-selector
               kind: mode
               object: frontend:w65il1ops1t
               mode: selector
               title: The Japanese area selector
               text: Regions, prefectures and 1917 municipalities chosen together, as a document places it.
+              byLanguage:
+                ja:
+                  title: 日本の地域セレクター
+                  text: 地方・都道府県・1917 の市区町村をまとめて選択。ドキュメントに置いたときと同じものです。
         # the environment: what a map may hold, and the editor that draws it
         - id: studio
           label: Studio
           title: Draw your own, in the page.
           text: Rectangles and polygons on a grid, styles that carry a meaning, notes and marks, a legend. None of it is an image.
+          byLanguage:
+            ja:
+              label: スタジオ
+              title: 自分で描く、ページの中で。
+              text: グリッド上の長方形と多角形、意味を持つスタイル、注記と記号、凡例。どれも画像ではありません。
           demoList:
+            - id: travel
+              kind: map
+              map: jp-travel
+              title: Japan, styled by where you have been
+              text: One style for each degree of knowing a prefecture, from lived to not yet. The legend is made of the styles; restyle one and every prefecture of that degree follows.
+              byLanguage:
+                ja:
+                  title: 行ったことのある度合いで描く日本
+                  text: 住んだ・泊まった・訪れた…と、度合いごとに 1 つのスタイル。凡例はスタイルからでき、スタイルを 1 つ変えればその度合いの県がすべて変わります。
             - id: thematic
               kind: map
               map: cn-transit
               interaction: display
               title: A thematic map
               text: Drawn after a hand-made slide. A style for each meaning, notes for the exceptions, marks on the border crossings, and one block in a look of its own.
+              byLanguage:
+                ja:
+                  title: 主題図
+                  text: 手作りのスライドをもとに描きました。意味ごとのスタイル、例外の注記、国境の口岸の記号、そして 1 つだけ見た目の違うブロック。
             - id: shape
               kind: map
               map: shapes
               title: Any shape on the grid
               text: Rectangles, polygons along the grid lines and across them, and groups that color their blocks.
+              byLanguage:
+                ja:
+                  title: グリッド上のどんな形でも
+                  text: 長方形、グリッド線に沿った多角形と斜めの多角形、そしてブロックを色分けするグループ。
+            # the way into the editor: opened, the topic editor shows a copy of this map
             - id: editor
               kind: editor
-              map: cn-transit
-              mapList: [shapes]
-              title: Try the editor
-              text: Move a block, reshape a polygon, add a note, change a style. It works on a copy in your browser, and nothing is saved.
+              map: us-state
+              title: Try the editor, on the United States
+              text: Most states are rectangles already, the rest are polygons on the grid. Open it to move one, reshape it, add a note, give it a style, on a copy of your own.
+              byLanguage:
+                ja:
+                  title: アメリカ合衆国でエディターを試す
+                  text: ほとんどの州はもともと長方形、残りはグリッド上の多角形です。開くと、自分のコピーの上で動かす、形を変える、注記を足す、スタイルを付けることができます。
+        # making maps rather than looking at them: the reader's own, kept in the browser
+        - id: editor
+          kind: editor
+          label: Editor
+          title: Make a map of your own.
+          text: Start from a blank grid or from a copy of any map here. Your maps stay in this browser; take one home as data, as a component or as an image.
+          byLanguage:
+            ja:
+              label: エディター
+              title: 自分の地図を作る。
+              text: 白紙のグリッドから、またはこのページの地図のコピーから始めます。作った地図はこのブラウザーに残り、データ・コンポーネント・画像として持ち帰れます。
+          # the maps offered to start from, in this order
+          templateList:
+            - { map: us-state }
+            - { map: jp-travel }
+            - { object: "frontend:w65il1ops1t", map: jp-prefecture }
+            - { object: "frontend:w65il1ops1t", map: jp-prefecture-square }
+            - { map: cn-transit }
+            - { map: shapes }
+            - { object: "frontend:w65il1ops1t", map: jp-region }
+            - { object: "frontend:w65il1ops1t", map: jp-kanto }
+            - { object: "frontend:w65il1ops1t", map: jp-tokyo-ward }

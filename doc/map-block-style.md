@@ -68,7 +68,7 @@ Every length of a style, of a note and of the labels is a number of **cells**: t
 | `text` | its words; may be empty when it has a mark |
 | `at` | the point it stands at, `[row, col]` on the grid lines and between them ([Coordinates](map-block-data.md#coordinates)) |
 | `symbol` | the mark drawn on the point: `cross`, `circle`, `dot`, `check`; absent, words only |
-| `place` | where the words are from the point: `right` (default), `left`, `above`, `below`, `center` |
+| `place` | where the words are from the point: `right` (default), `left`, `above`, `below`, `center`, or at a corner: `lower-right` (right of the mark and below the point: words under a border the mark sits on), `upper-right`, `lower-left`, `upper-left` |
 | `color`, `isBold` | of the words and the mark |
 | `size`, `symbolSize` | the size of the words and of the mark, in cells (0.3 and 0.5 where absent) |
 

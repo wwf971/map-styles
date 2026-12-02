@@ -2,6 +2,7 @@ import { useCallback, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import { PropEditor as PropertyEditor } from '@wwf971/react-comp-misc';
 import { chooseAnchoredPopupPos, rectFromViewportSize } from './popupPlacement';
+import { mapBlockWord } from './map-block-word';
 
 const MapBlockPropEditorPopup = observer(function MapBlockPropEditorPopup({ store }) {
   const panelRef = useRef(null);
@@ -48,7 +49,7 @@ const MapBlockPropEditorPopup = observer(function MapBlockPropEditorPopup({ stor
         }}
       >
         <span className="map-block-prop-editor-title-text">{editorConfig.titleText}</span>
-        <button type="button" className="map-block-prop-editor-close" onClick={store.closePropEditor}>Close</button>
+        <button type="button" className="map-block-prop-editor-close" onClick={store.closePropEditor}>{mapBlockWord('Close')}</button>
       </div>
       <PropertyEditor data={editorData} config={editorConfig} onEvent={store.handlePropEditorEvent} />
     </section>

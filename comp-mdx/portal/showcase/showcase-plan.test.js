@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showcaseAtBuild, showcaseAtRead, showcaseIndexStep, showcaseMapFactListGet, showcaseOffsetGet, showcasePlanRead } from './showcase-plan.js';
+import { showcaseAtBuild, showcaseAtRead, showcaseDemoOfVariant, showcaseIndexStep, showcaseMapFactListGet, showcaseOffsetGet, showcasePlanRead, showcaseVariantGet } from './showcase-plan.js';
 
 const param = {
 	title: 'Maps',
@@ -17,25 +17,64 @@ const param = {
 				{ id: 'Bad Id', map: 'x' },
 			],
 		},
-		{ id: 'component', demoList: [{ id: 'file', kind: 'component', map: 'm', state: 'mobx' }, { id: 'edit', kind: 'editor', map: 'a', mapList: ['b', 'a'] }, { id: 'area', kind: 'mode', mode: 'selector' }, { id: 'odd', kind: 'film', map: 'm' }] },
+		{ id: 'component', demoList: [{ id: 'file', kind: 'component', map: 'm', state: 'mobx' }, { id: 'edit', kind: 'editor', map: 'a' }, { id: 'area', kind: 'mode', mode: 'selector' }, { id: 'odd', kind: 'film', map: 'm' }] },
 		{ id: 'map', demoList: [] },
 		{ label: 'No id' },
+		{ id: 'editor', kind: 'editor', templateList: ['us', { object: 'frontend:x', map: 'jp' }, { object: 'frontend:x' }] },
+		{ id: 'film', kind: 'film' },
 	],
 };
 
 test('the plan keeps what is right and says what is wrong', () => {
 	const plan = showcasePlanRead(param);
-	assert.deepEqual(plan.topicList.map((topic) => topic.id), ['map', 'component']);
+	assert.deepEqual(plan.topicList.map((topic) => [topic.id, topic.kind]), [['map', 'ring'], ['component', 'ring'], ['editor', 'editor']]);
 	assert.deepEqual(plan.topicList[0].demoList.map((demo) => [demo.id, demo.kind, demo.interaction]), [['square', 'map', 'select'], ['shown', 'map', 'display']]);
 	assert.deepEqual(plan.topicList[1].demoList.map((demo) => demo.id), ['file', 'edit', 'area']);
 	assert.deepEqual(plan.topicList[1].demoList[0], { id: 'file', kind: 'component', title: 'file', text: '', object: '', map: 'm', component: 'select', state: 'mobx' });
-	assert.deepEqual(plan.topicList[1].demoList[1].mapList, ['a', 'b']);
+	assert.deepEqual(plan.topicList[2].demoList, []);
+	assert.deepEqual(plan.topicList[2].templateList, [{ object: '', map: 'us' }, { object: 'frontend:x', map: 'jp' }]);
 	assert.equal(plan.topicList[1].label, 'component');
 	assert.deepEqual(plan.linkList, [{ label: 'GitHub', url: 'https://example.org/x' }]);
-	assert.equal(plan.problemList.length, 6);
+	assert.equal(plan.problemList.length, 7);
+	assert.match(plan.problemList.join('\n'), /topic film: its kind is one of ring, editor/);
 	assert.match(plan.problemList.join('\n'), /square: its id is used twice/);
 	assert.match(plan.problemList.join('\n'), /no-map: it names no map/);
 	assert.match(plan.problemList.join('\n'), /odd: its kind is one of/);
+});
+
+test('a demonstration of a map drawn more than one way', () => {
+	const plan = showcasePlanRead({
+		topicList: [{
+			id: 'map',
+			demoList: [
+				{ id: 'jp', object: 'frontend:a', title: 'Japan', variantList: [
+					{ id: 'tile', map: 'jp-tile', label: 'Outline', byLanguage: { ja: { label: '形' } } },
+					{ id: 'square', map: 'jp-square', object: 'frontend:b', text: 'Squares' },
+				] },
+				{ id: 'twice', variantList: [{ id: 'a', map: 'x' }, { id: 'a', map: 'y' }] },
+				{ id: 'no-map', variantList: [{ id: 'a' }] },
+				{ id: 'none', variantList: [] },
+			],
+		}],
+	});
+	const demo = plan.topicList[0].demoList[0];
+	assert.equal(demo.map, 'jp-tile');
+	assert.deepEqual(demo.variantList.map((one) => [one.id, one.map, one.object, one.label]), [['tile', 'jp-tile', '', 'Outline'], ['square', 'jp-square', 'frontend:b', 'square']]);
+	assert.deepEqual(demo.variantList[0].byLanguage, { ja: { label: '形' } });
+	assert.equal(showcaseVariantGet(demo, 'square').id, 'square');
+	assert.equal(showcaseVariantGet(demo, 'gone').id, 'tile');
+	assert.equal(showcaseVariantGet({ id: 'plain' }), null);
+	assert.deepEqual([showcaseDemoOfVariant(demo, demo.variantList[0]).object, showcaseDemoOfVariant(demo, demo.variantList[1]).object], ['frontend:a', 'frontend:b']);
+	assert.equal(showcaseDemoOfVariant(demo, demo.variantList[1]).map, 'jp-square');
+	assert.deepEqual(plan.topicList[0].demoList.map((one) => one.id), ['jp']);
+	assert.match(plan.problemList.join('\n'), /twice: variant a: its id is used twice/);
+	assert.match(plan.problemList.join('\n'), /no-map: variant a: it names no map/);
+	assert.match(plan.problemList.join('\n'), /none: it names no map/);
+	// the place names the variant shown
+	assert.deepEqual(showcaseAtRead('/map/jp/square', plan), { topicId: 'map', demoId: 'jp', variantId: 'square' });
+	assert.deepEqual(showcaseAtRead('/map/jp/gone', plan), { topicId: 'map', demoId: 'jp', variantId: '' });
+	assert.equal(showcaseAtBuild('map', 'jp', 'square'), '/map/jp/square');
+	assert.equal(showcaseAtBuild('map', '', 'square'), '/map');
 });
 
 test('nothing given is an empty plan, not an error', () => {
@@ -44,16 +83,19 @@ test('nothing given is an empty plan, not an error', () => {
 
 test('the place names the topic, and the demonstration enlarged', () => {
 	const plan = showcasePlanRead(param);
-	assert.deepEqual(showcaseAtRead('', plan), { topicId: 'map', demoId: '' });
-	assert.deepEqual(showcaseAtRead('/component', plan), { topicId: 'component', demoId: '' });
-	assert.deepEqual(showcaseAtRead('/component/file', plan), { topicId: 'component', demoId: 'file' });
+	const at = (topicId, demoId = '', variantId = '') => ({ topicId, demoId, variantId });
+	assert.deepEqual(showcaseAtRead('', plan), at('map'));
+	assert.deepEqual(showcaseAtRead('/component', plan), at('component'));
+	assert.deepEqual(showcaseAtRead('/component/file', plan), at('component', 'file'));
+	assert.deepEqual(showcaseAtRead('/component/file?x=1', plan), at('component', 'file'));
+	assert.deepEqual(showcaseAtRead('/editor', plan), at('editor'));
 	// a demonstration the topic has not: the topic alone; a topic the plan has not: the first
-	assert.deepEqual(showcaseAtRead('/component/gone', plan), { topicId: 'component', demoId: '' });
-	assert.deepEqual(showcaseAtRead('/gone/file', plan), { topicId: 'map', demoId: '' });
-	assert.deepEqual(showcaseAtRead('/map', { topicList: [] }), { topicId: '', demoId: '' });
+	assert.deepEqual(showcaseAtRead('/component/gone', plan), at('component'));
+	assert.deepEqual(showcaseAtRead('/gone/file', plan), at('map'));
+	assert.deepEqual(showcaseAtRead('/map', { topicList: [] }), at(''));
 	assert.equal(showcaseAtBuild('map'), '/map');
 	assert.equal(showcaseAtBuild('map', 'square'), '/map/square');
-	assert.deepEqual(showcaseAtRead(showcaseAtBuild('map', 'square'), plan), { topicId: 'map', demoId: 'square' });
+	assert.deepEqual(showcaseAtRead(showcaseAtBuild('map', 'square'), plan), at('map', 'square'));
 });
 
 test('the demonstrations go around', () => {

@@ -134,6 +134,11 @@ export function commitSelectMoveDrag(store: MapBlockStore) {
 		return { code: -1, message: 'Invalid selected-block move position' }
 	}
 
+	// moved by nothing: nothing to write, and the map is not drawn again
+	if (move.rowDelta === 0 && move.colDelta === 0) {
+		clearSelectMoveDrag(store)
+		return { code: 0 }
+	}
 	store.dataChange(() => {
 		for (const [componentId, originalShape] of move.originalShapes) {
 			const component = store.componentById.get(componentId)
@@ -186,6 +191,11 @@ export function commitEditMultiMoveDrag(store: MapBlockStore) {
 		return { code: -1, message: 'Invalid multi move position' }
 	}
 
+	// moved by nothing: nothing to write, and the map is not drawn again
+	if (move.rowDelta === 0 && move.colDelta === 0) {
+		clearEditMultiMoveDrag(store)
+		return { code: 0 }
+	}
 	store.dataChange(() => {
 		for (const [componentId, originalShape] of move.originalShapes) {
 			const component = store.componentById.get(componentId)
@@ -259,9 +269,15 @@ export function commitMoveDrag(store: MapBlockStore) {
 		return { code: -1, message: 'The moved component is gone' }
 	}
 
+	const rowDelta = candidateRange.rowStart - originalRange.rowStart
+	const colDelta = candidateRange.colStart - originalRange.colStart
+	// a press and a release in place (a click selecting the component) moved nothing: the map is
+	// left as it is, and is not drawn again
+	if (rowDelta === 0 && colDelta === 0) {
+		clearMoveDrag(store)
+		return { code: 0 }
+	}
 	store.dataChange(() => {
-		const rowDelta = candidateRange.rowStart - originalRange.rowStart
-		const colDelta = candidateRange.colStart - originalRange.colStart
 		component.shape = shapeShift(originalShape, rowDelta, colDelta)
 		compLabelAtMap(component, ([row, col]) => [row + rowDelta, col + colDelta])
 	})

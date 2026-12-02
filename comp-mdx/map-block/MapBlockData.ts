@@ -99,7 +99,9 @@ export type MapBlockStyle = {
 // a mark at that point (a cross on a border crossing). A note is no block: it is neither
 // selected nor in a group, and it lies over the blocks.
 export const MAP_BLOCK_NOTE_SYMBOL_LIST = ['cross', 'circle', 'dot', 'check'] as const
-export const MAP_BLOCK_NOTE_PLACE_LIST = ['right', 'left', 'above', 'below', 'center'] as const
+// where the words of a note are from its point: beside it, at a corner of it (lower-right: to the
+// right of the mark and below the point, as words under a border that the mark sits on), or on it
+export const MAP_BLOCK_NOTE_PLACE_LIST = ['right', 'left', 'above', 'below', 'upper-right', 'lower-right', 'upper-left', 'lower-left', 'center'] as const
 export type MapBlockNoteSymbol = typeof MAP_BLOCK_NOTE_SYMBOL_LIST[number]
 export type MapBlockNotePlace = typeof MAP_BLOCK_NOTE_PLACE_LIST[number]
 

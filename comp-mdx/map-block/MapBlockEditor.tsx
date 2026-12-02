@@ -12,6 +12,7 @@ import {
   type MapObjDataFormat,
 } from './MapBlockStore'
 import { shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockNote } from './MapBlockData'
+import { mapBlockWord } from './map-block-word'
 import './MapBlock.css'
 
 // The editor of one block map (doc/map-block-edit.md): the render with its header (the mode),
@@ -89,23 +90,12 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
   const localStore = useMemo(() => createMapBlockStore(), [])
   const store = storeProp ?? localStore
   const rootRef = useRef<HTMLDivElement | null>(null)
-  const mapConfigPanelRef = useRef<HTMLElement | null>(null)
   const [copyMessage, setCopyMessage] = useState('')
   const [componentMenu, setComponentMenu] = useState<ComponentMenuState | null>(null)
   const [renameState, setRenameState] = useState<RenameState | null>(null)
   const [isJsonDialogOpen, setIsJsonDialogOpen] = useState(false)
-  const text = { ...textDefault, ...(textById ?? {}) }
   const isEditMode = store.config.mode === 'edit'
-  const isDisplayMode = store.config.mode === 'display'
   const editState = store.editState
-  const mapViewConfig = store.mapViewConfig
-  const selectionEmpty = useMemo(() => new Set<string>(), [])
-  const colorPopupPlacement = useCallback((triggerRect: DOMRect, popupSize: { width: number; height: number }) => {
-    const anchorRect = mapConfigPanelRef.current?.getBoundingClientRect() ?? triggerRect
-    const boundaryRect = rectFromViewportSize({ width: window.innerWidth, height: window.innerHeight })
-    return chooseAnchoredPopupPos(anchorRect, popupSize, boundaryRect, 8)
-  }, [])
-
   useEffect(() => {
     if (isEditMode) return
     store.closePropEditor()
@@ -130,27 +120,37 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     }
   }, [store, store.editPropEditorState.drag.isDragging])
 
-  const openComponentMenu = (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (!isEditMode) return
+  // the handlers the map is given keep their identity: the map and its blocks are not drawn again
+  // because the editor was. what they depend on is read when they are called
+  // from the left of the editor to the right of the window: the editor stands in a column of a
+  // page whose side panel, left of it, would cover a popup put there
+  const editorBoundaryRectGet = useCallback(() => {
+    const rootRect = rootRef.current?.getBoundingClientRect()
+    const left = Math.max(0, Math.min(rootRect?.left ?? 0, window.innerWidth - 320))
+    return { left, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth - left, height: window.innerHeight }
+  }, [])
+
+  const openComponentMenu = useCallback((component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (store.config.mode !== 'edit') return
     event.preventDefault()
     event.stopPropagation()
     setComponentMenu({ kind: 'component', componentId: component.id, label: component.label, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
-  }
+  }, [store])
 
-  const openMapMenu = (pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => {
+  const openMapMenu = useCallback((pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => {
     setComponentMenu({ kind: 'map', componentId: null, label: '', vertexIndex: null, pointerGridPoint, x: event.clientX, y: event.clientY })
-  }
+  }, [])
 
-  const openNoteMenu = (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => {
+  const openNoteMenu = useCallback((note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => {
     setComponentMenu({ kind: 'note', noteId: note.id, componentId: null, label: note.text, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
-  }
+  }, [])
 
-  const openVertexMenu = (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => {
+  const openVertexMenu = useCallback((component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => {
     setComponentMenu({ kind: 'vertex', componentId: component.id, label: component.label, vertexIndex: index, pointerGridPoint: null, x: event.clientX, y: event.clientY })
-  }
+  }, [])
 
-  const toggleBlockPropEditor = (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (!isEditMode || component.kind !== 'block') return
+  const toggleBlockPropEditor = useCallback((component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
+    if (store.config.mode !== 'edit' || component.kind !== 'block') return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
@@ -165,38 +165,33 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       width: window.innerWidth,
       height: window.innerHeight,
     }, editorBoundaryRectGet())
-  }
+  }, [store, editorBoundaryRectGet])
 
-  // from the left of the editor to the right of the window: the editor stands in a column of a
-  // page whose side panel, left of it, would cover a popup put there
-  const editorBoundaryRectGet = () => {
-    const rootRect = rootRef.current?.getBoundingClientRect()
-    const left = Math.max(0, Math.min(rootRect?.left ?? 0, window.innerWidth - 320))
-    return { left, top: 0, right: window.innerWidth, bottom: window.innerHeight, width: window.innerWidth - left, height: window.innerHeight }
-  }
+  const mapHandler = useMemo(() => ({ openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor }), [openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor])
+  const jsonOpen = useCallback(() => setIsJsonDialogOpen(true), [])
 
   const componentMenuItemList = () => {
     if (!componentMenu) return []
     if (componentMenu.kind === 'map') {
       return [
-        { id: 'createBlock', label: 'New block here' },
-        { id: 'createGroup', label: 'New group here' },
-        { id: 'createNote', label: 'New note here' },
+        { id: 'createBlock', label: mapBlockWord('New block here') },
+        { id: 'createGroup', label: mapBlockWord('New group here') },
+        { id: 'createNote', label: mapBlockWord('New note here') },
       ]
     }
     if (componentMenu.kind === 'note') {
       return [
-        { id: 'noteText', label: 'Edit words' },
-        { id: 'noteProperties', label: 'Mark and look…' },
-        { id: 'noteDelete', label: 'Delete' },
+        { id: 'noteText', label: mapBlockWord('Edit words') },
+        { id: 'noteProperties', label: mapBlockWord('Mark and look…') },
+        { id: 'noteDelete', label: mapBlockWord('Delete') },
       ]
     }
-    if (componentMenu.kind === 'vertex') return [{ id: 'vertexDelete', label: 'Remove corner' }]
+    if (componentMenu.kind === 'vertex') return [{ id: 'vertexDelete', label: mapBlockWord('Remove corner') }]
     const component = componentMenu.componentId ? store.componentById.get(componentMenu.componentId) : null
-    const itemList = [{ id: 'rename', label: 'Rename' }]
-    if (component && !shapeIsPolygon(component.shape)) itemList.push({ id: 'toPolygon', label: 'Make polygon' })
-    if (component && shapeIsPolygon(component.shape) && shapePolygonToRect(component.shape)) itemList.push({ id: 'toRect', label: 'Make rectangle' })
-    itemList.push({ id: 'delete', label: 'Delete' })
+    const itemList = [{ id: 'rename', label: mapBlockWord('Rename') }]
+    if (component && !shapeIsPolygon(component.shape)) itemList.push({ id: 'toPolygon', label: mapBlockWord('Make polygon') })
+    if (component && shapeIsPolygon(component.shape) && shapePolygonToRect(component.shape)) itemList.push({ id: 'toRect', label: mapBlockWord('Make rectangle') })
+    itemList.push({ id: 'delete', label: mapBlockWord('Delete') })
     return itemList
   }
 
@@ -238,7 +233,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
 
   const copyMapObjData = async () => {
     await navigator.clipboard.writeText(store.config.mapObjData)
-    setCopyMessage('Copied')
+    setCopyMessage(mapBlockWord('Copied'))
     window.setTimeout(() => setCopyMessage(''), 1200)
   }
 
@@ -298,7 +293,194 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (!rootRef.current?.contains(document.activeElement)) rootRef.current?.focus({ preventScroll: true })
   }
 
-  const selectorRender = (
+  return (
+    <div className="map-block-shell" ref={rootRef} tabIndex={-1} onKeyDown={handleKeyDown} onPointerDownCapture={handlePointerDownCapture}>
+      <header className="map-block-header">
+        <div className="map-block-header-main">
+          <div className="map-block-header-title">
+            {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+            {title ? <h2>{title}</h2> : null}
+          </div>
+          <MapBlockEditorModeControl store={store} isEditAllowed={isEditAllowed} editUnavailableReason={editUnavailableReason} />
+        </div>
+      </header>
+
+      {isEditMode ? <MapBlockEditorToolbar store={store} toolbarTrailing={toolbarTrailing} onJsonOpen={jsonOpen} /> : null}
+
+      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} textById={textById} mapHandler={mapHandler} />
+
+      {isEditMode ? <MapBlockPropEditorPopupTyped store={store} /> : null}
+
+      {componentMenu ? (
+        <Menu
+          data={{ items: componentMenuItemList() }}
+          config={{ minWidth: 132, isClickPropagationStopped: true, posOpen: { x: componentMenu.x, y: componentMenu.y } }}
+          onEvent={handleComponentMenuEvent}
+        />
+      ) : null}
+
+      {renameState ? (
+        <div className="map-block-dialog-backdrop" role="presentation">
+          <div className="map-block-dialog" role="dialog" aria-modal="true" aria-labelledby="map-block-rename-title">
+            <h2 id="map-block-rename-title">{mapBlockWord('Rename')}</h2>
+            <input
+              className="map-block-dialog-input"
+              value={renameState.labelDraft}
+              autoFocus
+              onChange={(event) => setRenameState({ ...renameState, labelDraft: event.target.value })}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') handleRenameConfirm()
+                if (event.key === 'Escape') setRenameState(null)
+              }}
+            />
+            <div className="map-block-dialog-actions">
+              <button type="button" className="map-block-version-button" onClick={handleRenameConfirm}>
+                {mapBlockWord('Confirm')}
+              </button>
+              <button type="button" className="map-block-version-button" onClick={() => setRenameState(null)}>
+                {mapBlockWord('Cancel')}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {isEditMode && isJsonDialogOpen ? (
+        <div className="map-block-dialog-backdrop" role="presentation" onMouseDown={(event) => {
+          if (event.target === event.currentTarget) setIsJsonDialogOpen(false)
+        }}>
+          <section className="map-block-dialog map-block-json-dialog" role="dialog" aria-modal="true" aria-labelledby="map-block-json-title">
+            <div className="map-block-json-toolbar">
+              <h2 id="map-block-json-title">{mapBlockWord('Map Data Object')}</h2>
+              <div className="map-block-json-actions">
+                {copyMessage ? <span className="map-block-copy-message">{copyMessage}</span> : null}
+                <SegmentedControl
+                  data={{ valueSelected: store.config.mapObjDataFormat, options: mapObjDataFormatOptions.map((option) => ({ ...option, label: mapBlockWord(option.label) })) }}
+                  config={{ color: '#2d579e', widthMode: 'auto', classNameTrack: 'map-block-json-format-control' }}
+                  onEvent={(_eventName: string, eventData: { valueSelected?: MapObjDataFormat }) => {
+                    if (eventData?.valueSelected) store.handleEvent('setMapObjDataFormat', { format: eventData.valueSelected })
+                  }}
+                />
+                <button type="button" className="map-block-icon-button" onClick={() => store.handleEvent('refreshMapObjData', {})} aria-label={mapBlockWord('Refresh map data JSON')}>
+                  <RefreshIcon width={16} height={16} />
+                </button>
+                <button type="button" className="map-block-copy-button" onClick={copyMapObjData}>
+                  {mapBlockWord('Copy')}
+                </button>
+                <button type="button" className="map-block-copy-button" onClick={() => setIsJsonDialogOpen(false)}>
+                  {mapBlockWord('Close')}
+                </button>
+              </div>
+            </div>
+            <pre className="map-block-json-content">{store.config.mapObjData}</pre>
+          </section>
+        </div>
+      ) : null}
+    </div>
+  )
+})
+
+// ---------- the parts of the editor: each an observer of what it shows, so a change draws again only
+// the part it is about (a click on a block: the map, never the toolbar or the map config) ----------
+
+type MapHandler = {
+  openComponentMenu: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+  openMapMenu: (pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => void
+  openNoteMenu: (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => void
+  openVertexMenu: (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => void
+  toggleBlockPropEditor: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+}
+
+const MapBlockEditorModeControl = observer(({ store, isEditAllowed, editUnavailableReason }: { store: MapBlockStore; isEditAllowed: boolean; editUnavailableReason: string }) => {
+  const optionList = modeOptionList.filter((option) => isEditAllowed || option.value !== 'edit').map((option) => ({ ...option, label: mapBlockWord(option.label) }))
+  return (
+    <div className="map-block-mode-control" title={isEditAllowed ? undefined : editUnavailableReason}>
+      <SegmentedControl
+        data={{ valueSelected: store.config.mode, options: optionList }}
+        config={{ color: '#2d579e', widthMode: 'equal' }}
+        onEvent={(_eventName: string, eventData: { valueSelected?: MapBlockMode }) => {
+          if (eventData?.valueSelected) store.handleEvent('setMode', { mode: eventData.valueSelected })
+        }}
+      />
+    </div>
+  )
+})
+
+const MapBlockEditorToolbar = observer(({ store, toolbarTrailing, onJsonOpen }: { store: MapBlockStore; toolbarTrailing?: ReactNode; onJsonOpen: () => void }) => {
+  const editState = store.editState
+  const densityLabelList = editState.densityHalve.componentLabelList
+  return (
+    <div className="map-block-edit-toolbar">
+      <div className="map-block-edit-toolbar-row">
+        <span className="map-block-edit-toolbar-label">{mapBlockWord('Tool')}</span>
+        <SegmentedControl
+          data={{ valueSelected: editState.tool, options: toolOptionList.map((option) => ({ ...option, label: mapBlockWord(option.label) })) }}
+          config={{ color: '#2d579e', widthMode: 'auto' }}
+          onEvent={(_eventName: string, eventData: { valueSelected?: EditTool }) => {
+            if (eventData?.valueSelected) store.handleEvent('setEditTool', { tool: eventData.valueSelected })
+          }}
+        />
+        <span className="map-block-edit-toolbar-gap" />
+        <button type="button" className="map-block-header-button" disabled={!store.isUndoAvailable} title={mapBlockWord('Undo (Ctrl+Z)')} onClick={() => store.handleEvent('undo', {})}>
+          {mapBlockWord('Undo')}
+        </button>
+        <button type="button" className="map-block-header-button" disabled={!store.isRedoAvailable} title={mapBlockWord('Redo (Ctrl+Shift+Z)')} onClick={() => store.handleEvent('redo', {})}>
+          {mapBlockWord('Redo')}
+        </button>
+        <span className="map-block-edit-toolbar-gap" />
+        <button type="button" className="map-block-header-button" title={mapBlockWord('Merge every 2 x 2 cells into one')} onClick={() => store.handleEvent('decreaseGridDensity', {})}>
+          {mapBlockWord('Density /2')}
+        </button>
+        <button type="button" className="map-block-header-button" title={mapBlockWord('Split every cell into 2 x 2 cells')} onClick={() => store.handleEvent('increaseGridDensity', {})}>
+          {mapBlockWord('Density x2')}
+        </button>
+        <button type="button" className="map-block-header-button" onClick={onJsonOpen}>
+          JSON
+        </button>
+        {toolbarTrailing ? <span className="map-block-edit-toolbar-gap" /> : null}
+        {toolbarTrailing}
+      </div>
+      <div className="map-block-edit-hint">{mapBlockWord(toolHintById[editState.tool])}</div>
+      {editState.densityHalve.isAsked ? (
+        <div className="map-block-edit-ask" role="alert">
+          <span>
+            {densityLabelList.length
+              ? mapBlockWord(densityLabelList.length > 1 ? 'Halving moves {count} shapes to the coarser lines: {list}.' : 'Halving moves {count} shape to the coarser lines: {list}.', { count: densityLabelList.length, list: listTextShort(densityLabelList) })
+              : mapBlockWord('The grid range does not lie on the coarser lines and grows to them.')}
+            {' '}{mapBlockWord('Undo brings them back.')}
+          </span>
+          <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensity', { isForced: true })}>{mapBlockWord('Halve anyway')}</button>
+          <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensityCancel', {})}>{mapBlockWord('Cancel')}</button>
+        </div>
+      ) : null}
+      {editState.polygonDraw.problem ? <div className="map-block-edit-message is-error" role="alert">{mapBlockWord('Not closed: {problem}', { problem: mapBlockWord(editState.polygonDraw.problem) })}</div> : null}
+      {editState.message ? <div className="map-block-edit-message" role="status">{mapBlockWord(editState.message)}</div> : null}
+    </div>
+  )
+})
+
+// the map, the selection under it and the map config beside it: what changes with the mode only
+const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, textById, mapHandler }: { store: MapBlockStore; isEditAllowed: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler }) => (
+  <div
+    className={`map-block-workspace map-block-workspace-${store.config.mode}`}
+    style={{ '--map-block-map-width-max': `${store.mapViewConfig.mapWidthMax}px` } as CSSProperties}
+  >
+    <div className="map-block-preview-panel">
+      <MapBlockEditorMap store={store} mapHandler={mapHandler} />
+      <MapBlockEditorSelection store={store} textById={textById} />
+    </div>
+    <MapBlockEditorConfigPanel store={store} isEditAllowed={isEditAllowed} />
+  </div>
+))
+
+const selectionEmpty = new Set<string>()
+
+// the map: the part a click, a drag or a key changes
+const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStore; mapHandler: MapHandler }) => {
+  const isDisplayMode = store.config.mode === 'display'
+  const editState = store.editState
+  const mapViewConfig = store.mapViewConfig
+  return (
     <MapBlockRender
       data={store.data}
       config={{
@@ -323,15 +505,19 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
         editNote: editState.note,
       }}
       onEvent={store.handleEvent}
-      onComponentContextMenu={openComponentMenu}
-      onComponentDoubleClick={toggleBlockPropEditor}
-      onMapContextMenu={openMapMenu}
-      onVertexContextMenu={openVertexMenu}
-      onNoteContextMenu={openNoteMenu}
+      onComponentContextMenu={mapHandler.openComponentMenu}
+      onComponentDoubleClick={mapHandler.toggleBlockPropEditor}
+      onMapContextMenu={mapHandler.openMapMenu}
+      onVertexContextMenu={mapHandler.openVertexMenu}
+      onNoteContextMenu={mapHandler.openNoteMenu}
     />
   )
+})
 
-  const selectionStatus = store.config.mode !== 'display' ? (
+const MapBlockEditorSelection = observer(({ store, textById }: { store: MapBlockStore; textById?: Partial<MapBlockEditorText> }) => {
+  if (store.config.mode === 'display') return null
+  const text = { clear: mapBlockWord(textDefault.clear), groupSelected: mapBlockWord(textDefault.groupSelected), blockSelected: mapBlockWord(textDefault.blockSelected), none: mapBlockWord(textDefault.none), ...(textById ?? {}) }
+  return (
     <div className="map-block-status-row">
       <button type="button" className="map-block-clear" onClick={() => store.handleEvent('clearSelection', {})}>
         {text.clear}
@@ -347,189 +533,48 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
         </div>
       </div>
     </div>
-  ) : null
+  )
+})
 
-  const densityHalveAsk = editState.densityHalve.isAsked ? (
-    <div className="map-block-edit-ask" role="alert">
-      <span>
-        {editState.densityHalve.componentLabelList.length
-          ? `Halving moves ${editState.densityHalve.componentLabelList.length} shape${editState.densityHalve.componentLabelList.length > 1 ? 's' : ''} to the coarser lines: ${listTextShort(editState.densityHalve.componentLabelList)}.`
-          : 'The grid range does not lie on the coarser lines and grows to them.'}
-        {' '}Undo brings them back.
-      </span>
-      <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensity', { isForced: true })}>Halve anyway</button>
-      <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensityCancel', {})}>Cancel</button>
-    </div>
-  ) : null
-
-  const editToolbar = isEditMode ? (
-    <div className="map-block-edit-toolbar">
-      <div className="map-block-edit-toolbar-row">
-        <span className="map-block-edit-toolbar-label">Tool</span>
-        <SegmentedControl
-          data={{ valueSelected: editState.tool, options: toolOptionList }}
-          config={{ color: '#2d579e', widthMode: 'auto' }}
-          onEvent={(_eventName: string, eventData: { valueSelected?: EditTool }) => {
-            if (eventData?.valueSelected) store.handleEvent('setEditTool', { tool: eventData.valueSelected })
-          }}
-        />
-        <span className="map-block-edit-toolbar-gap" />
-        <button type="button" className="map-block-header-button" disabled={!store.isUndoAvailable} title="Undo (Ctrl+Z)" onClick={() => store.handleEvent('undo', {})}>
-          Undo
-        </button>
-        <button type="button" className="map-block-header-button" disabled={!store.isRedoAvailable} title="Redo (Ctrl+Shift+Z)" onClick={() => store.handleEvent('redo', {})}>
-          Redo
-        </button>
-        <span className="map-block-edit-toolbar-gap" />
-        <button type="button" className="map-block-header-button" title="Merge every 2 x 2 cells into one" onClick={() => store.handleEvent('decreaseGridDensity', {})}>
-          Density /2
-        </button>
-        <button type="button" className="map-block-header-button" title="Split every cell into 2 x 2 cells" onClick={() => store.handleEvent('increaseGridDensity', {})}>
-          Density x2
-        </button>
-        <button type="button" className="map-block-header-button" onClick={() => setIsJsonDialogOpen(true)}>
-          JSON
-        </button>
-        {toolbarTrailing ? <span className="map-block-edit-toolbar-gap" /> : null}
-        {toolbarTrailing}
-      </div>
-      <div className="map-block-edit-hint">{toolHintById[editState.tool]}</div>
-      {densityHalveAsk}
-      {editState.polygonDraw.problem ? <div className="map-block-edit-message is-error" role="alert">{`Not closed: ${editState.polygonDraw.problem}`}</div> : null}
-      {editState.message ? <div className="map-block-edit-message" role="status">{editState.message}</div> : null}
-    </div>
-  ) : null
-
+// the map config: drawn again when the map's values, its styles or the panel's own state change,
+// not when something is selected or moved
+const MapBlockEditorConfigPanel = observer(({ store, isEditAllowed }: { store: MapBlockStore; isEditAllowed: boolean }) => {
+  const panelRef = useRef<HTMLElement | null>(null)
+  const isEditMode = store.config.mode === 'edit'
+  const colorPopupPlacement = useCallback((triggerRect: DOMRect, popupSize: { width: number; height: number }) => {
+    const anchorRect = panelRef.current?.getBoundingClientRect() ?? triggerRect
+    const boundaryRect = rectFromViewportSize({ width: window.innerWidth, height: window.innerHeight })
+    return chooseAnchoredPopupPos(anchorRect, popupSize, boundaryRect, 8)
+  }, [])
+  const groupCollapsedByPath = store.mapConfigEditorState.groupCollapsedByPath
+  const editorConfig = useMemo(() => ({
+    width: '100%',
+    isLevelLeftShown: false,
+    isLevelTopShown: true,
+    isReadOnly: !isEditAllowed,
+    groupCollapsedByPath,
+    keyColWidth: 'min',
+    keyColMinWidth: '76px',
+    keyColMaxWidth: '112px',
+    requestTimeoutMs: 1200,
+    valueConfigByType: {
+      color: {
+        popupSize: { width: 264, height: 480 },
+        popupPlacement: colorPopupPlacement,
+        modeCommit: 'immediate',
+      },
+    },
+  }), [isEditAllowed, groupCollapsedByPath, colorPopupPlacement])
   return (
-    <div className="map-block-shell" ref={rootRef} tabIndex={-1} onKeyDown={handleKeyDown} onPointerDownCapture={handlePointerDownCapture}>
-      <header className="map-block-header">
-        <div className="map-block-header-main">
-          <div className="map-block-header-title">
-            {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-            {title ? <h2>{title}</h2> : null}
-          </div>
-          <div className="map-block-mode-control" title={isEditAllowed ? undefined : editUnavailableReason}>
-            <SegmentedControl
-              data={{ valueSelected: store.config.mode, options: isEditAllowed ? modeOptionList : modeOptionList.filter((option) => option.value !== 'edit') }}
-              config={{ color: '#2d579e', widthMode: 'equal' }}
-              onEvent={(_eventName: string, eventData: { valueSelected?: MapBlockMode }) => {
-                if (eventData?.valueSelected) store.handleEvent('setMode', { mode: eventData.valueSelected })
-              }}
-            />
-          </div>
-        </div>
-      </header>
-
-      {editToolbar}
-
-      <div
-        className={`map-block-workspace map-block-workspace-${store.config.mode}`}
-        style={{ '--map-block-map-width-max': `${mapViewConfig.mapWidthMax}px` } as CSSProperties}
-      >
-        <div className="map-block-preview-panel">
-          {selectorRender}
-          {selectionStatus}
-        </div>
-        <aside className="map-block-config-panel" ref={mapConfigPanelRef} aria-label="Map config">
-          <div className="map-block-config-title">Map Config</div>
-          <PropertyEditor
-            data={store.mapConfigEditorData}
-            config={{
-              width: '100%',
-              isLevelLeftShown: false,
-              isLevelTopShown: true,
-              isReadOnly: !isEditAllowed,
-              groupCollapsedByPath: store.mapConfigEditorState.groupCollapsedByPath,
-              keyColWidth: 'min',
-              keyColMinWidth: '76px',
-              keyColMaxWidth: '112px',
-              requestTimeoutMs: 1200,
-              valueConfigByType: {
-                color: {
-                  popupSize: { width: 264, height: 480 },
-                  popupPlacement: colorPopupPlacement,
-                  modeCommit: 'immediate',
-                },
-              },
-            }}
-            onEvent={store.handleMapConfigEditorEvent}
-          />
-          {isEditAllowed && isEditMode && store.mapConfigEditorState.levelTopSelectedId === 'style' ? (
-            <button type="button" className="map-block-header-button map-block-style-add" title="A new style, which blocks are then given in their properties" onClick={() => store.styleCreate()}>
-              + New style
-            </button>
-          ) : null}
-        </aside>
-      </div>
-
-      {isEditMode ? <MapBlockPropEditorPopupTyped store={store} /> : null}
-
-      {componentMenu ? (
-        <Menu
-          data={{ items: componentMenuItemList() }}
-          config={{ minWidth: 132, isClickPropagationStopped: true, posOpen: { x: componentMenu.x, y: componentMenu.y } }}
-          onEvent={handleComponentMenuEvent}
-        />
+    <aside className="map-block-config-panel" ref={panelRef} aria-label={mapBlockWord('Map Config')}>
+      <div className="map-block-config-title">{mapBlockWord('Map Config')}</div>
+      <PropertyEditor data={store.mapConfigEditorData} config={editorConfig} onEvent={store.handleMapConfigEditorEvent} />
+      {isEditAllowed && isEditMode && store.mapConfigEditorState.levelTopSelectedId === 'style' ? (
+        <button type="button" className="map-block-header-button map-block-style-add" title={mapBlockWord('A new style, which blocks are then given in their properties')} onClick={() => store.styleCreate()}>
+          {mapBlockWord('+ New style')}
+        </button>
       ) : null}
-
-      {renameState ? (
-        <div className="map-block-dialog-backdrop" role="presentation">
-          <div className="map-block-dialog" role="dialog" aria-modal="true" aria-labelledby="map-block-rename-title">
-            <h2 id="map-block-rename-title">Rename</h2>
-            <input
-              className="map-block-dialog-input"
-              value={renameState.labelDraft}
-              autoFocus
-              onChange={(event) => setRenameState({ ...renameState, labelDraft: event.target.value })}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') handleRenameConfirm()
-                if (event.key === 'Escape') setRenameState(null)
-              }}
-            />
-            <div className="map-block-dialog-actions">
-              <button type="button" className="map-block-version-button" onClick={handleRenameConfirm}>
-                Confirm
-              </button>
-              <button type="button" className="map-block-version-button" onClick={() => setRenameState(null)}>
-                Cancel
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {isEditMode && isJsonDialogOpen ? (
-        <div className="map-block-dialog-backdrop" role="presentation" onMouseDown={(event) => {
-          if (event.target === event.currentTarget) setIsJsonDialogOpen(false)
-        }}>
-          <section className="map-block-dialog map-block-json-dialog" role="dialog" aria-modal="true" aria-labelledby="map-block-json-title">
-            <div className="map-block-json-toolbar">
-              <h2 id="map-block-json-title">Map Data Object</h2>
-              <div className="map-block-json-actions">
-                {copyMessage ? <span className="map-block-copy-message">{copyMessage}</span> : null}
-                <SegmentedControl
-                  data={{ valueSelected: store.config.mapObjDataFormat, options: mapObjDataFormatOptions }}
-                  config={{ color: '#2d579e', widthMode: 'auto', classNameTrack: 'map-block-json-format-control' }}
-                  onEvent={(_eventName: string, eventData: { valueSelected?: MapObjDataFormat }) => {
-                    if (eventData?.valueSelected) store.handleEvent('setMapObjDataFormat', { format: eventData.valueSelected })
-                  }}
-                />
-                <button type="button" className="map-block-icon-button" onClick={() => store.handleEvent('refreshMapObjData', {})} aria-label="Refresh map data JSON">
-                  <RefreshIcon width={16} height={16} />
-                </button>
-                <button type="button" className="map-block-copy-button" onClick={copyMapObjData}>
-                  Copy
-                </button>
-                <button type="button" className="map-block-copy-button" onClick={() => setIsJsonDialogOpen(false)}>
-                  Close
-                </button>
-              </div>
-            </div>
-            <pre className="map-block-json-content">{store.config.mapObjData}</pre>
-          </section>
-        </div>
-      ) : null}
-    </div>
+    </aside>
   )
 })
 

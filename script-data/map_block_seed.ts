@@ -35,16 +35,17 @@ const JP_GROUP_LIST: { id: string; label: string; childIdList: string[] }[] = [
 	{ id: 'group-kyushu-okinawa', label: '九州・沖縄', childIdList: ['fukuoka', 'saga', 'nagasaki', 'kumamoto', 'oita', 'miyazaki', 'kagoshima', 'okinawa'] },
 ]
 
-// one square a prefecture: id, label, column, row. neighbours on the map are neighbours on the
-// ground wherever a table of squares allows it
-const JP_SQUARE_LIST: [string, string, number, number][] = [
+// one square a prefecture: id, label, column, row, and how many rows it takes where it is longer
+// (兵庫 reaches from the Sea of Japan to the Seto Inland Sea). neighbours on the map are neighbours
+// on the ground wherever a table of squares allows it
+const JP_SQUARE_LIST: [string, string, number, number, number?][] = [
 	['hokkaido', '北海道', 13, 1],
 	['aomori', '青森', 13, 2],
 	['akita', '秋田', 12, 3], ['iwate', '岩手', 13, 3],
 	['yamagata', '山形', 12, 4], ['miyagi', '宮城', 13, 4],
 	['ishikawa', '石川', 10, 5], ['toyama', '富山', 11, 5], ['niigata', '新潟', 12, 5], ['fukushima', '福島', 13, 5],
 	['fukui', '福井', 9, 6], ['gifu', '岐阜', 10, 6], ['nagano', '長野', 11, 6], ['gunma', '群馬', 12, 6], ['tochigi', '栃木', 13, 6],
-	['shimane', '島根', 5, 7], ['tottori', '鳥取', 6, 7], ['hyogo', '兵庫', 7, 7], ['kyoto', '京都', 8, 7], ['shiga', '滋賀', 9, 7], ['aichi', '愛知', 10, 7], ['yamanashi', '山梨', 11, 7], ['saitama', '埼玉', 12, 7], ['ibaraki', '茨城', 13, 7],
+	['shimane', '島根', 5, 7], ['tottori', '鳥取', 6, 7], ['hyogo', '兵庫', 7, 7, 2], ['kyoto', '京都', 8, 7], ['shiga', '滋賀', 9, 7], ['aichi', '愛知', 10, 7], ['yamanashi', '山梨', 11, 7], ['saitama', '埼玉', 12, 7], ['ibaraki', '茨城', 13, 7],
 	['nagasaki', '長崎', 1, 8], ['saga', '佐賀', 2, 8], ['fukuoka', '福岡', 3, 8], ['yamaguchi', '山口', 4, 8], ['hiroshima', '広島', 5, 8], ['okayama', '岡山', 6, 8], ['osaka', '大阪', 8, 8], ['nara', '奈良', 9, 8], ['mie', '三重', 10, 8], ['shizuoka', '静岡', 11, 8], ['tokyo', '東京', 12, 8], ['chiba', '千葉', 13, 8],
 	['kumamoto', '熊本', 2, 9], ['oita', '大分', 3, 9], ['wakayama', '和歌山', 9, 9], ['kanagawa', '神奈川', 12, 9],
 	['kagoshima', '鹿児島', 2, 10], ['miyazaki', '宮崎', 3, 10], ['ehime', '愛媛', 5, 10], ['kagawa', '香川', 6, 10],
@@ -52,25 +53,62 @@ const JP_SQUARE_LIST: [string, string, number, number][] = [
 	['okinawa', '沖縄', 1, 12],
 ]
 
-// where the names of the groups stand on the square map: in the empty sea north of Honshu
+// where the names of the groups stand on the square map: in the empty sea north of Honshu, a cell
+// of sea between them and any prefecture (関東 beside 秋田 would read as one of its neighbours)
 const JP_SQUARE_GROUP_PLACE: Record<string, [number, number]> = {
-	'group-hokkaido-tohoku': [2, 10],
-	'group-kanto': [3, 10],
-	'group-chubu': [3, 8],
-	'group-kinki': [3, 6],
-	'group-chugoku-shikoku': [3, 4],
-	'group-kyushu-okinawa': [4, 4],
+	'group-hokkaido-tohoku': [2, 9],
+	'group-kanto': [3, 9],
+	'group-chubu': [3, 7],
+	'group-kinki': [3, 5],
+	'group-chugoku-shikoku': [3, 3],
+	'group-kyushu-okinawa': [4, 3],
 }
 
 const jpPrefectureSquare = {
 	label: '日本都道府県タイルマップ（正方形）',
-	description: 'Every prefecture one square of the same size: no prefecture outweighs another, and the whole fits a small place.',
+	description: 'Squares of one size in place of the outline: a large prefecture does not hide a small one, and the whole fits a small place.',
 	subject: { area: 'jp', unit: 'prefecture', variant: 'square' },
 	grid: { rowStart: 1, rowEnd: 12, colStart: 1, colEnd: 13, cellAspectRatio: { width: 1, height: 1 } },
 	view: { mapWidthMax: 560, backgroundColor: '#eaf5ff', groupGreyedIdList: [], labelSize: 0.28 },
 	compList: [
 		...JP_GROUP_LIST.map((group) => ({ id: group.id, kind: 'group', label: group.label, shape: rect(JP_SQUARE_GROUP_PLACE[group.id][0], JP_SQUARE_GROUP_PLACE[group.id][0], JP_SQUARE_GROUP_PLACE[group.id][1], JP_SQUARE_GROUP_PLACE[group.id][1] + 1), childIdList: group.childIdList })),
-		...JP_SQUARE_LIST.map(([id, label, col, row]) => ({ id, kind: 'block', label, shape: cell(row, col) })),
+		...JP_SQUARE_LIST.map(([id, label, col, row, rowCount = 1]) => ({ id, kind: 'block', label, shape: rect(row, row + rowCount - 1, col, col) })),
+	],
+}
+
+// ---------- Japan styled: a record of travels ----------
+
+// The square map of the prefectures, each drawn in the style of how well a traveller knows it:
+// lived there, stayed a night, visited, set foot (a station, an airport), passed through, not yet.
+// A map of styles, the legend made of them; the record is an example of a traveller, not anyone's.
+const JP_TRAVEL_LEVEL_LIST: { id: string; label: string; fill: string; textColor?: string; border?: string; borderLine?: string }[] = [
+	{ id: 'lived', label: '住んだ', fill: '#C8414BFF', textColor: '#FFFFFFFF' },
+	{ id: 'stayed', label: '泊まった', fill: '#EE9B3BFF' },
+	{ id: 'visited', label: '訪れた', fill: '#F6D86BFF' },
+	{ id: 'landed', label: '降り立った', fill: '#9ED3B8FF' },
+	{ id: 'passed', label: '通っただけ', fill: '#C9DDF2FF' },
+	{ id: 'notyet', label: 'まだ', fill: '#FFFFFFFF', textColor: '#8A94A3FF', border: '#B9C2CEFF', borderLine: 'dashed' },
+]
+const JP_TRAVEL_LEVEL_BY_ID: Record<string, string> = {
+	tokyo: 'lived', kanagawa: 'lived', miyagi: 'lived',
+	hokkaido: 'stayed', kyoto: 'stayed', osaka: 'stayed', okinawa: 'stayed', fukuoka: 'stayed', nagano: 'stayed', shizuoka: 'stayed', ishikawa: 'stayed', hiroshima: 'stayed', aomori: 'stayed', nagasaki: 'stayed', kagoshima: 'stayed', tochigi: 'stayed',
+	saitama: 'visited', chiba: 'visited', gunma: 'visited', yamanashi: 'visited', nara: 'visited', hyogo: 'visited', aichi: 'visited', gifu: 'visited', niigata: 'visited', yamagata: 'visited', iwate: 'visited', kagawa: 'visited', kumamoto: 'visited', oita: 'visited', toyama: 'visited',
+	ibaraki: 'landed', okayama: 'landed', akita: 'landed', ehime: 'landed', shimane: 'landed',
+	fukushima: 'passed', shiga: 'passed', mie: 'passed', yamaguchi: 'passed', fukui: 'passed', saga: 'passed',
+}
+const jpTravelCount = JP_SQUARE_LIST.filter(([id]) => ['lived', 'stayed', 'visited', 'landed'].includes(JP_TRAVEL_LEVEL_BY_ID[id] ?? 'notyet')).length
+
+const jpTravel = {
+	label: '旅の記録（都道府県）',
+	description: 'The prefectures, each in the style of how well a traveller knows it, from lived to not yet: a map of styles, its legend made of them.',
+	subject: { area: 'jp', unit: 'prefecture', variant: 'travel record' },
+	grid: { rowStart: 1, rowEnd: 12, colStart: 1, colEnd: 13, cellAspectRatio: { width: 1, height: 1 } },
+	view: { mapWidthMax: 560, backgroundColor: '#F2F6FAFF', groupGreyedIdList: [], labelSize: 0.28, isLegendShown: true },
+	styleList: JP_TRAVEL_LEVEL_LIST.map((level) => ({ ...level, ...(level.border ? {} : { border: '#FFFFFFFF' }), borderWidth: 0.05, radius: 0.1 })),
+	compList: JP_SQUARE_LIST.map(([id, label, col, row, rowCount = 1]) => ({ id, kind: 'block', label, shape: rect(row, row + rowCount - 1, col, col), styleId: JP_TRAVEL_LEVEL_BY_ID[id] ?? 'notyet' })),
+	noteList: [
+		{ id: 'title', text: '旅の記録', at: [1.6, 1.3], color: '#1C2430FF', size: 0.62, isBold: true },
+		{ id: 'count', text: `足を踏み入れたのは 47 のうち ${jpTravelCount}`, at: [2.5, 1.3], color: '#5F6878FF', size: 0.3 },
 	],
 }
 
@@ -235,8 +273,8 @@ const cnTransit = {
 	noteList: [
 		crossing('border-kz', 'カザフスタン国境', [11.3, 3]),
 		crossing('border-mn', 'モンゴル国境', [11, 33], { place: 'above' }),
-		crossing('border-ru-west', 'ロシア国境', [2.7, 44.6]),
-		crossing('border-ru-east', 'ロシア国境', [2.7, 54]),
+		crossing('border-ru-west', 'ロシア国境', [2, 44.6], { place: 'lower-right' }),
+		crossing('border-ru-east', 'ロシア国境', [2, 54], { place: 'lower-right' }),
 		crossing('border-kp', '北朝鮮国境', [23, 54.6], { place: 'below' }),
 		crossing('border-vn', 'ベトナム国境', [50, 32.6], { place: 'below' }),
 		{ id: 'border-la', text: 'ラオス国境', at: [49, 24.7], place: 'below', symbol: 'circle', color: NOTE_GREEN, size: 0.9, symbolSize: 1.1 },
@@ -253,11 +291,111 @@ const cnTransit = {
 	],
 }
 
+// ---------- the United States by state ----------
+
+// The states drawn on a grid of meridians and parallels: most of their borders are, which makes the
+// country a map of rectangles. A shape is written in degrees (latitude, longitude: north and west
+// negative as usual for the west), a vertex where two borders meet, and put on the grid: a row a
+// degree of latitude, a column a degree of longitude west of 77°W and half a degree east of it, so
+// that the small states of the Northeast get room (the stretch any tile map of the country makes).
+// Alaska and Hawaii are insets, drawn on the grid directly. Labels are postal codes.
+const US_LON_STRETCH = -77
+const usRow = (lat: number) => 50 - lat
+const usCol = (lon: number) => (lon <= US_LON_STRETCH ? lon + 126 : 49 + 2 * (lon - US_LON_STRETCH))
+const usShape = (...pointList: [number, number][]) => {
+	const point = pointList.map(([lat, lon]) => [usRow(lat), usCol(lon)] as [number, number])
+	const rowList = point.map(([row]) => row)
+	const colList = point.map(([, col]) => col)
+	const isRect = point.length === 4 && point.every(([row, col]) => (row === Math.min(...rowList) || row === Math.max(...rowList)) && (col === Math.min(...colList) || col === Math.max(...colList)))
+	if (isRect) return rect(Math.min(...rowList), Math.max(...rowList) - 1, Math.min(...colList), Math.max(...colList) - 1)
+	return { type: 'polygon', pointList: point }
+}
+const usBox = (latNorth: number, latSouth: number, lonWest: number, lonEast: number) => usShape([latNorth, lonWest], [latNorth, lonEast], [latSouth, lonEast], [latSouth, lonWest])
+
+// a state: its postal code, its region, its shape, and where its label stands when the middle of
+// its shape is no good place (Michigan's is in the strait between its two peninsulas)
+const US_STATE_LIST: [string, string, Record<string, unknown>, [number, number]?][] = [
+	// the West
+	['WA', 'west', usBox(49, 46, -125, -117)],
+	['OR', 'west', usBox(46, 42, -125, -117)],
+	['CA', 'west', usShape([42, -125], [42, -120], [39, -120], [35, -114], [32, -114], [32, -117], [34, -119], [35, -121], [38, -123], [40, -125])],
+	['NV', 'west', usShape([42, -120], [42, -114], [35, -114], [39, -120])],
+	['ID', 'west', usShape([49, -117], [49, -116], [47, -116], [45, -114], [45, -111], [42, -111], [42, -117])],
+	['MT', 'west', usShape([49, -116], [49, -104], [45, -104], [45, -114], [47, -116])],
+	['WY', 'west', usBox(45, 41, -111, -104)],
+	['UT', 'west', usShape([42, -114], [42, -111], [41, -111], [41, -109], [37, -109], [37, -114])],
+	['CO', 'west', usBox(41, 37, -109, -102)],
+	['AZ', 'west', usShape([37, -114], [37, -109], [31, -109], [31, -111], [32, -114])],
+	['NM', 'west', usShape([37, -109], [37, -103], [32, -103], [32, -107], [31, -107], [31, -109])],
+	// the Midwest
+	['ND', 'midwest', usBox(49, 46, -104, -97)],
+	['SD', 'midwest', usBox(46, 43, -104, -97)],
+	['NE', 'midwest', usShape([43, -104], [43, -96], [40, -96], [40, -102], [41, -102], [41, -104])],
+	['KS', 'midwest', usBox(40, 37, -102, -95)],
+	['MN', 'midwest', usShape([49, -97], [49, -90], [47, -92], [45, -93], [43, -91], [43, -97])],
+	['IA', 'midwest', usBox(43, 40, -96, -91)],
+	['MO', 'midwest', usShape([40, -95], [40, -91], [39, -91], [38, -90], [37, -89], [36, -90], [36, -94], [37, -94], [37, -95])],
+	['WI', 'midwest', usShape([47, -92], [47, -90], [45, -87], [42, -87], [42, -91], [43, -91], [45, -93])],
+	['IL', 'midwest', usShape([42, -91], [42, -87], [39, -87], [38, -88], [37, -89], [38, -90], [39, -91])],
+	['MI', 'midwest', usShape([47, -90], [47, -85], [46, -84], [44, -83], [44, -82], [42, -83], [42, -86], [44, -86], [45, -85], [46, -85], [46, -86], [45, -87]), [usRow(43.6), usCol(-84.6)]],
+	['IN', 'midwest', usShape([42, -87], [42, -85], [39, -85], [38, -86], [38, -88], [39, -87])],
+	['OH', 'midwest', usShape([42, -85], [42, -80], [40, -80], [39, -82], [38, -83], [39, -85])],
+	// the South
+	['OK', 'south', usShape([37, -103], [37, -94], [34, -94], [34, -100], [36, -100], [36, -103])],
+	['TX', 'south', usShape([36, -103], [36, -100], [34, -100], [34, -94], [29, -94], [28, -97], [26, -97], [28, -100], [29, -103], [31, -105], [32, -107], [32, -103])],
+	['AR', 'south', usShape([36, -94], [36, -90], [35, -90], [33, -91], [33, -94])],
+	['LA', 'south', usShape([33, -94], [33, -91], [31, -91], [31, -89], [29, -89], [29, -94])],
+	['KY', 'south', usShape([38, -88], [38, -86], [39, -85], [38, -83], [37, -82], [37, -89])],
+	['TN', 'south', usShape([37, -89], [37, -82], [35, -84], [35, -90], [36, -90])],
+	['MS', 'south', usShape([35, -90], [35, -88], [30, -88], [30, -89], [31, -89], [31, -91], [33, -91])],
+	['AL', 'south', usShape([35, -88], [35, -85], [31, -85], [31, -87], [30, -87], [30, -88])],
+	['GA', 'south', usShape([35, -85], [35, -83], [32, -81], [31, -81], [31, -85])],
+	['FL', 'south', usShape([31, -87], [31, -81], [25, -80], [25, -81], [28, -83], [30, -84], [30, -87])],
+	['SC', 'south', usShape([35, -81], [34, -79], [32, -81], [35, -83])],
+	['NC', 'south', usShape([37, -82], [37, -76], [35, -75.5], [34, -77.5], [34, -79], [35, -81], [35, -84])],
+	['VA', 'south', usShape([39, -77], [38, -76], [38, -75], [37, -76], [37, -82], [38, -80])],
+	['WV', 'south', usShape([40, -80], [40, -79], [39, -77], [38, -80], [37, -82], [38, -83], [39, -82])],
+	['MD', 'south', usShape([40, -79], [40, -76], [38, -76], [39, -77])],
+	['DE', 'south', usBox(40, 38, -76, -75)],
+	// the Northeast
+	['PA', 'northeast', usShape([42, -80], [42, -75.5], [41, -75], [40, -75], [40, -80])],
+	['NY', 'northeast', usShape([42, -80], [43, -79], [43, -76.5], [45, -75], [45, -73.5], [41, -73.5], [41, -72], [40, -72], [40, -74], [41, -74], [41, -75], [42, -75.5])],
+	['NJ', 'northeast', usShape([41, -75], [41, -74], [40, -74], [39, -74.5], [39, -75])],
+	['CT', 'northeast', usBox(42, 41, -73.5, -72)],
+	['RI', 'northeast', usBox(42, 41, -72, -71)],
+	['MA', 'northeast', usShape([43, -73.5], [43, -70.5], [42, -70], [41, -70], [41, -71], [42, -71], [42, -73.5])],
+	['VT', 'northeast', usShape([45, -73.5], [45, -71.5], [43, -72.5], [43, -73.5])],
+	['NH', 'northeast', usShape([45, -71.5], [45, -71], [43, -70.5], [43, -72.5])],
+	['ME', 'northeast', usShape([43, -70.5], [45, -71], [47, -70], [48, -69], [47, -68], [45, -67], [44, -68.5])],
+	// the insets, on the grid itself: Alaska under California, Hawaii under Arizona
+	['AK', 'west', polygon([19, 1], [19, 7], [22, 7], [24, 10], [24, 9], [23, 7], [22, 5], [24, 1])],
+	['HI', 'west', polygon([21, 13], [21, 15], [23, 18], [24, 18], [24, 16], [22, 13])],
+]
+
+const US_REGION_LIST: { id: string; label: string; color: string; shape: Record<string, unknown> }[] = [
+	{ id: 'west', label: 'West', color: '#BCEEE0FF', shape: rect(20, 20, 51, 58) },
+	{ id: 'midwest', label: 'Midwest', color: '#F3E889FF', shape: rect(20, 20, 60, 67) },
+	{ id: 'south', label: 'South', color: '#F2A391FF', shape: rect(22, 22, 51, 58) },
+	{ id: 'northeast', label: 'Northeast', color: '#B994D1FF', shape: rect(22, 22, 60, 67) },
+]
+
+const usState = {
+	label: 'United States by state',
+	description: 'The fifty states on a grid of meridians and parallels: most of their borders are, so most states are rectangles. The Northeast is drawn wider than it is, Alaska and Hawaii as insets.',
+	subject: { area: 'us', unit: 'state', variant: 'outline' },
+	grid: { rowStart: 1, rowEnd: 24, colStart: 1, colEnd: 68, cellAspectRatio: { width: 0.8, height: 1 } },
+	view: { mapWidthMax: 900, backgroundColor: '#eaf5ff', groupGreyedIdList: [], labelSize: 0.75 },
+	compList: [
+		...US_REGION_LIST.map((region) => ({ id: `group-${region.id}`, kind: 'group', label: region.label, shape: region.shape, childIdList: US_STATE_LIST.filter(([, regionId]) => regionId === region.id).map(([code]) => code.toLowerCase()), color: region.color })),
+		...US_STATE_LIST.map(([code, , shape, labelAt]) => ({ id: code.toLowerCase(), kind: 'block', label: code, shape, ...(labelAt ? { labelAt } : {}) })),
+	],
+}
+
 // ---------- the maps the package had, said what they are maps of ----------
 
 // what a map of the reference implementation is a map of, added to it as it is: its shapes stay
 const SUBJECT_PATCH_LIST: { object: string; key: string; patch: Record<string, unknown> }[] = [
-	{ object: OBJECT_JAPAN, key: 'jp-prefecture', patch: { description: 'Blocks of one or two cells following the outline of the country: the tile map the selector of Japanese areas opens with.', subject: { area: 'jp', unit: 'prefecture', variant: 'tile' } } },
+	{ object: OBJECT_JAPAN, key: 'jp-prefecture', patch: { description: 'Blocks one or two squares long following the outline of the country, on a grid of half squares (Shikoku half a square to the west and half a square up): the tile map the selector of Japanese areas opens with.', subject: { area: 'jp', unit: 'prefecture', variant: 'tile' } } },
 	{ object: OBJECT_JAPAN, key: 'jp-prefecture-wide', patch: { description: 'The same prefectures on a wider grid, with more sea between the islands.', subject: { area: 'jp', unit: 'prefecture', variant: 'wide' } } },
 ]
 
@@ -267,6 +405,8 @@ const SEED_LIST: MapSeed[] = [
 	{ object: OBJECT_JAPAN, key: 'jp-kanto', name: '関東地方マップ', data: jpKanto },
 	{ object: OBJECT_JAPAN, key: 'jp-tokyo-ward', name: '東京23区タイルマップ', data: jpTokyoWard },
 	{ object: OBJECT_EXAMPLE, key: 'cn-transit', name: '240時間トランジットビザ免除で行ける地域', data: cnTransit },
+	{ object: OBJECT_EXAMPLE, key: 'us-state', name: 'United States by state', data: usState },
+	{ object: OBJECT_EXAMPLE, key: 'jp-travel', name: '旅の記録（都道府県）', data: jpTravel },
 ]
 
 function seedTextBuild(seed: MapSeed) {

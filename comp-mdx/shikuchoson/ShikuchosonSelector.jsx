@@ -10,6 +10,7 @@ import { prefectureKindConfigList } from './storePrefecture.js';
 import { mapBlockAssetListGet, mapBlockAssetRead } from '../map-block/MapBlockObject.js';
 import { shikuchosonEffectiveSignature, shikuchosonPartDataOf, shikuchosonStackOf } from './ShikuchosonObject.js';
 import { SHIKUCHOSON_KIND_BASIS } from './ShikuchosonStack.js';
+import { t } from '../i18n/map-styles-i18n.js';
 
 // The mode "selector" of a frontend object of the type shikuchoson.jp (doc/shikuchoson.md): the
 // selectors of regions, prefectures (with a map of them) and municipalities, working together.
@@ -109,8 +110,8 @@ function ShikuchosonPanel({ shikuchoson }) {
       && viewData.selectorData.tagScrollState?.isOverflow === true;
     return (
       <>
-        {isReorderHintShown ? <span className="selector-guidance-text">ドラッグで並べ替え</span> : null}
-        {isWheelScrollHintShown ? <span className="selector-guidance-text">ホイールで横スクロール</span> : null}
+        {isReorderHintShown ? <span className="selector-guidance-text">{t('ドラッグで並べ替え')}</span> : null}
+        {isWheelScrollHintShown ? <span className="selector-guidance-text">{t('ホイールで横スクロール')}</span> : null}
       </>
     );
   };
@@ -120,24 +121,24 @@ function ShikuchosonPanel({ shikuchoson }) {
       <button
         type="button"
         className="municipality-text-button municipality-title-button"
-        aria-label="検索欄表示を切り替え"
+        aria-label={t('検索欄表示を切り替え')}
         onClick={() => handleSelectorEvent(selectorStore, 'searchDisplayModeToggle', {})}
       >
-        {viewData.selectorData.searchDisplayMode === 'wrap' ? '折返' : '1行'}
+        {viewData.selectorData.searchDisplayMode === 'wrap' ? t('折返') : t('1行')}
       </button>
       <button
         type="button"
         className="municipality-text-button municipality-title-button"
         onClick={() => handleSelectorEvent(selectorStore, 'selectedClear', {})}
       >
-        {config.clearSelectedText || 'クリア'}
+        {config.clearSelectedText || t('クリア')}
       </button>
       <button
         type="button"
         className="municipality-text-button municipality-title-button"
         onClick={() => handleSelectorEvent(selectorStore, 'searchTextClear', {})}
       >
-        {config.clearSearchText || '入力クリア'}
+        {config.clearSearchText || t('入力クリア')}
       </button>
     </div>
   );
@@ -149,20 +150,20 @@ function ShikuchosonPanel({ shikuchoson }) {
         className="municipality-text-button municipality-title-button"
         onClick={() => handleRegionSelectorEvent('selectedAll', {})}
       >
-        全選択
+        {t('全選択')}
       </button>
       <button
         type="button"
         className="municipality-text-button municipality-title-button"
         onClick={() => handleRegionSelectorEvent('selectedClear', {})}
       >
-        クリア
+        {t('クリア')}
       </button>
       <button
         type="button"
         className="region-selector-settings-button"
-        aria-label="地域色設定を開く"
-        title="地域色設定"
+        aria-label={t('地域色設定を開く')}
+        title={t('地域色設定')}
         onClick={() => handleRegionSelectorEvent('colorEditorOpenChange', { isOpen: true })}
       >
         <SettingsIcon width={16} height={16} />
@@ -171,7 +172,7 @@ function ShikuchosonPanel({ shikuchoson }) {
   );
 
   const renderSelectedSummaryGroup = ({ label, itemList, textGet, isRegionColorShown = true }) => (
-    <section className="selected-summary-group" aria-label={`選択中${label}`}>
+    <section className="selected-summary-group" aria-label={t('選択中の{label}', { label })}>
       <div className="selected-summary-group-title">
         <span>{label}</span>
         <span className="selected-summary-count">{itemList.length}</span>
@@ -186,30 +187,30 @@ function ShikuchosonPanel({ shikuchoson }) {
           >
             {textGet(item)}
           </span>
-        )) : <span className="selected-summary-empty">未選択</span>}
+        )) : <span className="selected-summary-empty">{t('未選択')}</span>}
       </div>
     </section>
   );
 
   const renderSelectedSummaryPanel = () => (
-    <section className="selected-summary-section" aria-label="現在の選択">
+    <section className="selected-summary-section" aria-label={t('現在の選択')}>
       <div className="selected-summary-divider" aria-hidden="true">
-        <span>現在の選択</span>
+        <span>{t('現在の選択')}</span>
       </div>
       <div className="selected-summary-panel">
         <div className="selected-summary-grid">
           {renderSelectedSummaryGroup({
-            label: '地域',
+            label: t('地域'),
             itemList: regionSelectedList,
             textGet: (item) => item.displayName,
           })}
           {renderSelectedSummaryGroup({
-            label: '都道府県',
+            label: t('都道府県'),
             itemList: prefectureViewData.itemSelectedList,
             textGet: (item) => item.displayName,
           })}
           {renderSelectedSummaryGroup({
-            label: '市区町村',
+            label: t('市区町村'),
             itemList: municipalityViewData.itemSelectedList,
             textGet: (item) => item.displayName,
             isRegionColorShown: false,
@@ -249,7 +250,7 @@ function ShikuchosonPanel({ shikuchoson }) {
       <div className="feature-header">
         <div>
           <p className="eyebrow">SHIKUCHONSON SEARCH</p>
-          <h2>市区町村検索</h2>
+          <h2>{t('市区町村検索')}</h2>
         </div>
       </div>
       <div className="shikuchoson-body">
@@ -258,7 +259,7 @@ function ShikuchosonPanel({ shikuchoson }) {
           <div className="selector-keep-open-boundary">
             <section className="selector-block" data-dropdown-keep-open-boundary={`${selectorPrefectureId} ${selectorMunicipalityId}`}>
               <div className="selector-block-title">
-                <span className="selector-block-title-label">地域</span>
+                <span className="selector-block-title-label">{t('地域')}</span>
                 {renderRegionTitleControls()}
               </div>
               <RegionSelector
@@ -273,15 +274,15 @@ function ShikuchosonPanel({ shikuchoson }) {
                 checked={storePrefecture.selectorData.availableItemIdList !== null}
                 onChange={(event) => handleRegionFilterEnabledChange(event.target.checked)}
               />
-              <span>地域の選択で都道府県候補を絞り込む</span>
+              <span>{t('地域の選択で都道府県候補を絞り込む')}</span>
             </label>
 
             <section className="selector-block" data-dropdown-keep-open-boundary={selectorPrefectureId}>
               <div className="selector-block-title">
-                <span className="selector-block-title-label">都道府県</span>
+                <span className="selector-block-title-label">{t('都道府県')}</span>
                 {renderSelectorTitleControls(storePrefecture, prefectureViewData, {
-                  clearSelectedText: 'クリア',
-                  clearSearchText: '入力クリア',
+                  clearSelectedText: t('クリア'),
+                  clearSearchText: t('入力クリア'),
                 })}
                 {renderSelectorTitleHints(prefectureViewData)}
               </div>
@@ -293,10 +294,10 @@ function ShikuchosonPanel({ shikuchoson }) {
                   kindConfigList: prefectureKindConfigList,
                   isKindFilterShown: false,
                   isKindIconShown: false,
-                  placeholderText: '都道府県を検索',
-                  selectedAriaLabel: '選択済み都道府県',
-                  clearSelectedText: 'クリア',
-                  clearSearchText: '入力クリア',
+                  placeholderText: t('都道府県を検索'),
+                  selectedAriaLabel: t('選択済み都道府県'),
+                  clearSelectedText: t('クリア'),
+                  clearSearchText: t('入力クリア'),
                   dropdownType: 'prefecture',
                   dropdownKeepOpenBoundaryId: selectorPrefectureId,
                   prefectureDropdownConfig: {
@@ -317,15 +318,15 @@ function ShikuchosonPanel({ shikuchoson }) {
                 storePrefecture.selectorData.itemSelectedIdList,
               )}
             />
-            <span>都道府県の選択で市区町村候補を絞り込む</span>
+            <span>{t('都道府県の選択で市区町村候補を絞り込む')}</span>
           </label>
 
           <section className="selector-block" data-dropdown-keep-open-boundary={selectorMunicipalityId}>
             <div className="selector-block-title">
-              <span className="selector-block-title-label">市区町村</span>
+              <span className="selector-block-title-label">{t('市区町村')}</span>
               {renderSelectorTitleControls(storeMunicipality, municipalityViewData, {
-                clearSelectedText: 'クリア',
-                clearSearchText: '入力クリア',
+                clearSelectedText: t('クリア'),
+                clearSearchText: t('入力クリア'),
               })}
               {renderSelectorTitleHints(municipalityViewData)}
             </div>
@@ -340,10 +341,10 @@ function ShikuchosonPanel({ shikuchoson }) {
                 isPrefectureFilterShown: storeMunicipality.filterConfig.isPrefectureFilterEnabled
                   || storeMunicipality.prefectureFilterList.length > 0,
                 isSelectedPrefectureBadgeShown: true,
-                placeholderText: '市区町村を検索',
-                selectedAriaLabel: '選択済み市区町村',
-                clearSelectedText: 'クリア',
-                clearSearchText: '入力クリア',
+                placeholderText: t('市区町村を検索'),
+                selectedAriaLabel: t('選択済み市区町村'),
+                clearSelectedText: t('クリア'),
+                clearSearchText: t('入力クリア'),
                 dropdownKeepOpenBoundaryId: selectorMunicipalityId,
               },
             })}

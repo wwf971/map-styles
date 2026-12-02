@@ -14,6 +14,7 @@ import {
   SelectedTag,
 } from './MunicipalitySelectedTags.jsx';
 import './MunicipalitySelector.css';
+import { t } from '../i18n/map-styles-i18n.js';
 
 function isTargetInsideKeepOpenBoundary(target, boundaryId) {
   if (!boundaryId || !(target instanceof Element)) return false;
@@ -36,7 +37,7 @@ function MunicipalitySelector({ data, config, onEvent }) {
   const isSelectedPrefectureBadgeShown = config.isSelectedPrefectureBadgeShown === true;
   const isPrefectureFilterShown = config.isPrefectureFilterShown === true;
   const isSpecialFilterShown = (data.specialFilterList || []).length > 0;
-  const placeholderText = config.placeholderText || '市区町村を検索';
+  const placeholderText = config.placeholderText || t('市区町村を検索');
   const selectedAriaLabel = config.selectedAriaLabel || 'Selected items';
   const isFilterRowShown = isKindFilterShown || isPrefectureFilterShown || isSpecialFilterShown;
   const isPrefectureDropdown = config.dropdownType === 'prefecture';
@@ -342,7 +343,7 @@ function MunicipalitySelector({ data, config, onEvent }) {
             <button
               type="button"
               className="municipality-drag-scroll municipality-drag-scroll-left"
-              aria-label="左へスクロール"
+              aria-label={t('左へスクロール')}
               onPointerEnter={() => onEvent('dragScrollHoverChange', { direction: 'left', isHover: true })}
               onPointerLeave={() => onEvent('dragScrollHoverChange', { direction: 'left', isHover: false })}
               onDragOver={(event) => {
@@ -409,7 +410,7 @@ function MunicipalitySelector({ data, config, onEvent }) {
             <button
               type="button"
               className="municipality-drag-scroll municipality-drag-scroll-right"
-              aria-label="右へスクロール"
+              aria-label={t('右へスクロール')}
               onPointerEnter={() => onEvent('dragScrollHoverChange', { direction: 'right', isHover: true })}
               onPointerLeave={() => onEvent('dragScrollHoverChange', { direction: 'right', isHover: false })}
               onDragOver={(event) => {
@@ -431,15 +432,15 @@ function MunicipalitySelector({ data, config, onEvent }) {
             <button
               type="button"
               className={`municipality-drag-cancel-drop is-${searchDisplayMode} ${searchDisplayMode === 'single' && !isSingleLineDragScrollShown ? 'is-without-scroll-zones' : ''}`}
-              aria-label="ドラッグをキャンセル"
-              title="ドラッグをキャンセル"
+              aria-label={t('ドラッグをキャンセル')}
+              title={t('ドラッグをキャンセル')}
               onClick={handleDragCancelDrop}
               onDragEnter={handleDragCancelHover}
               onDragOver={handleDragCancelHover}
               onDragLeave={handleDragCancelLeave}
               onDrop={handleDragCancelDrop}
             >
-              ドラッグをキャンセル
+              {t('ドラッグをキャンセル')}
             </button>
           ) : null}
         </div>

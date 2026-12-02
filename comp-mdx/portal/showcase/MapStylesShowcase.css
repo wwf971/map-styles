@@ -187,19 +187,22 @@
   font-weight: 800;
 }
 
-/* a demonstration enlarged: the head makes room, the topics stay to leave by */
-.map-showcase.is-focused .map-showcase-head {
+/* a demonstration enlarged, or the editor: the head makes room, the topics stay to leave by */
+.map-showcase.is-focused .map-showcase-head,
+.map-showcase.is-editor .map-showcase-head {
   max-height: 0;
   padding-top: 0;
   opacity: 0;
 }
 
-.map-showcase.is-focused .map-showcase-topic {
+.map-showcase.is-focused .map-showcase-topic,
+.map-showcase.is-editor .map-showcase-topic {
   padding-top: 2px;
   padding-bottom: 10px;
 }
 
-.map-showcase.is-focused .map-showcase-topic-line {
+.map-showcase.is-focused .map-showcase-topic-line,
+.map-showcase.is-editor .map-showcase-topic-line {
   display: none;
 }
 
@@ -239,42 +242,81 @@
   border-radius: 20px;
 }
 
+/* where a card stands on the ring: set on the card, read by the card alone. registered as not
+   inherited, so that a turn changes the style of the cards and nothing inside them */
+@property --offset {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --offset-abs {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
 /* a card stands where its distance from the middle says (--offset): beside the middle it is
-   smaller and paler, farther it is gone. the middle of the stage is the middle of the card */
+   smaller and paler, farther it is gone. the middle of the stage is the middle of the card. the card
+   only moves; its face holds what it shows, a box of its own for the browser (contain: strict: its
+   size is the card's, never its content's), and its lift is a shadow on a layer of its own, which
+   only fades: a turn moves layers and draws nothing again */
 .map-showcase-card {
   --card-w: min(112cqh, 60cqw, 760px);
   position: absolute;
   top: 0;
   bottom: 0;
   left: 50%;
-  display: flex;
   box-sizing: border-box;
   width: var(--card-w);
   margin-left: calc(var(--card-w) / -2);
-  flex-direction: column;
-  overflow: hidden;
-  border: 1px solid var(--msc-line);
   border-radius: 20px;
-  background: var(--msc-card);
-  box-shadow: 0 1px 2px rgb(28 36 48 / 5%), 0 10px 30px -12px rgb(28 36 48 / 18%);
   opacity: calc(1 - var(--offset-abs) * 0.5);
   transform: translateX(calc(var(--offset) * (var(--card-w) * 0.88 + 14px))) scale(calc(1 - var(--offset-abs) * 0.13));
   transition:
     transform 760ms cubic-bezier(0.22, 0.8, 0.22, 1),
     opacity 520ms ease,
     width 560ms cubic-bezier(0.22, 0.8, 0.22, 1),
-    margin-left 560ms cubic-bezier(0.22, 0.8, 0.22, 1),
-    box-shadow 400ms ease;
-  will-change: transform;
+    margin-left 560ms cubic-bezier(0.22, 0.8, 0.22, 1);
+  will-change: transform, opacity;
+}
+
+.map-showcase-card-face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  box-sizing: border-box;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--msc-line);
+  border-radius: inherit;
+  background: var(--msc-card);
+  box-shadow: 0 1px 2px rgb(28 36 48 / 5%), 0 10px 30px -12px rgb(28 36 48 / 18%);
+  contain: strict;
+}
+
+.map-showcase-card-lift {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  box-shadow: 0 2px 4px rgb(28 36 48 / 6%), 0 26px 60px -22px rgb(28 36 48 / 34%);
+  opacity: 0;
+  transition: opacity 400ms ease;
+  will-change: opacity;
+  pointer-events: none;
 }
 
 .map-showcase-card.is-active {
   z-index: 3;
-  box-shadow: 0 2px 4px rgb(28 36 48 / 6%), 0 26px 60px -22px rgb(28 36 48 / 34%);
+}
+
+.map-showcase-card.is-active .map-showcase-card-lift {
+  opacity: 1;
 }
 
 /* a card going around behind the others: put at its new place unseen, then it appears */
-.map-showcase-card.is-jump {
+.map-showcase-card.is-jump,
+.map-showcase-card.is-jump .map-showcase-card-lift {
   opacity: 0;
   transition: none;
 }
@@ -514,6 +556,10 @@
   line-height: 1.5;
 }
 
+.map-showcase-side-text.is-small {
+  font-size: 13px;
+}
+
 .map-showcase-fact-list {
   display: flex;
   margin: 0;
@@ -727,15 +773,19 @@
 
 /* ---------- where the ring is: the arrows, a dot a demonstration ---------- */
 
+/* a box of its own for the browser, of a fixed height: the bar of the dot in the middle grows and
+   shrinks while the ring turns, and lays out nothing outside this row */
 .map-showcase-turn {
   display: flex;
   flex: 0 0 auto;
+  box-sizing: border-box;
+  height: 48px;
   align-items: center;
   justify-content: center;
   gap: 10px;
-  min-height: 40px;
   padding-top: 8px;
   transition: opacity 300ms ease;
+  contain: strict;
 }
 
 .map-showcase-stage-shell.is-focused .map-showcase-turn {
@@ -764,33 +814,42 @@
 }
 
 .map-showcase-turn-dot-list {
-  display: flex;
-  align-items: center;
-  gap: 7px;
+  position: relative;
+  height: 9px;
 }
 
+/* a dot is moved, never resized: its place is a transform (ShowcaseStage.jsx) */
 .map-showcase-turn-dot {
-  position: relative;
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 9px;
   height: 9px;
   padding: 0;
-  overflow: hidden;
   border: 0;
   border-radius: 999px;
   background: rgb(28 36 48 / 22%);
   cursor: pointer;
-  transition: width 320ms ease, background-color 200ms ease;
+  transition: transform 320ms ease, background-color 200ms ease;
 }
 
 .map-showcase-turn-dot:hover {
   background: rgb(28 36 48 / 45%);
 }
 
-/* the one in the middle is a bar; while the ring turns on its own, the bar fills for as long
-   as the demonstration stays */
-.map-showcase-turn-dot.is-active {
+/* the pill over the dot in the middle; while the ring turns on its own, it fills for as long as
+   the demonstration stays */
+.map-showcase-turn-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
   width: 34px;
-  background: rgb(28 36 48 / 22%);
+  height: 9px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(28 36 48 / 30%);
+  transition: transform 320ms ease;
+  pointer-events: none;
 }
 
 .map-showcase-turn-fill {
@@ -800,7 +859,7 @@
   background: var(--msc-ink);
 }
 
-.map-showcase-turn-dot.is-turning .map-showcase-turn-fill {
+.map-showcase-turn-pill.is-turning .map-showcase-turn-fill {
   transform-origin: left center;
   animation: map-showcase-fill var(--turn-ms, 6500ms) linear both;
 }
@@ -818,6 +877,468 @@
 @keyframes map-showcase-appear {
   from { opacity: 0; }
   to { opacity: 1; }
+}
+
+/* ---------- the variants of a map: a chip each, on the card and enlarged ---------- */
+
+/* on a card, at its top left, over the press of the whole card; pressed only on the card in the middle */
+.map-showcase-card-variant {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 7;
+  max-width: calc(100% - 120px);
+}
+
+.map-showcase-card:not(.is-active) .map-showcase-card-variant,
+.map-showcase-card.is-away .map-showcase-card-variant {
+  pointer-events: none;
+}
+
+.map-showcase-card-variant .map-showcase-chip:not(.is-selected) {
+  background: rgb(255 255 255 / 88%);
+}
+
+.map-showcase-variant-switch .map-showcase-chip {
+  font-weight: 700;
+}
+
+/* another variant shown: the map comes in, as a card's map does when it is first drawn */
+.map-showcase-fit {
+  animation: map-showcase-appear 260ms ease both;
+}
+
+/* ---------- a map as an image: a word, then a button a format ---------- */
+
+.map-showcase-image-buttons {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-showcase-image-buttons .map-block-image-label {
+  margin-right: 2px;
+  color: var(--msc-muted);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.map-showcase-image-buttons .map-showcase-button {
+  min-width: 52px;
+  padding-inline: 10px;
+}
+
+.map-showcase-image-buttons .map-block-image-message {
+  flex-basis: 100%;
+  color: #b42318;
+  font-size: 12px;
+}
+
+/* ---------- the editor: the reader's maps beside, the one shown in the editor ---------- */
+
+.map-showcase-editor {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  gap: 14px;
+  margin: 0 clamp(8px, 2vw, 28px);
+  animation: map-showcase-rise 420ms ease both;
+}
+
+.map-showcase-editor-side,
+.map-showcase-editor-main {
+  box-sizing: border-box;
+  min-height: 0;
+  border: 1px solid var(--msc-line);
+  border-radius: 18px;
+  box-shadow: 0 1px 2px rgb(28 36 48 / 5%), 0 10px 30px -12px rgb(28 36 48 / 18%);
+}
+
+.map-showcase-editor-side {
+  display: flex;
+  flex: 0 0 250px;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 14px 14px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+  background: #fdfcf9;
+}
+
+.map-showcase-editor-side-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 4px;
+}
+
+.map-showcase-editor-side-title {
+  margin: 0;
+  color: var(--msc-ink);
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.map-showcase-editor-side-text {
+  margin: 0;
+  color: var(--msc-muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.map-showcase-editor-side-action {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 4px 6px;
+}
+
+.map-showcase-editor-side > .map-showcase-side-label {
+  padding: 6px 4px 0;
+  border-top: 1px solid var(--msc-line);
+}
+
+.map-showcase-editor-problem {
+  margin: 0 4px;
+  color: #b42318;
+  font-size: 12.5px;
+}
+
+/* the reader's maps: a row each, tight, its name and when it was last changed */
+.map-showcase-editor-list {
+  display: flex;
+  flex: 0 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden auto;
+  list-style: none;
+}
+
+.map-showcase-editor-list > li {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.map-showcase-editor-list-empty {
+  padding: 2px 4px;
+  color: var(--msc-muted);
+  font-size: 13px;
+}
+
+.map-showcase-editor-row {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 30px 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--msc-ink);
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.map-showcase-editor-row:hover {
+  background: rgb(28 36 48 / 5%);
+}
+
+.map-showcase-editor-row.is-selected {
+  background: var(--msc-ink);
+  color: #ffffff;
+}
+
+.map-showcase-editor-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-showcase-editor-row-time {
+  flex: 0 0 auto;
+  color: var(--msc-muted);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-showcase-editor-row.is-selected .map-showcase-editor-row-time {
+  color: rgb(255 255 255 / 72%);
+}
+
+.map-showcase-editor-row-more {
+  position: absolute;
+  right: 3px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--msc-muted);
+  font-size: 15px;
+  line-height: 1;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.map-showcase-editor-list > li:hover .map-showcase-editor-row-more,
+.map-showcase-editor-row-more:focus-visible,
+.map-showcase-editor-row.is-selected + .map-showcase-editor-row-more {
+  opacity: 1;
+}
+
+.map-showcase-editor-row.is-selected + .map-showcase-editor-row-more {
+  color: #ffffff;
+}
+
+.map-showcase-editor-row-more:hover {
+  background: rgb(28 36 48 / 10%);
+}
+
+.map-showcase-editor-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 4px;
+  color: var(--msc-muted);
+  font-size: 12.5px;
+}
+
+.map-showcase-editor-kept {
+  margin: auto 4px 0;
+  padding-top: 8px;
+  color: var(--msc-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.map-showcase-editor-main {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--msc-card);
+}
+
+/* a new map: blank, or a copy of a map of the page, a tile each */
+.map-showcase-editor-start {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 20px 24px 24px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+
+.map-showcase-editor-start-head {
+  display: flex;
+  max-width: 46em;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: 16px;
+}
+
+.map-showcase-editor-start-head .map-showcase-side-title {
+  padding-right: 0;
+}
+
+.map-showcase-editor-tile-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.map-showcase-editor-tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 0 10px;
+  overflow: hidden;
+  border: 1px solid var(--msc-line);
+  border-radius: 14px;
+  background: #fdfcf9;
+  transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.map-showcase-editor-tile:hover,
+.map-showcase-editor-tile:focus-within {
+  border-color: var(--msc-ink);
+  box-shadow: 0 10px 24px -14px rgb(28 36 48 / 40%);
+  transform: translateY(-1px);
+}
+
+.map-showcase-editor-tile-picture {
+  display: flex;
+  box-sizing: border-box;
+  aspect-ratio: 4 / 3;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 6px;
+  padding: 10px;
+  background-color: var(--demo-ground, #eaf5ff);
+  container-type: size;
+  pointer-events: none;
+}
+
+.map-showcase-editor-tile-map {
+  width: min(100cqw, calc(100cqh * var(--fit-aspect, 1.2)));
+}
+
+.map-showcase .map-showcase-editor-tile-map .map-block-map-frame,
+.map-showcase .map-showcase-editor-tile-map .map-block-map {
+  min-width: 0;
+  max-width: none;
+}
+
+.map-showcase .map-showcase-editor-tile-map .map-block-map {
+  border-color: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.map-showcase-editor-tile.is-blank .map-showcase-editor-tile-picture {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(to right, rgb(28 36 48 / 8%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(28 36 48 / 8%) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+.map-showcase-editor-blank-mark {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: 999px;
+  background: var(--msc-ink);
+  color: #ffffff;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.map-showcase-editor-tile-name {
+  display: -webkit-box;
+  padding: 0 12px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--msc-ink);
+  font-size: 14px;
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.map-showcase-editor-tile-fact {
+  padding: 0 12px;
+  color: var(--msc-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-showcase-editor-tile-hit {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  cursor: pointer;
+}
+
+.map-showcase-editor-tile-hit:focus-visible {
+  outline: 2px solid var(--msc-ink);
+  outline-offset: -2px;
+}
+
+/* the map shown: its name and how it is taken home, then the editor */
+.map-showcase-editor-draft {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+.map-showcase-editor-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--msc-line);
+  background: #fdfcf9;
+}
+
+.map-showcase-editor-head-words {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.map-showcase-editor-head-name {
+  overflow: hidden;
+  color: var(--msc-ink);
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-showcase-editor-head-fact {
+  color: var(--msc-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-showcase-editor-head-action {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-showcase-editor-head-action .map-showcase-image-buttons {
+  padding-left: 8px;
+  border-left: 1px solid var(--msc-line);
+}
+
+.map-showcase-editor-body {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 12px 18px 18px;
+  overflow: hidden auto;
+  overscroll-behavior-y: contain;
+}
+
+/* the map as large as lets the whole of it be seen in the window, whatever width its data asks for
+   (view.mapWidthMax is the map's own, taken home with it: it is not changed for the screen) */
+.map-showcase-editor-body .map-block-map-frame {
+  max-width: min(var(--map-block-map-width-max, 980px), max(360px, calc((100dvh - 440px) * var(--map-aspect, 1.2))));
 }
 
 /* ---------- a narrow window: one card at a time, an enlarged one in a column ---------- */
@@ -854,6 +1375,52 @@
     display: block;
     overflow: hidden auto;
     overscroll-behavior-y: contain;
+  }
+
+  .map-showcase-editor {
+    flex-direction: column;
+    overflow: hidden auto;
+  }
+
+  .map-showcase-editor-side {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
+
+  .map-showcase-editor-list {
+    max-height: 30vh;
+  }
+
+  .map-showcase-editor-main {
+    flex: 0 0 auto;
+    min-height: 70vh;
+  }
+
+  .map-showcase-editor-body .map-block-map-frame {
+    max-width: var(--map-block-map-width-max, 980px);
+  }
+
+  .map-showcase-editor-head-action .map-showcase-image-buttons {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .map-showcase-card-variant {
+    top: 12px;
+    left: 12px;
+    max-width: calc(100% - 96px);
+  }
+
+  .map-showcase-card-variant .map-showcase-chip-list {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .map-showcase-card-variant .map-showcase-chip {
+    min-height: 22px;
+    padding: 1px 7px;
+    font-size: 11px;
+    white-space: nowrap;
   }
 }
 
@@ -902,7 +1469,58 @@
 
   .map-showcase-stage-shell,
   .map-showcase-topic-line,
-  .map-showcase-demo.is-focused {
+  .map-showcase-demo.is-focused,
+  .map-showcase-fit,
+  .map-showcase-editor {
     animation: none;
+  }
+}
+
+/* the choice of a language, in the bar: the page's segmented control, small */
+.map-showcase .map-showcase-language .segmented-control-track {
+  height: 30px;
+  border: 1px solid var(--msc-line);
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 78%);
+}
+
+.map-showcase .map-showcase-language .segmented-control-segment {
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.map-showcase .map-showcase-language .segmented-control-highlight {
+  border-radius: 999px;
+}
+
+.map-showcase-language {
+  margin-right: 6px;
+}
+
+/* a narrow window: the name of the package on one line, the links on a line of their own when they
+   do not fit beside it */
+.map-showcase-brand span {
+  white-space: nowrap;
+}
+
+.map-showcase-bar {
+  flex-wrap: wrap;
+  row-gap: 2px;
+}
+
+.map-showcase-bar-link-list {
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+@media (max-width: 560px) {
+  .map-showcase-bar-link {
+    padding: 2px 8px;
+    font-size: 13.5px;
+  }
+
+  .map-showcase-language {
+    margin-right: 2px;
   }
 }

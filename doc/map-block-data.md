@@ -162,7 +162,7 @@ npx tsx script-data/map_block_v1_convert.ts <input.json | input.ts | input.sqlit
 
 | was | is now an asset of the object *Japanese areas*, partition example |
 | --- | --- |
-| `map-block/config/prefectureTileGridMapJp.ts`, the map the prefecture selector imported (14 x 16) | `jp-prefecture`, its name 日本都道府県タイルマップ |
+| `map-block/config/prefectureTileGridMapJp.ts`, the map the prefecture selector imported (14 x 16) | `jp-prefecture`, its name 日本都道府県タイルマップ (since doubled to 28 x 32: [The maps of the package](map-block-atlas.md)) |
 | version 1 of `japan-prefecture-tile-grid-map` in the sqlite backend (16 x 20), equal to `prefectureTileGridMapBakJp.ts` | `jp-prefecture-wide`, its name 日本都道府県タイルマップ (16×20, 2026-06-22) |
 
 The note of each first version says where it came from.

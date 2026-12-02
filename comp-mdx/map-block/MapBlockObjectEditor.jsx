@@ -6,6 +6,8 @@ import { MapBlockEditor } from './MapBlockEditor';
 import { MapBlockMapBar } from './MapBlockMapBar.jsx';
 import { createMapBlockStore } from './MapBlockStore';
 import { MapSinglePanel, MapSingleStore } from './single/MapSinglePanel.jsx';
+import { MapBlockImageButtons } from './image/MapBlockImageButtons.jsx';
+import { mapBlockWord } from './map-block-word';
 import {
 	MAP_BLOCK_KIND_MAP,
 	mapBlockAssetListGet,
@@ -282,7 +284,20 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 							placeText: mapBlockPartitionPlaceText(partition),
 							status: store.status,
 						}}
-						config={{ isEditing, isEditable, editUnavailableReason: service.editUnavailableReason }}
+						config={{
+							isEditing,
+							isEditable,
+							editUnavailableReason: service.editUnavailableReason,
+							// the map as an image, as it is in the editor now, unsaved changes included
+							actionTrailing: mapAsset && isLoaded ? (
+								<MapBlockImageButtons
+									mapDataGet={() => editorStore.data}
+									fileKey={mapAsset.key}
+									selectedIdListGet={() => (editorStore.config.mode === 'select' ? [...editorStore.selectedBlockIdsFinal] : [])}
+									label={mapBlockWord('Image')}
+								/>
+							) : null,
+						}}
 						onEvent={handleBarEvent}
 					/>
 					{!isEditing && store.message && store.isMessageError ? <div className="map-block-edit-message is-error">{store.message}</div> : null}

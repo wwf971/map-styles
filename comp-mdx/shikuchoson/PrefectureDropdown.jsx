@@ -2,6 +2,7 @@ import React from 'react';
 import { observer } from 'mobx-react-lite';
 import { MinusIcon, PlusIcon, SegmentedControl } from '@wwf971/react-comp-misc';
 import PrefectureMapSelectJp from './PrefectureMapSelectJp.jsx';
+import { t } from '../i18n/map-styles-i18n.js';
 
 const dropdownDisplayModeOptions = [
   { value: 'map', label: '地図' },
@@ -12,23 +13,23 @@ const dropdownDisplayModeOptions = [
 function ColCountControl({ value = 1, onChange }) {
   const valueSafe = Math.min(6, Math.max(1, Number(value) || 1));
   return (
-    <div className="dropdown-col-control" aria-label="一覧列数">
+    <div className="dropdown-col-control" aria-label={t('一覧列数')}>
       <button
         type="button"
         className="dropdown-col-button"
         disabled={valueSafe <= 1}
         onClick={() => onChange(valueSafe - 1)}
-        aria-label="一覧列数を減らす"
+        aria-label={t('一覧列数を減らす')}
       >
         <MinusIcon width={14} height={14} strokeWidth={2.4} aria-hidden="true" />
       </button>
-      <div className="dropdown-col-value">{valueSafe}列</div>
+      <div className="dropdown-col-value">{t('{count}列', { count: valueSafe })}</div>
       <button
         type="button"
         className="dropdown-col-button"
         disabled={valueSafe >= 6}
         onClick={() => onChange(valueSafe + 1)}
-        aria-label="一覧列数を増やす"
+        aria-label={t('一覧列数を増やす')}
       >
         <PlusIcon width={14} height={14} strokeWidth={2.4} aria-hidden="true" />
       </button>
@@ -92,7 +93,7 @@ function PrefectureRegionTable({ regionList = [], itemList = [], itemSelectedIdL
   const itemAvailableIdSet = Array.isArray(itemAvailableIdList) ? new Set(itemAvailableIdList) : null;
 
   return (
-    <div className="prefecture-region-table" role="list" aria-label="地域別都道府県">
+    <div className="prefecture-region-table" role="list" aria-label={t('地域別都道府県')}>
       {regionList.map((region) => (
         <div className="prefecture-region-row" role="listitem" key={region.id}>
           <div
@@ -139,17 +140,17 @@ function PrefectureDropdown({ data = {}, config = {}, onEvent, renderList }) {
   return (
     <div className="prefecture-dropdown">
       <div className="prefecture-dropdown-header">
-        <div className="prefecture-dropdown-title">表示</div>
+        <div className="prefecture-dropdown-title">{t('表示')}</div>
         {displayMode === 'list' ? (
           <ColCountControl
             value={listColCount}
             onChange={(columnCount) => onEvent('dropdownListColCountSet', { columnCount })}
           />
         ) : displayMode === 'map' ? (
-          <div className="selector-guidance-text prefecture-map-selection-guide">下ドラッグ: 接触 / 上ドラッグ: 全含有 / Shift追加 / Ctrl切替</div>
+          <div className="selector-guidance-text prefecture-map-selection-guide">{t('下ドラッグ: 接触 / 上ドラッグ: 全含有 / Shift追加 / Ctrl切替')}</div>
         ) : <div className="dropdown-col-control-spacer" />}
         <SegmentedControl
-          data={{ valueSelected: displayMode, segList: dropdownDisplayModeOptions }}
+          data={{ valueSelected: displayMode, segList: dropdownDisplayModeOptions.map((option) => ({ ...option, label: t(option.label) })) }}
           config={{ colorHighlight: '#2d579e', widthModeSegment: 'auto' }}
           onEvent={(eventType, eventData) => {
             if (eventType === 'valueSelectedChange') {

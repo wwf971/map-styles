@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { getWrapPreviewFromRowPoint } from './dragReorderGeometry.js';
+import { t } from '../i18n/map-styles-i18n.js';
 
 const regionDragItemOptions = {
   itemSelector: '.region-selector-chip',
@@ -62,7 +63,7 @@ function RegionSelector({ data = {}, onEvent }) {
   };
 
   return (
-    <div className="region-selector" aria-label="地域選択">
+    <div className="region-selector" aria-label={t('地域選択')}>
       <div
         ref={chipListRef}
         className="region-selector-chip-list"
