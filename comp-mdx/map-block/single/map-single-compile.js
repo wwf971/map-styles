@@ -1,5 +1,6 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
 import { polygonLabelPointGet } from '../MapBlockGeom';
+import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 
 // A block map made ready to draw (doc/map-block-single.md#the-compiled-map): what the component of
 // a single file draws from. Everything a drawing needs is worked out here, once, so that the file
@@ -13,6 +14,7 @@ import { polygonLabelPointGet } from '../MapBlockGeom';
 //                  groupId? (a block), clip?, ring?, labelAt?, isVertical?, style?, ringStyle? }],
 //     noteList  [{ id, text, at [left, top], place, symbol?, style }],
 //     legendList [{ id, label, style }],
+//     offIdList? [id]   the blocks of the groups the map greys out: faded, never selected
 //   }
 //
 // Lengths of styles and notes stay in cells: the component turns them into the width of a cell
@@ -27,7 +29,8 @@ const percent = (value) => Math.round(value * 10000) / 10000;
 const cellLength = (cells) => `calc(var(--tile-map-cell) * ${cells})`;
 
 export function mapSingleCompile(mapDataRaw) {
-	const data = mapBlockDataNormalize(mapDataRaw);
+	// the map as drawn (MapBlockResolve.ts): hidden things left out, transforms drawn out
+	const data = mapBlockDataDrawnGet(mapBlockDataNormalize(mapDataRaw));
 	const grid = data.grid;
 	const rowCount = grid.rowEnd - grid.rowStart + 1;
 	const colCount = grid.colEnd - grid.colStart + 1;
@@ -89,6 +92,10 @@ export function mapSingleCompile(mapDataRaw) {
 		},
 	}));
 
+	// the blocks of the groups the map greys out: drawn faded, never selected
+	const groupGreyedIdSet = new Set(data.view.groupGreyedIdList ?? []);
+	const offIdList = [...new Set(groupList.filter((group) => groupGreyedIdSet.has(group.id)).flatMap((group) => group.childIdList))];
+
 	const legendList = data.view.isLegendShown === true
 		? (data.styleList ?? []).filter((style) => style.label).map((style) => ({ id: style.id, label: style.label, style: swatchStyleGet(style) }))
 		: [];
@@ -103,6 +110,7 @@ export function mapSingleCompile(mapDataRaw) {
 		shapeList,
 		noteList,
 		legendList,
+		...(offIdList.length > 0 ? { offIdList } : {}),
 	};
 }
 

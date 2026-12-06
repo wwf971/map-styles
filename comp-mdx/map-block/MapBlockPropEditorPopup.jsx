@@ -4,6 +4,20 @@ import { PropEditor as PropertyEditor } from '@wwf971/react-comp-misc';
 import { chooseAnchoredPopupPos, rectFromViewportSize } from './popupPlacement';
 import { mapBlockWord } from './map-block-word';
 
+// what a transform is bound to, as a value of the property editor: the name of the item, and the
+// button after which the next item clicked (a row of the tree, a block of the map) is bound
+const MapBlockBindValue = ({ data, onEvent }) => (
+  <span className="map-block-bind-value">
+    <span className={`map-block-bind-name ${data?.isMissing || !data?.label ? 'is-missing' : ''}`}>
+      {data?.label || (data?.isMissing ? mapBlockWord('missing') : mapBlockWord('nothing'))}
+    </span>
+    <button type="button" className={`map-block-header-button ${data?.isPicking ? 'is-primary' : ''}`} aria-pressed={data?.isPicking === true} title={mapBlockWord('Then click the item it is bound to, in the tree or on the map')} onClick={() => onEvent?.('pick')}>
+      {data?.isPicking ? mapBlockWord('Picking…') : mapBlockWord('Pick…')}
+    </button>
+  </span>
+);
+const customCompGet = (name) => (name === 'mapBlockBind' ? MapBlockBindValue : null);
+
 const MapBlockPropEditorPopup = observer(function MapBlockPropEditorPopup({ store }) {
   const panelRef = useRef(null);
   const editorState = store.editPropEditorState;
@@ -24,6 +38,7 @@ const MapBlockPropEditorPopup = observer(function MapBlockPropEditorPopup({ stor
     keyColMinWidth: '54px',
     keyColMaxWidth: '86px',
     requestTimeoutMs: 1600,
+    getComp: customCompGet,
     valueConfigByType: {
       color: {
         popupSize: { width: 264, height: 480 },

@@ -1,0 +1,27 @@
+itemId: w7bj9o8sspa
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65ikqwco79
+versionIdHead: w7bj9o8sq0u
+isDeleted: false
+isLocked: false
+timeCreated: 20261207_02254134+09
+versionList:
+  - versionId: w7bj9o8sq0u
+    versionIdPrevList: []
+    time: 20261207_02254134+09
+    note: ""
+    size: 4466
+    hash: 2396ef19408291326148ca80fd9715143dd78821
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261207_02254134+09
+    versionId: w7bj9o8sq0u
+  - eventType: updateInPlace
+    time: 20261207_02264400+09
+    versionId: w7bj9o8sq0u

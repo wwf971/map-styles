@@ -1,9 +1,31 @@
+/* ---------- the editor (MapBlockEditor.tsx, doc/map-block-edit.md#the-layout-of-the-editor): one
+   frame, a bar on top, the stage with the map and the status under it, the map config as a sidebar
+   whose line runs the whole height ---------- */
+
 .map-block-shell {
+  --map-block-line: #dfe5ec;
+  --map-block-bar-ground: #f8fafc;
+  --map-block-stage-ground: #f2f5f8;
   display: flex;
+  box-sizing: border-box;
   width: 100%;
   flex-direction: column;
-  gap: 12px;
   container: map-block-shell / inline-size;
+}
+
+/* framed: a border of its own, as tall as its content */
+.map-block-shell.is-framed {
+  border: 1px solid #d5dde6;
+  border-radius: 10px;
+  background: #ffffff;
+  overflow: hidden;
+}
+
+/* filled: the height of its host, which frames it */
+.map-block-shell.is-filled {
+  flex: 1 1 0;
+  height: 100%;
+  min-height: 0;
 }
 
 .map-block {
@@ -11,87 +33,66 @@
   flex-direction: column;
 }
 
-.map-block-workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 300px;
-  min-width: 0;
-  gap: 8px;
-  align-items: start;
-}
-
-.map-block-workspace-display,
-.map-block-workspace-select {
-  grid-template-columns: minmax(0, var(--map-block-map-width-max, 620px)) 300px;
-  justify-content: center;
-}
-
-.map-block-preview-panel {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 10px;
-}
-
-.map-block-config-panel {
-  min-width: 0;
-  max-height: calc(100vh - 140px);
-  overflow: auto;
-  border-left: 1px solid #cbd5e1;
-  padding-left: 12px;
-}
-
-.map-block-config-title {
-  margin-bottom: 8px;
-  color: #223044;
-  font-size: 14px;
-  font-weight: 800;
-  line-height: 1.2;
-}
-
-.map-block-header {
+.map-block-bar {
   flex: 0 0 auto;
-  display: flex;
-  box-sizing: border-box;
-  width: 100%;
-  min-height: 0;
-  align-items: flex-end;
-  gap: 16px;
-  justify-content: space-between;
-  padding-bottom: 0;
-  border-bottom: 1px solid #cbd5e1;
-  background: transparent;
-  box-shadow: none;
+  padding: 8px 14px 8px 0;
+  border-bottom: 1px solid var(--map-block-line);
+  background: var(--map-block-bar-ground);
+  overflow: hidden;
 }
 
-.map-block-header-main {
+/* groups that wrap as wholes, a thin line before each. the row starts 14px left of the bar's edge,
+   which clips: the line of a group first on its line falls outside, so no line starts with one */
+.map-block-bar-inner {
   display: flex;
-  min-width: 0;
-  align-items: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: center;
+  row-gap: 8px;
+  margin-left: -14px;
 }
 
-.map-block-header-title {
+.map-block-bar-group {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  margin-left: 13px;
+  padding-left: 14px;
+  border-left: 1px solid var(--map-block-line);
+}
+
+.map-block-bar-group.is-trailing {
+  margin-left: auto;
+}
+
+.map-block-bar-title {
   min-width: 0;
-  padding-bottom: 6px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
 }
 
-.map-block-header-title .eyebrow {
-  margin-bottom: 4px;
+.map-block-bar-title .eyebrow {
+  margin: 0 0 2px;
 }
 
-.map-block-header-title h2 {
+.map-block-bar-title h2 {
   margin: 0;
   color: #132238;
-  font-size: 22px;
-  line-height: 1.2;
+  font-size: 18px;
+  line-height: 1.25;
+  font-weight: 700;
+}
+
+.map-block-bar-label {
+  color: #526070;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .map-block-mode-control {
   flex: 0 0 auto;
-  min-width: 240px;
+  min-width: 228px;
 }
 
 .map-block-mode-control .segmented-control-track {
@@ -102,34 +103,230 @@
   min-height: 28px;
 }
 
-.map-block-header-controls {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-end;
-  margin-left: auto;
-  padding-bottom: 6px;
+.map-block-workspace {
+  display: grid;
+  flex: 1 1 auto;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  min-width: 0;
+  align-items: stretch;
 }
 
-.map-block-clear,
+.map-block-preview-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+}
+
+/* the stage: the map in its middle, on a ground of its own */
+.map-block-stage {
+  display: flex;
+  box-sizing: border-box;
+  flex: 1 1 auto;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: var(--map-block-stage-ground);
+}
+
+/* the view of the stage (MapBlockStageView.ts): as wide as the stage, or, zoomed, as wide as the map
+   asks (centered, overflowing both sides), moved by a translate. outside the map a drag moves it */
+.map-block-stage {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+}
+
+.map-block-stage.is-panning {
+  cursor: grabbing;
+}
+
+.map-block-stage.is-space-held,
+.map-block-stage.is-space-held * {
+  cursor: grab !important;
+}
+
+.map-block-stage.is-panning * {
+  cursor: grabbing !important;
+}
+
+/* the map keeps its own pointers: no specificity, so every rule of the map and its tools wins */
+:where(.map-block-stage) :where(.map-block-map, .map-block-range-axis, .map-block-legend) {
+  cursor: default;
+}
+
+.map-block-stage-view {
+  flex: none;
+  width: 100%;
+}
+
+/* a layer of its own only while dragged: at rest the map is painted as text, sharp */
+.map-block-stage.is-panning .map-block-stage-view {
+  will-change: transform;
+}
+
+.map-block-stage-view > .map-block {
+  width: 100%;
+}
+
+.map-block-shell .map-block-stage-view.is-zoomed .map-block-map-frame.map-block-map-frame,
+.map-block-shell .map-block-stage-view.is-zoomed .map-block-map-frame.map-block-map-frame.is-edit-mode {
+  width: 100%;
+  max-width: none;
+}
+
+.map-block-stage-zoom {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 3px 3px 10px;
+  border: 1px solid var(--map-block-line);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 92%);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 10%);
+  color: #364152;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+.map-block-stage-zoom .map-block-header-button {
+  min-height: 24px;
+  padding: 1px 8px;
+}
+
+.map-block-config-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-left: 1px solid var(--map-block-line);
+  background: #ffffff;
+}
+
+.map-block-config-title {
+  flex: 0 0 auto;
+  padding: 12px 14px 6px;
+  color: #223044;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.map-block-config-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0 10px 12px;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+
+/* the property editor is the sidebar's content, not a box in it: its tabs run under the title as the
+   sidebar's own, and its ground is the sidebar's */
+.map-block-config-body .prop-editor-root,
+.map-block-config-body .prop-editor-main {
+  background: transparent;
+}
+
+.map-block-config-body .prop-editor-top-tabs {
+  margin: 0 -10px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--map-block-line);
+  background: transparent;
+}
+
+.map-block-config-body .prop-editor-top-panel {
+  padding: 8px 2px;
+}
+
+/* filled: the stage and the sidebar share the height left under the bar, each scrolling inside;
+   the map is as large as lets the whole of it be seen in the stage */
+.map-block-shell.is-filled .map-block-workspace {
+  flex: 1 1 0;
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.map-block-shell.is-filled .map-block-stage {
+  flex: 1 1 0;
+  container-type: size;
+}
+
+.map-block-shell.is-filled .map-block-map-frame {
+  max-width: min(var(--map-block-map-width-max, 980px), calc((100cqh - 2px) * var(--map-block-map-aspect, 1.4)));
+}
+
+.map-block-shell.is-filled .map-block-map-frame.is-edit-mode {
+  max-width: min(var(--map-block-map-width-max, 980px) + 44px, calc((100cqh - 36px) * var(--map-block-map-aspect, 1.4) + 44px));
+}
+
+/* the strip under the stage: what is selected (Select), what the tool does (Edit) */
+.map-block-status-bar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  box-sizing: border-box;
+  padding: 6px 14px;
+  border-top: 1px solid var(--map-block-line);
+  background: #ffffff;
+  color: #364152;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.map-block-status-bar.is-edit {
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+
+.map-block-status {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  max-height: 4.6em;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 1px 14px;
+  margin: 0;
+  overflow: auto;
+}
+
+.map-block-status-row {
+  display: contents;
+}
+
+.map-block-status dt {
+  color: #65758b;
+  font-weight: 700;
+}
+
+.map-block-status dd {
+  min-width: 0;
+  margin: 0;
+  font-weight: 600;
+}
+
+.map-block-status dd.is-none {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.map-block-status-bar .map-block-clear {
+  flex: 0 0 auto;
+}
+
 .map-block-header-button,
 .map-block-map-component {
   border: 1px solid transparent;
   font: inherit;
   cursor: pointer;
   transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease, transform 120ms ease;
-}
-
-.map-block-clear {
-  min-height: 30px;
-  padding: 4px 10px;
-  border-color: #cfd7df;
-  border-radius: 4px;
-  background: #f7fafc;
-  color: #223044;
-  font-size: 13px;
-  line-height: 1.25;
 }
 
 .map-block-header-button {
@@ -148,7 +345,6 @@
   background: #eef3f8;
 }
 
-.map-block-clear:hover,
 .map-block-map-component:hover {
   border-color: #526070;
   box-shadow: 0 1px 5px rgb(31 41 55 / 16%);
@@ -540,42 +736,6 @@
   background: #8a91d9;
 }
 
-.map-block-status-row {
-  display: flex;
-  max-width: 980px;
-  align-items: flex-start;
-  gap: 10px;
-}
-
-.map-block-status {
-  display: grid;
-  flex: 1;
-  max-width: 980px;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid #d5dde6;
-  border-radius: 4px;
-  background: #ffffff;
-  color: #364152;
-  font-size: 13px;
-}
-
-.map-block-status div {
-  display: grid;
-  grid-template-columns: 140px minmax(0, 1fr);
-  gap: 10px;
-}
-
-.map-block-status span {
-  color: #65758b;
-  font-weight: 700;
-}
-
-.map-block-status strong {
-  min-width: 0;
-  font-weight: 600;
-}
-
 .map-block-json-panel {
   max-width: 980px;
   border: 1px solid #d5dde6;
@@ -726,47 +886,49 @@
 }
 
 /* The map keeps its width (620px by default) where the map and the config panel do not fit side by
-   side, as in the column of a document: the panel goes below the map, as the full-page original did
-   only in a window narrower than 760px. 928px = 620 (map) + 8 (gap) + 300 (panel). */
+   side, as in the column of a document: the panel goes below the map, its line on top.
+   928px = 620 (map) + 8 + 300 (panel). */
 @container map-block-shell (max-width: 927px) {
-  .map-block-workspace {
+  .map-block-workspace,
+  .map-block-shell.is-filled .map-block-workspace {
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
   }
 
-  .map-block-workspace-display,
-  .map-block-workspace-select {
-    grid-template-columns: minmax(0, var(--map-block-map-width-max, 620px));
+  /* one column scrolling as a whole: each row as tall as its content, never squeezed */
+  .map-block-shell.is-filled .map-block-workspace {
+    grid-auto-rows: max-content;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .map-block-shell.is-filled .map-block-stage {
+    flex: 0 0 auto;
+    container-type: normal;
+  }
+
+  .map-block-shell.is-filled .map-block-map-frame,
+  .map-block-shell.is-filled .map-block-map-frame.is-edit-mode {
+    max-width: var(--map-block-map-width-max, 980px);
   }
 
   .map-block-config-panel {
-    max-height: none;
-    border-top: 1px solid #cbd5e1;
+    border-top: 1px solid var(--map-block-line);
     border-left: 0;
-    padding-top: 12px;
-    padding-left: 0;
+  }
+
+  .map-block-config-body {
+    overflow: visible;
+  }
+
+  .map-block-stage {
+    padding: 14px 10px;
   }
 }
 
 @media (max-width: 760px) {
-  .map-block-status-row {
-    flex-direction: column;
-  }
-
-  .map-block-workspace {
+  .map-block-status {
     grid-template-columns: minmax(0, 1fr);
-  }
-
-  .map-block-config-panel {
-    max-height: none;
-    border-top: 1px solid #cbd5e1;
-    border-left: 0;
-    padding-top: 12px;
-    padding-left: 0;
-  }
-
-  .map-block-status div {
-    grid-template-columns: 1fr;
-    gap: 2px;
   }
 }
 
@@ -924,29 +1086,11 @@
   outline: none;
 }
 
-.map-block-edit-toolbar {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.map-block-edit-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-}
-
+/* the word before a control of a bar (also the bar of the maps, MapBlockMapBar.jsx) */
 .map-block-edit-toolbar-label {
   color: #526070;
   font-size: 12px;
   font-weight: 700;
-}
-
-.map-block-edit-toolbar-gap {
-  width: 8px;
 }
 
 .map-block-header-button:disabled {
@@ -967,12 +1111,12 @@
 
 .map-block-edit-ask {
   display: flex;
+  flex: 0 0 auto;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
-  border: 1px solid #f2c97d;
-  border-radius: 4px;
+  padding: 6px 14px;
+  border-bottom: 1px solid #f2c97d;
   background: #fff8e8;
   color: #5b4407;
   font-size: 12.5px;
@@ -1693,7 +1837,7 @@
 
 /* the button making a style, under the map config panel while its tab Styles is shown */
 .map-block-style-add {
-  margin-top: 8px;
+  margin: 8px 0 0 4px;
 }
 
 /* the dialog of a map as a component in one file (MapBlockObjectEditor.jsx, single/MapSinglePanel.jsx) */
@@ -1727,4 +1871,421 @@
 .map-block-image-message {
   color: #b42318;
   font-size: 12px;
+}
+
+/* ---------- the tree of the components (MapBlockTreePanel.jsx, doc/map-block-tree.md): the left
+   side of the editor in its edit mode. The stage decides how tall the editor is, never the tree:
+   the panel has no size of its own (contain) and scrolls inside ---------- */
+
+.map-block-workspace.has-tree {
+  grid-template-columns: 236px minmax(0, 1fr) 300px;
+}
+
+.map-block-tree-panel {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--map-block-line);
+  background: #ffffff;
+  contain: size;
+}
+
+.map-block-tree-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 8px 5px 14px;
+}
+
+.map-block-tree-title {
+  min-width: 0;
+  overflow: hidden;
+  color: #223044;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-block-tree-count {
+  color: #94a3b8;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-block-tree-tool-list {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 1px;
+  margin-left: auto;
+}
+
+.map-block-tree-tool {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  place-items: center;
+}
+
+.map-block-tree-tool:hover:not(:disabled) {
+  border-color: #cfd7df;
+  background: #eef3f8;
+  color: #1d4ed8;
+}
+
+.map-block-tree-tool:disabled {
+  color: #b6c0cc;
+  cursor: default;
+}
+
+/* a transform waits to be bound: the next item clicked is what it is bound to */
+.map-block-tree-pick {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 14px;
+  border-block: 1px solid #ddd6fe;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.map-block-tree-pick span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.map-block-tree-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding-bottom: 10px;
+  overflow: auto;
+  overscroll-behavior-y: contain;
+}
+
+.map-block-tree-empty {
+  margin: 0;
+  padding: 6px 14px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* the tree view of react-comp-misc as the panel's own content, not a box in it */
+.map-block-tree-view.tree-view {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #1f2937;
+  font-size: 12.5px;
+  line-height: 1.3;
+  overflow: visible;
+}
+
+.map-block-tree-view .tree-view-row {
+  min-height: 24px;
+  padding: 0 6px 0 8px;
+}
+
+/* a row without the button that folds it starts where the others' names do */
+.map-block-tree-view .tree-view-row.is-leaf {
+  padding-left: 24px;
+}
+
+.map-block-tree-view .tree-view-row:hover {
+  background: #f1f5f9;
+}
+
+.map-block-tree-view .tree-view-row.selected {
+  background: #dbeafe;
+}
+
+.map-block-tree-panel.is-picking .tree-view-row {
+  cursor: copy;
+}
+
+.map-block-tree-panel.is-picking .tree-view-row.is-pick-blocked {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.map-block-tree-row {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-block-tree-row-icon {
+  flex: 0 0 auto;
+  color: #64748b;
+}
+
+.map-block-tree-row.is-kind-group .map-block-tree-row-icon {
+  color: #b7791f;
+}
+
+.map-block-tree-row.is-kind-transform .map-block-tree-row-icon {
+  color: #7c3aed;
+}
+
+.map-block-tree-row-name {
+  flex: 0 1 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* what a transform does and what it is of: said after its name, since its place in the tree does not say it */
+.map-block-tree-row-brief {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #8b7fc7;
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-block-tree-row-mark {
+  display: inline-flex;
+  flex: 0 0 auto;
+  color: #94a3b8;
+}
+
+.map-block-tree-row-mark.is-problem {
+  color: #d97706;
+}
+
+.map-block-tree-row.is-hidden .map-block-tree-row-icon,
+.map-block-tree-row.is-hidden .map-block-tree-row-name,
+.map-block-tree-row.is-hidden .map-block-tree-row-brief,
+.map-block-tree-row.is-hidden .map-block-tree-row-mark {
+  opacity: 0.42;
+}
+
+/* the eye: there while the row is under the pointer, and always on a hidden item */
+.map-block-tree-row-eye {
+  display: grid;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  opacity: 0;
+  place-items: center;
+}
+
+.tree-view-row:hover .map-block-tree-row-eye,
+.map-block-tree-row-eye:focus-visible,
+.map-block-tree-row-eye.is-off {
+  opacity: 1;
+}
+
+.map-block-tree-row-eye:hover {
+  background: #e2e8f0;
+  color: #1d4ed8;
+}
+
+.map-block-tree-row-eye.is-off {
+  color: #64748b;
+}
+
+/* what a transform is bound to, in its properties: the name, and the button that picks another */
+.map-block-bind-value {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.map-block-bind-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-block-bind-name.is-missing {
+  color: #d97706;
+  font-weight: 500;
+}
+
+/* ---------- what a transform draws, in the edit mode (MapBlockRender.tsx) ---------- */
+
+/* a copy drawn by a transform: a click selects the transform, and nothing of it is moved */
+.map-block-map.is-edit-mode .map-block-map-component.is-drawn-copy {
+  cursor: pointer;
+}
+
+/* a block drawn only through a transform (a turn that does not keep it): shown faint where it
+   is, so that it can be moved and reshaped */
+.map-block-map.is-edit-mode .map-block-map-component.is-source-only {
+  opacity: 0.4;
+  outline: 1px dashed #7c3aed;
+  outline-offset: -1px;
+}
+
+.map-block-map.is-edit-mode .map-block-map-component.is-source-only.is-edit-selected {
+  opacity: 0.75;
+}
+
+/* the blocks that belong to what is selected: the copies of a transform, what a group holds */
+.map-block-map.is-edit-mode .map-block-map-component.is-edit-related {
+  z-index: 26;
+  box-shadow: inset 0 0 0 2px rgb(124 58 237 / 78%);
+}
+
+.map-block-map.is-edit-mode .map-block-map-component.is-shape-polygon.is-edit-related .map-block-shape-ring {
+  stroke: #7c3aed;
+  stroke-width: 3px;
+}
+
+.map-block-map.is-bind-picking .map-block-map-component {
+  cursor: copy;
+}
+
+/* the line of a mirror: across the map, dragged to another grid line */
+.map-block-transform-axis {
+  position: absolute;
+  z-index: 46;
+  box-sizing: content-box;
+  background: linear-gradient(#7c3aed, #7c3aed) center / 100% 100% no-repeat content-box;
+  touch-action: none;
+}
+
+.map-block-transform-axis.is-vertical {
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  padding: 0 5px;
+  transform: translateX(-6px);
+  cursor: col-resize;
+}
+
+.map-block-transform-axis.is-horizontal {
+  right: -6px;
+  left: -6px;
+  height: 2px;
+  padding: 5px 0;
+  transform: translateY(-6px);
+  cursor: row-resize;
+}
+
+.map-block-transform-axis:hover,
+.map-block-transform-axis.is-dragged {
+  background-color: rgb(124 58 237 / 16%);
+}
+
+/* the point of a turn: a ring with its middle marked, dragged to another grid point */
+.map-block-transform-center {
+  position: absolute;
+  z-index: 46;
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 2px solid #7c3aed;
+  border-radius: 999px;
+  background: radial-gradient(circle, #7c3aed 0 2px, rgb(255 255 255 / 88%) 2.5px);
+  box-shadow: 0 1px 4px rgb(15 23 42 / 25%);
+  transform: translate(-50%, -50%);
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-block-transform-center:hover,
+.map-block-transform-center.is-dragged {
+  box-shadow: 0 0 0 4px rgb(124 58 237 / 22%);
+}
+
+.map-block-edit-message.is-outside {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #92400e;
+}
+
+/* the tree, the map and the map config do not fit side by side (1156px = 236 + 620 + 300): the
+   stage keeps the whole width, the tree and the map config stand under it side by side */
+@container map-block-shell (max-width: 1155px) {
+  .map-block-workspace.has-tree,
+  .map-block-shell.is-filled .map-block-workspace.has-tree {
+    grid-template-columns: minmax(200px, 5fr) minmax(0, 7fr);
+    grid-template-rows: none;
+    grid-template-areas: "stage stage" "tree config";
+  }
+
+  .map-block-shell.is-filled .map-block-workspace.has-tree {
+    grid-auto-rows: max-content;
+    overflow: hidden auto;
+    overscroll-behavior-y: contain;
+  }
+
+  .map-block-workspace.has-tree > .map-block-preview-panel {
+    grid-area: stage;
+  }
+
+  .map-block-workspace.has-tree > .map-block-config-panel {
+    grid-area: config;
+    border-top: 1px solid var(--map-block-line);
+    border-left: 0;
+  }
+
+  .map-block-workspace.has-tree > .map-block-tree-panel {
+    grid-area: tree;
+    min-height: 340px;
+    border-top: 1px solid var(--map-block-line);
+  }
+
+  .map-block-shell.is-filled .map-block-workspace.has-tree .map-block-stage {
+    flex: 0 0 auto;
+    container-type: normal;
+  }
+
+  .map-block-shell.is-filled .map-block-workspace.has-tree .map-block-map-frame,
+  .map-block-shell.is-filled .map-block-workspace.has-tree .map-block-map-frame.is-edit-mode {
+    max-width: var(--map-block-map-width-max, 980px);
+  }
+}
+
+/* narrower still: one column, the tree of a height of its own */
+@container map-block-shell (max-width: 599px) {
+  .map-block-workspace.has-tree,
+  .map-block-shell.is-filled .map-block-workspace.has-tree {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "stage" "tree" "config";
+  }
+
+  .map-block-workspace.has-tree > .map-block-tree-panel {
+    height: 260px;
+    min-height: 0;
+    border-right: 0;
+  }
+}
+
+/* its label would show beside the copy lying over it: said only once it is selected */
+.map-block-map.is-edit-mode .map-block-map-component.is-source-only:not(.is-edit-selected) > span {
+  visibility: hidden;
 }

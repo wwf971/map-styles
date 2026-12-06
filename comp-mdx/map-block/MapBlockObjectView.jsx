@@ -3,6 +3,7 @@ import { makeAutoObservable } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { MapBlockSelect } from './MapBlockSelect.jsx';
 import { mapBlockAssetListGet, mapBlockAssetRead } from './MapBlockObject.js';
+import { mapBlockDataDrawnGet } from './MapBlockResolve';
 
 // The mode "view" of a frontend object holding block maps: one map in the flow of the document,
 // without the editor around it (doc/map-block.md#the-modes). The selection is the reader's own
@@ -34,7 +35,8 @@ export const MapBlockObjectView = observer(function MapBlockObjectView({ data = 
 	if (read.status === 'error') return <p className="doc-error">{`The map ${mapAsset.name || mapAsset.key} cannot be read: ${read.message}`}</p>;
 	if (read.status !== 'done') return <p className="map-block-map-bar-note">Reading the map…</p>;
 	const isSelect = param.interaction !== 'display';
-	const blockById = new Map(read.data.compList.map((component) => [component.id, component]));
+	// the blocks as drawn: a block selected may be a copy drawn by a transform (MapBlockResolve.ts)
+	const blockById = new Map(mapBlockDataDrawnGet(read.data).compList.map((component) => [component.id, component]));
 	const labelList = store.blockSelectedIdList.map((blockId) => blockById.get(blockId)?.label).filter(Boolean);
 	return (
 		<div className="map-block-object-view not-prose">

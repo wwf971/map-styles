@@ -31,3 +31,15 @@ assetList:
     name: 旅の記録（都道府県）
     pathList:
       - /example/map/jp-travel
+  - key: seat-train
+    kind: map
+    itemId: w7bj9o4z32l
+    name: Train car seats (2+3)
+    pathList:
+      - /example/map/seat-train
+  - key: seat-theatre
+    kind: map
+    itemId: w7bj9o8sspa
+    name: Theatre seats (fan)
+    pathList:
+      - /example/map/seat-theatre

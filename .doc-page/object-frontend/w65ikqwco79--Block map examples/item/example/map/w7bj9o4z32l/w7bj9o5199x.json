@@ -1,0 +1,30 @@
+{
+  "formatVersion": 2,
+  "label": "Train car seats (2+3)",
+  "description": "Two cars of an express train, 65 seats each, from two seats: a bench is an array of a seat, the rows an array of a row, the second car an array of the first. Each seat is a block, named by the counters of the arrays that drew it.",
+  "subject": {"area":"train/car","unit":"seat","variant":"2+3"},
+  "grid": {"rowStart":1,"rowEnd":32,"colStart":1,"colEnd":47,"cellAspectRatio":{"width":1,"height":1}},
+  "view": {"mapWidthMax":980,"backgroundColor":"#f4f6f8","groupGreyedIdList":["fixture"],"labelSize":0.46},
+  "styleList": [
+    {"id":"seat","label":"","fill":"#C5DBF2","border":"#3F6FA3","borderWidth":0.07,"radius":0.32},
+    {"id":"fixture","label":"","fill":"#D3D9E0","border":"#6B7785","borderWidth":0.06,"radius":0.14,"textColor":"#2F3A46"},
+    {"id":"sign","label":"","fill":"#27323F","border":"#27323F","radius":0.2,"textColor":"#FFFFFF","textSize":0.62}
+  ],
+  "compList": [
+    {"id":"car","kind":"group","label":"Car","childIdList":["seats","fixture"]},
+    {"id":"seats","kind":"group","label":"Seats","childIdList":["row","rows"]},
+    {"id":"row","kind":"group","label":"Row","childIdList":["seat-a","bench-abc","seat-d","bench-de"]},
+    {"id":"seat-a","kind":"block","label":"{car}-{row}{seat}","shape":{"type":"rect","rowStart":3,"rowEnd":4,"colStart":6,"colEnd":7},"styleId":"seat"},
+    {"id":"bench-abc","kind":"transform","label":"Bench A B C","type":"array","bind":{"source":"seat-a"},"count":3,"step":[2,0],"counter":{"name":"seat","start":"A"}},
+    {"id":"seat-d","kind":"block","label":"{car}-{row}{seat}","shape":{"type":"rect","rowStart":11,"rowEnd":12,"colStart":6,"colEnd":7},"styleId":"seat"},
+    {"id":"bench-de","kind":"transform","label":"Bench D E","type":"array","bind":{"source":"seat-d"},"count":2,"step":[2,0],"counter":{"name":"seat","start":"D"}},
+    {"id":"rows","kind":"transform","label":"Rows 1 to 13","type":"array","bind":{"source":"row"},"count":13,"step":[0,3],"counter":{"name":"row","start":1}},
+    {"id":"fixture","kind":"group","label":"Fixtures","childIdList":["sign","door-1","door-2","toilet","luggage"]},
+    {"id":"sign","kind":"block","label":"Car {car}","shape":{"type":"rect","rowStart":9,"rowEnd":10,"colStart":2,"colEnd":4},"styleId":"sign"},
+    {"id":"door-1","kind":"block","label":"Door","shape":{"type":"rect","rowStart":3,"rowEnd":6,"colStart":2,"colEnd":4},"styleId":"fixture"},
+    {"id":"door-2","kind":"block","label":"Door","shape":{"type":"rect","rowStart":11,"rowEnd":14,"colStart":2,"colEnd":4},"styleId":"fixture"},
+    {"id":"toilet","kind":"block","label":"WC","shape":{"type":"rect","rowStart":3,"rowEnd":7,"colStart":45,"colEnd":46},"styleId":"fixture"},
+    {"id":"luggage","kind":"block","label":"Luggage","shape":{"type":"rect","rowStart":10,"rowEnd":14,"colStart":45,"colEnd":46},"styleId":"fixture","labelDirection":"vertical"},
+    {"id":"cars","kind":"transform","label":"Cars 5 and 6","type":"array","bind":{"source":"car"},"count":2,"step":[16,0],"counter":{"name":"car","start":5}}
+  ]
+}

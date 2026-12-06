@@ -4,6 +4,7 @@ import {
 	shapeClone,
 	shapeShift,
 	compLabelAtMap,
+	compShapeGet,
 	type GridRectRange,
 	type MapBlockComp,
 } from './MapBlockData'
@@ -14,7 +15,7 @@ import {
 // a polygon covers at most for a polygon.
 
 const getBoundingRect = (components: readonly MapBlockComp[]): GridRectRange | null => {
-	const rects = components.map((component) => shapeCellRectGet(component.shape)).filter((rect): rect is GridRectRange => rect !== null)
+	const rects = components.map((component) => shapeCellRectGet(compShapeGet(component))).filter((rect): rect is GridRectRange => rect !== null)
 	if (!rects.length) return null
 	return {
 		rowStart: Math.min(...rects.map((rect) => rect.rowStart)),
@@ -75,7 +76,11 @@ export function beginEditMultiMoveDrag(store: MapBlockStore, componentId: string
 	move.pointerOffsetRow = pointerGridRow - originalBoundingRange.rowStart
 	move.pointerOffsetCol = pointerGridCol - originalBoundingRange.colStart
 	move.originalShapes.clear()
-	selectedComponents.forEach((component) => move.originalShapes.set(component.id, shapeClone(component.shape)))
+	// what has a place is moved: a group that only holds and a transform have none
+	selectedComponents.forEach((component) => {
+		const shape = compShapeGet(component)
+		if (shape) move.originalShapes.set(component.id, shapeClone(shape))
+	})
 	move.originalBoundingRange = { ...originalBoundingRange }
 	move.candidateBoundingRange = { ...originalBoundingRange }
 	move.rowDelta = 0
@@ -85,7 +90,7 @@ export function beginEditMultiMoveDrag(store: MapBlockStore, componentId: string
 }
 
 export function beginSelectMoveDrag(store: MapBlockStore, componentId: string, pointerGridRow: number, pointerGridCol: number) {
-	const componentStarted = store.componentById.get(componentId)
+	const componentStarted = store.drawnById.get(componentId)
 	const selectedBlockIds = store.selectedBlockIdsFinal
 	const isStartedFromSelectedComponent = componentStarted?.kind === 'block'
 		? selectedBlockIds.has(componentId)
@@ -93,6 +98,8 @@ export function beginSelectMoveDrag(store: MapBlockStore, componentId: string, p
 	if (!isStartedFromSelectedComponent) return
 
 	const selectedComponents = store.blockComponents.filter((component) => selectedBlockIds.has(component.id))
+	// a copy drawn by a transform has no place of its own to move to
+	if (selectedComponents.some((component) => component.drawn)) return
 	const originalBoundingRange = getBoundingRect(selectedComponents)
 	if (!originalBoundingRange) return
 
@@ -229,8 +236,9 @@ export function clearEditMultiMoveDrag(store: MapBlockStore) {
 
 export function beginMoveDrag(store: MapBlockStore, componentId: string, pointerGridRow: number, pointerGridCol: number) {
 	const component = store.componentById.get(componentId)
-	const range = component ? shapeCellRectGet(component.shape) : null
-	if (!component || !range) return
+	const shape = compShapeGet(component)
+	const range = shapeCellRectGet(shape)
+	if (!component || !shape || !range) return
 
 	store.editState.selectedComponentId = componentId
 	store.editState.selectionMode = 'single'
@@ -240,7 +248,7 @@ export function beginMoveDrag(store: MapBlockStore, componentId: string, pointer
 	store.editState.drag.move.componentId = componentId
 	store.editState.drag.move.pointerOffsetRow = pointerGridRow - range.rowStart
 	store.editState.drag.move.pointerOffsetCol = pointerGridCol - range.colStart
-	store.editState.drag.move.originalShape = shapeClone(component.shape)
+	store.editState.drag.move.originalShape = shapeClone(shape)
 	store.editState.drag.move.originalRange = { ...range }
 	updateMoveDrag(store, pointerGridRow, pointerGridCol)
 }

@@ -1,4 +1,4 @@
-import { makeAutoObservable, reaction } from 'mobx';
+import { makeAutoObservable, observable } from 'mobx';
 import { createMapBlockStore } from '../../map-block/MapBlockStore';
 import { mapBlockDataNewBuild, mapBlockDataNormalize, mapBlockDataTextBuild, mapBlockDataTextParse } from '../../map-block/MapBlockData';
 
@@ -10,11 +10,11 @@ import { mapBlockDataNewBuild, mapBlockDataNormalize, mapBlockDataTextBuild, map
 //   draft   { id, text (the map, tight json), from: { object, map, name } | null, timeCreated, timeChanged }
 //
 // Each draft shown gets a store of the editor (MapBlockStore), made when it is first shown and kept
-// for the visit, so that undo still works after another draft was looked at. What the editor changes
-// is written back into the draft a moment later, and the drafts into the browser.
+// for the visit, so that undo, and changes not saved yet, are still there after another draft was
+// looked at. A change is the editor's until it is saved (Save, Ctrl/⌘+S): the draft keeps the map as
+// last saved, and only that reaches the browser. Revert takes the editor back to it.
 
 const STORAGE_KEY = 'map-styles.showcase.draftList';
-const SAVE_DELAY_MS = 400;
 // a draft whose text is longer is not kept in the browser (a map is some kilobytes)
 const DRAFT_TEXT_MAX = 400_000;
 
@@ -55,17 +55,17 @@ export class ShowcaseEditorStore {
 	isStorageAvailable = true;
 	// the draft deleted last, which can be brought back while the page is open
 	draftDeleted = null;
-	// the stores of the editor by draft, made as drafts are shown (not observed: a store is observable itself)
+	// the stores of the editor by draft, made as a draft is shown (an action, never while drawing), so
+	// that what lists a draft sees its store arrive and then whether it has changes not saved
 	editorStoreById = new Map();
-	saveTimerById = new Map();
-	disposeById = new Map();
 
 	constructor() {
 		const stored = storageRead();
 		this.draftList = stored.draftList;
 		this.draftIdShown = stored.draftList.some((draft) => draft.id === stored.draftIdShown) ? stored.draftIdShown : stored.draftList[0]?.id ?? '';
 		this.isStorageAvailable = stored.isAvailable;
-		makeAutoObservable(this, { editorStoreById: false, saveTimerById: false, disposeById: false }, { autoBind: true });
+		makeAutoObservable(this, { editorStoreById: observable.shallow }, { autoBind: true });
+		if (this.draftIdShown) this.editorStoreEnsure(this.draftIdShown);
 	}
 
 	get draftShown() {
@@ -86,8 +86,13 @@ export class ShowcaseEditorStore {
 		return read.code === 0 ? read.data : null;
 	}
 
-	// the store of the editor of a draft, made the first time it is asked for
+	// the store of the editor of a draft (made when the draft was shown)
 	editorStoreGet(draftId) {
+		return this.editorStoreById.get(draftId) ?? null;
+	}
+
+	// the store of the editor of a draft, made the first time the draft is shown
+	editorStoreEnsure(draftId) {
 		const draft = this.draftGet(draftId);
 		if (!draft) return null;
 		let editorStore = this.editorStoreById.get(draftId);
@@ -96,26 +101,45 @@ export class ShowcaseEditorStore {
 		editorStore = createMapBlockStore(read.code === 0 ? read.data : mapBlockDataNewBuild('Map'));
 		editorStore.setMode('edit');
 		this.editorStoreById.set(draftId, editorStore);
-		// a change of the map is written into the draft a moment after the last one
-		const dispose = reaction(() => editorStore.dataTextTight, (text) => {
-			clearTimeout(this.saveTimerById.get(draftId));
-			this.saveTimerById.set(draftId, setTimeout(() => this.draftTextSet(draftId, text), SAVE_DELAY_MS));
-		});
-		this.disposeById.set(draftId, dispose);
 		return editorStore;
 	}
 
-	draftTextSet(draftId, text) {
+	// the editor of a draft has changes not saved
+	isDirtyOf(draftId) {
+		return this.editorStoreById.get(draftId)?.isDirty === true;
+	}
+
+	// some draft has changes not saved (asked when the page is left)
+	isAnyDirty() {
+		return [...this.editorStoreById.values()].some((editorStore) => editorStore.isDirty);
+	}
+
+	// the map of the editor as the draft's: kept in the browser, the time of the save its time
+	draftSave(draftId) {
 		const draft = this.draftGet(draftId);
-		if (!draft || draft.text === text) return;
+		const editorStore = this.editorStoreById.get(draftId);
+		if (!draft || !editorStore) return;
+		const text = editorStore.dataTextTight;
+		editorStore.markSaved(text);
+		if (draft.text === text) return;
 		draft.text = text;
 		draft.timeChanged = Date.now();
 		this.persist();
 	}
 
+	// the editor back to the map as last saved (the steps of undo go with it, as in a document)
+	draftRevert(draftId) {
+		const draft = this.draftGet(draftId);
+		const editorStore = this.editorStoreById.get(draftId);
+		if (!draft || !editorStore) return;
+		const read = mapBlockDataTextParse(draft.text);
+		if (read.code === 0) editorStore.setData(read.data);
+	}
+
 	draftShow(draftId) {
 		if (!this.draftGet(draftId)) return;
 		this.draftIdShown = draftId;
+		this.editorStoreEnsure(draftId);
 		this.persist();
 	}
 
@@ -127,6 +151,7 @@ export class ShowcaseEditorStore {
 		const draft = { id: idNew(), text: mapBlockDataTextBuild(data, 'tight'), from, timeCreated: now, timeChanged: now };
 		this.draftList.unshift(draft);
 		this.draftIdShown = draft.id;
+		this.editorStoreEnsure(draft.id);
 		this.draftDeleted = null;
 		this.persist();
 		return draft.id;
@@ -176,14 +201,12 @@ export class ShowcaseEditorStore {
 	draftDelete(draftId) {
 		const index = this.draftList.findIndex((draft) => draft.id === draftId);
 		if (index < 0) return;
+		// what Undo brings back is the map as saved: changes not saved go with the deletion
 		const [draft] = this.draftList.splice(index, 1);
-		const data = this.dataGet(draftId);
-		this.draftDeleted = { draft: { ...draft, text: data ? mapBlockDataTextBuild(data, 'tight') : draft.text }, index };
-		clearTimeout(this.saveTimerById.get(draftId));
-		this.disposeById.get(draftId)?.();
-		this.disposeById.delete(draftId);
+		this.draftDeleted = { draft: { ...draft }, index };
 		this.editorStoreById.delete(draftId);
 		if (this.draftIdShown === draftId) this.draftIdShown = this.draftList[Math.min(index, this.draftList.length - 1)]?.id ?? '';
+		if (this.draftIdShown) this.editorStoreEnsure(this.draftIdShown);
 		this.persist();
 	}
 
@@ -192,6 +215,7 @@ export class ShowcaseEditorStore {
 		const { draft, index } = this.draftDeleted;
 		this.draftList.splice(Math.min(index, this.draftList.length), 0, draft);
 		this.draftIdShown = draft.id;
+		this.editorStoreEnsure(draft.id);
 		this.draftDeleted = null;
 		this.persist();
 	}

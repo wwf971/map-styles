@@ -17,6 +17,7 @@ sidePanelById:
               - doc: ~map-styles/doc/map-block-select.md
               - doc: ~map-styles/doc/map-block-edit.md
               - doc: ~map-styles/doc/map-block-style.md
+              - doc: ~map-styles/doc/map-block-tree.md
               - doc: ~map-styles/doc/map-block-single.md
               - doc: ~map-styles/doc/map-block-atlas.md
           - id: shikuchoson

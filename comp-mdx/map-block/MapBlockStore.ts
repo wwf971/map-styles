@@ -90,6 +90,31 @@ import {
   type StyleValueKey,
 } from './MapBlockStoreLook'
 import {
+  compHiddenSet as compHiddenSetAction,
+  compMove as compMoveAction,
+  compMoveProblemGet as compMoveProblemGetAction,
+  counterKindGet,
+  drawnOutsideListGet as drawnOutsideListGetAction,
+  gridGrowToDrawn as gridGrowToDrawnAction,
+  groupCreate as groupCreateAction,
+  groupDissolve as groupDissolveAction,
+  groupDrawnSet as groupDrawnSetAction,
+  transformBind as transformBindAction,
+  transformCopyCountGet,
+  transformCreate as transformCreateAction,
+  transformDensityScale,
+  transformValueSet as transformValueSetAction,
+  type TreeDrop,
+} from './MapBlockStoreTree'
+import {
+  mapBlockResolve,
+  treeAncestorIdListGet,
+  treeBindProblemGet,
+  treeIsHidden,
+  treeSubtreeIdListGet,
+} from './MapBlockResolve'
+import {
+  MAP_BLOCK_ARRAY_COUNT_MAX,
   MAP_BLOCK_LENGTH_MAX,
   MAP_BLOCK_NOTE_PLACE_LIST,
   MAP_BLOCK_NOTE_SIZE_DEFAULT,
@@ -102,6 +127,7 @@ import {
   MAP_BLOCK_VIEW_DEFAULT,
   colorValueNormalize,
   compLabelAtMap,
+  compShapeGet,
   mapBlockDataNewBuild,
   mapBlockDataNormalize,
   mapBlockDataTextBuild,
@@ -125,9 +151,12 @@ import {
   type MapBlockData,
   type MapBlockGroup,
   type MapBlockNote,
+  type MapBlockBlock,
   type MapBlockShape,
   type MapBlockStyle,
   type MapBlockTextFormat,
+  type MapBlockTransform,
+  type MapBlockTransformType,
 } from './MapBlockData'
 
 // The store of one block map (doc/map-block.md#the-store): the map's data, and the state of
@@ -234,6 +263,8 @@ export type MapBlockEventType =
   | 'beginNoteTextEdit'
   | 'commitNoteTextEdit'
   | 'cancelNoteTextEdit'
+  | 'setTransformValue'
+  | 'bindPickTake'
 
 export type MapBlockEventData = Record<string, unknown>
 
@@ -333,6 +364,12 @@ export class MapBlockStore {
             atCandidate: null as GridPoint | null,
           },
         },
+        // the tree of the components (MapBlockStoreTree.ts): the groups folded, and the transform
+        // waiting to be bound to the next item clicked
+        tree: {
+          closedById: {} as Record<string, boolean>,
+          bindPick: null as { transformId: string; name: string } | null,
+        },
         // halving the density would change some shapes: they are named, and the user decides
         densityHalve: {
           isAsked: false,
@@ -420,26 +457,106 @@ export class MapBlockStore {
     return this.config.mapConfigEditor
   }
 
-  get blockComponents() {
-    return this.data.compList.filter((component) => component.kind === 'block')
+  // ---------- what the map draws (MapBlockResolve.ts, doc/map-block-tree.md) ----------
+  //
+  // The components of the map are a tree (data.compList: blocks, groups holding them, transforms
+  // drawing them again). What is drawn and selected is the map resolved: hidden things left out,
+  // transforms drawn out. A map that uses none of this resolves to itself, so everything below is
+  // what it always was for such a map.
+
+  get resolved() {
+    return mapBlockResolve(this.data)
   }
 
+  // the edit mode also shows a block that is drawn only through a transform, to be edited
+  get resolvedEdit() {
+    return mapBlockResolve(this.data, { isSourceShown: true })
+  }
+
+  get tree() {
+    return this.resolved.tree
+  }
+
+  // the map as the mode draws it: what MapBlockRender is given
+  get dataDrawn(): MapBlockData {
+    return this.config.mode === 'edit' ? this.resolvedEdit.data : this.resolved.data
+  }
+
+  // the blocks drawn: what is selected, in a box or by a click
+  get blockComponents() {
+    return this.resolved.data.compList.filter((component): component is MapBlockBlock => component.kind === 'block')
+  }
+
+  // the groups as drawn, each naming every block drawn under it, a group before those it holds
+  get drawnGroupComponents() {
+    return this.resolved.data.compList.filter((component): component is MapBlockGroup => component.kind === 'group')
+  }
+
+  get drawnById() {
+    return new Map(this.resolved.data.compList.map((component) => [component.id, component]))
+  }
+
+  // the groups of the map's data: what the editor lists, colors and greys out
   get groupComponents() {
     return this.data.compList.filter((component): component is MapBlockGroup => component.kind === 'group')
   }
 
+  // the components of the map's data, by id: what the editor changes
   get componentById() {
     return new Map(this.data.compList.map((component) => [component.id, component]))
   }
 
+  // the group of a block drawn: the nearest one holding what draws it
   get groupByBlockId() {
     const groupByBlockId = new Map<string, MapBlockGroup>()
-    for (const group of this.groupComponents) {
+    for (const group of this.drawnGroupComponents) {
       for (const childId of group.childIdList) {
         groupByBlockId.set(childId, group)
       }
     }
     return groupByBlockId
+  }
+
+  get treeState() {
+    return this.editState.tree
+  }
+
+  // the transform selected in the edit mode, whose line or point the map shows
+  get selectedEditTransform(): MapBlockTransform | null {
+    const component = this.selectedEditComp
+    return component?.kind === 'transform' ? component : null
+  }
+
+  // the blocks drawn that belong to what is selected in the edit mode, beyond the selected thing
+  // itself: the copies of a transform, what a group holds, the copies of a block
+  get editRelatedIdSet() {
+    const idSet = new Set<string>()
+    const selectedIdSet = this.getEditSelectionIds()
+    if (selectedIdSet.size === 0 || this.resolved.isPlain) return idSet
+    for (const selectedId of selectedIdSet) {
+      const component = this.componentById.get(selectedId)
+      if (!component) continue
+      if (component.kind === 'group') {
+        for (const blockId of this.resolvedEdit.blockIdListById.get(selectedId) ?? []) idSet.add(blockId)
+        // a group drawn through a transform: its blocks where they are, and their copies
+        const subtreeIdSet = new Set(treeSubtreeIdListGet(this.tree, selectedId))
+        for (const block of this.resolvedEdit.data.compList) {
+          if (block.kind === 'block' && (subtreeIdSet.has(block.id) || (block.drawn?.sourceId && subtreeIdSet.has(block.drawn.sourceId)))) idSet.add(block.id)
+        }
+        continue
+      }
+      for (const block of this.resolvedEdit.data.compList) {
+        if (block.kind !== 'block' || !block.drawn) continue
+        if (component.kind === 'transform' ? block.drawn.byList?.includes(selectedId) : block.drawn.sourceId === selectedId) idSet.add(block.id)
+      }
+    }
+    for (const selectedId of selectedIdSet) idSet.delete(selectedId)
+    return idSet
+  }
+
+  // the blocks drawn that lie outside the range of the grid (a copy of a transform put there)
+  get drawnOutsideCount() {
+    return this.resolved.isPlain ? 0 : drawnOutsideListGetAction(this).length
   }
 
   get dataTextTight() {
@@ -463,7 +580,7 @@ export class MapBlockStore {
     const colorValue = group?.color
     if (typeof colorValue === 'string' && colorValue) return colorValue
 
-    const groupIndex = group ? this.groupComponents.findIndex((groupItem) => groupItem.id === group.id) : 0
+    const groupIndex = group ? this.drawnGroupComponents.findIndex((groupItem) => groupItem.id === group.id) : 0
     return groupColorHexByIndex[Math.max(0, groupIndex) % groupColorHexByIndex.length]
   }
 
@@ -509,9 +626,106 @@ export class MapBlockStore {
       }
     }
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
+    const titleText = !component ? mapBlockWord('Block Properties')
+      : component.kind === 'group' ? mapBlockWord('{name} · Group', { name: component.label })
+        : component.kind === 'transform' ? mapBlockWord('{name} · {type}', { name: component.label, type: mapBlockWord(transformTypeLabelById[component.type]) })
+          : mapBlockWord('{name} · Properties', { name: component.label })
     return {
-      titleText: component ? mapBlockWord('{name} · Properties', { name: component.label }) : mapBlockWord('Block Properties'),
+      titleText,
       groupCollapsedByPath: this.editPropEditorState.groupCollapsedByPath,
+    }
+  }
+
+  // the properties of a group: its name, its color, whether it is drawn with its name, whether it
+  // is shown
+  get groupPropEditorData() {
+    const group = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
+    if (group?.kind !== 'group') return null
+    const propertyById: Record<string, Record<string, unknown>> = {
+      label: { id: 'label', label: mapBlockWord('Label'), valueType: 'text', value: group.label },
+      color: { id: 'color', label: mapBlockWord('Color'), valueType: 'color', value: group.color ?? groupColorHexByIndex[Math.max(0, this.drawnGroupComponents.findIndex((one) => one.id === group.id)) % groupColorHexByIndex.length] },
+      isDrawn: { id: 'isDrawn', label: mapBlockWord('Name on the map'), valueType: 'bool', value: Boolean(group.shape) },
+      isShown: { id: 'isShown', label: mapBlockWord('Shown'), valueType: 'bool', value: group.isHidden !== true },
+    }
+    return {
+      levelTopSelectedId: 'basic',
+      levelTopList: [{ id: 'basic', label: mapBlockWord('Basic'), children: ['label', 'color', 'isDrawn', 'isShown'].map((id) => ({ id, type: 'property' })) }],
+      propertyById,
+    }
+  }
+
+  // the properties of a transform: what it is bound to, the values of its type, its counter
+  get transformPropEditorData() {
+    const transform = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
+    if (transform?.kind !== 'transform') return null
+    const number = (id: string, label: string, value: number, step: number, range: { min?: number; max?: number } = {}) => ({ id, label: mapBlockWord(label), valueType: 'number', step, value, ...range })
+    const propertyById: Record<string, Record<string, unknown>> = {
+      label: { id: 'label', label: mapBlockWord('Label'), valueType: 'text', value: transform.label },
+      isShown: { id: 'isShown', label: mapBlockWord('Shown'), valueType: 'bool', value: transform.isHidden !== true },
+    }
+    const valueIdList: string[] = []
+    const put = (property: Record<string, unknown>) => {
+      propertyById[property.id as string] = property
+      valueIdList.push(property.id as string)
+    }
+    // what it is bound to, one row a parameter: picked in the tree or on the map, never typed
+    for (const [name, boundId] of Object.entries(transform.bind)) {
+      const bound = boundId ? this.componentById.get(boundId) : null
+      put({
+        id: `bind.${name}`,
+        label: mapBlockWord(transformBindLabelByName[name] ?? name),
+        valueType: 'custom',
+        valueCompName: 'mapBlockBind',
+        value: {
+          label: bound ? bound.label || bound.id : '',
+          isMissing: Boolean(boundId) && !bound,
+          isPicking: this.treeState.bindPick?.transformId === transform.id && this.treeState.bindPick.name === name,
+        },
+      })
+    }
+    if (transform.type === 'array') {
+      put(number('count', 'Count', transform.count, 1, { min: 1, max: MAP_BLOCK_ARRAY_COUNT_MAX }))
+      put(number('step.row', 'Step down', transform.step[0], 1))
+      put(number('step.col', 'Step right', transform.step[1], 1))
+      put(number('turn', 'Turn each', transform.turn ?? 0, 5))
+      if (transform.turn && transform.center) {
+        put(number('center.row', 'About row', transform.center[0], 0.5))
+        put(number('center.col', 'About column', transform.center[1], 0.5))
+      }
+    } else if (transform.type === 'mirror') {
+      put({ id: 'axis', label: mapBlockWord('Across'), valueType: 'enum', displayType: 'segmented', value: transform.axis, optionList: [{ id: 'vertical', label: mapBlockWord('Left and right') }, { id: 'horizontal', label: mapBlockWord('Top and bottom') }] })
+      put(number('at', transform.axis === 'vertical' ? 'Column line' : 'Row line', transform.at, 0.5))
+      put({ id: 'isSourceKept', label: mapBlockWord('Keep the source'), valueType: 'bool', value: transform.isSourceKept })
+    } else {
+      put(number('angle', 'Angle', transform.angle, 15))
+      put(number('center.row', 'About row', transform.center[0], 0.5))
+      put(number('center.col', 'About column', transform.center[1], 0.5))
+      put({ id: 'isSourceKept', label: mapBlockWord('Keep the source'), valueType: 'bool', value: transform.isSourceKept })
+    }
+    // the counter: a name the labels of what is drawn may use, and what it counts in
+    const counter = transform.counter
+    const counterKind = counterKindGet(counter)
+    const counterIdList = ['counter.name']
+    propertyById['counter.name'] = { id: 'counter.name', label: mapBlockWord('Name'), valueType: 'text', value: counter?.name ?? '' }
+    if (counter) {
+      counterIdList.push('counter.kind')
+      propertyById['counter.kind'] = { id: 'counter.kind', label: mapBlockWord('Counts in'), valueType: 'enum', displayType: 'segmented', value: counterKind, optionList: [{ id: 'number', label: mapBlockWord('Numbers') }, { id: 'letter', label: mapBlockWord('Letters') }, { id: 'list', label: mapBlockWord('A list') }] }
+      if (counterKind === 'list') {
+        counterIdList.push('counter.list')
+        propertyById['counter.list'] = { id: 'counter.list', label: mapBlockWord('Values'), valueType: 'text', value: (counter.list ?? []).join(', ') }
+      } else {
+        counterIdList.push('counter.start', 'counter.step')
+        propertyById['counter.start'] = { id: 'counter.start', label: mapBlockWord('Starts at'), valueType: 'text', value: String(counter.start ?? 1) }
+        propertyById['counter.step'] = { id: 'counter.step', label: mapBlockWord('Goes on by'), valueType: 'number', step: 1, value: counter.step ?? 1 }
+      }
+    }
+    return {
+      levelTopSelectedId: this.editPropEditorState.levelTopSelectedId === 'counter' ? 'counter' : 'basic',
+      levelTopList: [
+        { id: 'basic', label: mapBlockWord('Basic'), children: ['label', ...valueIdList, 'isShown'].map((id) => ({ id, type: 'property' })) },
+        { id: 'counter', label: mapBlockWord('Counter'), children: counterIdList.map((id) => ({ id, type: 'property' })) },
+      ],
+      propertyById,
     }
   }
 
@@ -547,9 +761,11 @@ export class MapBlockStore {
   get propEditorData() {
     if (this.editPropEditorState.noteId) return this.notePropEditorData
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
+    if (component?.kind === 'group') return this.groupPropEditorData
+    if (component?.kind === 'transform') return this.transformPropEditorData
     if (!component || component.kind !== 'block') return null
 
-    const groupOfBlock = this.groupByBlockId.get(component.id)
+    const groupOfBlock = this.componentById.get(this.tree.parentIdById.get(component.id) ?? '')
     const propertyById: Record<string, Record<string, unknown>> = {
       label: { id: 'label', label: mapBlockWord('Label'), valueType: 'text', value: component.label },
       color: { id: 'color', label: mapBlockWord('Color'), valueType: 'color', value: this.getBlockColorValue(component.id) },
@@ -641,7 +857,7 @@ export class MapBlockStore {
   get mapDisabledComponentIds() {
     const componentIds = new Set<string>()
     const groupGreyedIdSet = new Set(this.mapViewConfig.groupGreyedIdList)
-    for (const group of this.groupComponents) {
+    for (const group of this.drawnGroupComponents) {
       if (!groupGreyedIdSet.has(group.id)) continue
       componentIds.add(group.id)
       for (const childId of group.childIdList) componentIds.add(childId)
@@ -653,6 +869,7 @@ export class MapBlockStore {
     const view = this.mapViewConfig
     const groupGreyedIdSet = new Set(view.groupGreyedIdList)
     const propertyById: Record<string, Record<string, unknown>> = {
+      // the mode is chosen in the bar of the editor; kept here for a host listing it
       'config.mode': { id: 'config.mode', label: mapBlockWord('Mode'), valueType: 'enum', value: this.config.mode, optionList: [
         { id: 'display', label: mapBlockWord('Display') },
         { id: 'select', label: mapBlockWord('Select') },
@@ -685,7 +902,6 @@ export class MapBlockStore {
               label: mapBlockWord('Layout'),
               type: 'group',
               children: [
-                { id: 'config.mode', type: 'property' },
                 { id: 'view.mapWidthMax', type: 'property' },
                 { id: 'grid.cellAspectRatio.width', type: 'property' },
                 { id: 'grid.cellAspectRatio.height', type: 'property' },
@@ -733,10 +949,10 @@ export class MapBlockStore {
 
   get selectedBlockIdsFinal() {
     const selectedIds = new Set(this.selectState.selectedBlockIds)
-    for (const group of this.groupComponents) {
+    for (const group of this.drawnGroupComponents) {
       if (!this.selectState.selectedGroupIds.has(group.id)) continue
       for (const childId of group.childIdList) {
-        const child = this.componentById.get(childId)
+        const child = this.drawnById.get(childId)
         if (child?.kind === 'block') {
           selectedIds.add(childId)
         }
@@ -753,7 +969,7 @@ export class MapBlockStore {
   }
 
   get selectedGroupLabels() {
-    return this.groupComponents
+    return this.drawnGroupComponents
       .filter((component) => this.selectState.selectedGroupIds.has(component.id))
       .map((component) => component.label)
   }
@@ -792,6 +1008,8 @@ export class MapBlockStore {
     this.dataTextSaved = mapBlockDataTextBuild(this.data, 'tight')
     this.editState.densityHalve.isAsked = false
     this.editState.message = ''
+    this.treeState.bindPick = null
+    this.treeState.closedById = {}
     noteSelectionClearAction(this)
     this.commitGeometryChange()
   }
@@ -837,8 +1055,9 @@ export class MapBlockStore {
   private dataRestore(text: string) {
     this.data = mapBlockDataNormalize(JSON.parse(text))
     const componentById = this.componentById
-    for (const componentId of Array.from(this.selectState.selectedBlockIds)) if (!componentById.has(componentId)) this.selectState.selectedBlockIds.delete(componentId)
-    for (const componentId of Array.from(this.selectState.selectedGroupIds)) if (!componentById.has(componentId)) this.selectState.selectedGroupIds.delete(componentId)
+    const drawnById = this.drawnById
+    for (const componentId of Array.from(this.selectState.selectedBlockIds)) if (!drawnById.has(componentId)) this.selectState.selectedBlockIds.delete(componentId)
+    for (const componentId of Array.from(this.selectState.selectedGroupIds)) if (!drawnById.has(componentId)) this.selectState.selectedGroupIds.delete(componentId)
     for (const componentId of Array.from(this.editMultiSelectionState.selectedComponentIds)) if (!componentById.has(componentId)) this.editMultiSelectionState.selectedComponentIds.delete(componentId)
     if (this.editState.selectedComponentId && !componentById.has(this.editState.selectedComponentId)) this.editState.selectedComponentId = null
     if (this.editPropEditorState.componentId && !componentById.has(this.editPropEditorState.componentId)) this.closePropEditor()
@@ -846,6 +1065,7 @@ export class MapBlockStore {
     if (this.editState.note.selectedId && !noteGetAction(this, this.editState.note.selectedId)) noteSelectionClearAction(this)
     this.editState.densityHalve.isAsked = false
     this.editState.message = ''
+    if (this.treeState.bindPick && !componentById.has(this.treeState.bindPick.transformId)) this.treeState.bindPick = null
     this.commitGeometryChange()
   }
 
@@ -877,6 +1097,7 @@ export class MapBlockStore {
     cancelPolygonPointDragAction(this)
     noteDragClearAction(this)
     noteTextEditCancelAction(this)
+    this.treeState.bindPick = null
   }
 
   updateGridDisplayRange(key: GridDisplayRangeKey, delta: number) {
@@ -1093,6 +1314,12 @@ export class MapBlockStore {
       grid.colStart = gridLineDouble(grid.colStart)
       grid.colEnd = gridLineDouble(grid.colEnd + 1) - 1
       for (const component of this.data.compList) {
+        if (component.kind === 'transform') {
+          transformDensityScale(component, 2)
+          continue
+        }
+        // a group that only holds has no shape
+        if (!component.shape) continue
         component.shape = shapeDensityDouble(component.shape)
         compLabelAtMap(component, ([row, col]) => [gridLineDouble(row), gridLineDouble(col)])
       }
@@ -1103,7 +1330,10 @@ export class MapBlockStore {
 
   // the shapes that halving would change, since they do not lie on the coarser lines
   get densityHalveChangedComponents() {
-    return this.data.compList.filter((component) => !shapeDensityIsHalvable(component.shape))
+    return this.data.compList.filter((component) => {
+      const shape = compShapeGet(component)
+      return shape !== null && !shapeDensityIsHalvable(shape)
+    })
   }
 
   get isDensityHalveExact() {
@@ -1133,6 +1363,11 @@ export class MapBlockStore {
       grid.colEnd = Math.max(grid.colStart, gridLineHalve(grid.colEnd + 1, 'end') - 1)
 
       for (const component of this.data.compList) {
+        if (component.kind === 'transform') {
+          transformDensityScale(component, 0.5)
+          continue
+        }
+        if (!component.shape) continue
         const shapeHalved = shapeDensityHalve(component.shape)
         if (!shapeHalved) {
           // a polygon too small for the coarser grid keeps the cells it covers at most
@@ -1172,24 +1407,54 @@ export class MapBlockStore {
     return { code: 0 }
   }
 
+  // a component deleted. what a group held takes its place in the group holding it (or at the top
+  // level): a group deleted lets go of what it holds, it does not take it along. a transform bound
+  // to what is deleted stays, bound to nothing, and says so in the tree
   deleteComponent(componentId: string) {
     const component = this.componentById.get(componentId)
     if (!component) return { code: -1, message: 'Component not found' }
+    const childIdList = component.kind === 'group' ? this.tree.childIdListById.get(componentId) ?? [] : []
     this.dataChange(() => {
       this.data.compList = this.data.compList
         .filter((componentItem) => componentItem.id !== componentId)
         .map((componentItem) => {
-          if (componentItem.kind !== 'group') return componentItem
-          return { ...componentItem, childIdList: componentItem.childIdList.filter((childId) => childId !== componentId) }
+          if (componentItem.kind !== 'group' || !componentItem.childIdList.includes(componentId)) return componentItem
+          return { ...componentItem, childIdList: componentItem.childIdList.flatMap((childId) => (childId === componentId ? childIdList : [childId])) }
         })
       this.data.view.groupGreyedIdList = this.data.view.groupGreyedIdList.filter((groupId) => groupId !== componentId)
     })
-    this.selectState.selectedBlockIds.delete(componentId)
-    this.selectState.selectedGroupIds.delete(componentId)
-    if (this.editState.selectedComponentId === componentId) this.editState.selectedComponentId = null
-    this.editMultiSelectionState.selectedComponentIds.delete(componentId)
-    if (this.editPropEditorState.componentId === componentId) this.closePropEditor()
+    this.selectionForget([componentId])
     return { code: 0 }
+  }
+
+  // a component deleted with everything held under it
+  deleteComponentWithContent(componentId: string) {
+    if (!this.componentById.has(componentId)) return { code: -1, message: 'Component not found' }
+    const idSet = new Set(treeSubtreeIdListGet(this.tree, componentId))
+    this.dataChange(() => {
+      this.data.compList = this.data.compList
+        .filter((componentItem) => !idSet.has(componentItem.id))
+        .map((componentItem) => {
+          if (componentItem.kind !== 'group' || !componentItem.childIdList.some((childId) => idSet.has(childId))) return componentItem
+          return { ...componentItem, childIdList: componentItem.childIdList.filter((childId) => !idSet.has(childId)) }
+        })
+      this.data.view.groupGreyedIdList = this.data.view.groupGreyedIdList.filter((groupId) => !idSet.has(groupId))
+    })
+    this.selectionForget([...idSet])
+    return { code: 0 }
+  }
+
+  // what is selected and no longer drawn or no longer on the map is let go
+  private selectionForget(componentIdList: readonly string[]) {
+    const drawnById = this.drawnById
+    for (const blockId of Array.from(this.selectState.selectedBlockIds)) if (!drawnById.has(blockId)) this.selectState.selectedBlockIds.delete(blockId)
+    for (const groupId of Array.from(this.selectState.selectedGroupIds)) if (!drawnById.has(groupId)) this.selectState.selectedGroupIds.delete(groupId)
+    for (const componentId of componentIdList) {
+      if (this.editState.selectedComponentId === componentId) this.editState.selectedComponentId = null
+      this.editMultiSelectionState.selectedComponentIds.delete(componentId)
+      if (this.editPropEditorState.componentId === componentId) this.closePropEditor()
+      if (this.treeState.bindPick?.transformId === componentId) this.treeState.bindPick = null
+    }
   }
 
   // a new component on the map, selected at once; it takes a name of its kind not taken yet
@@ -1243,7 +1508,7 @@ export class MapBlockStore {
     if (!component || component.kind !== 'block') return { code: -1, message: 'Block not found' }
     const groupTarget = groupId ? this.componentById.get(groupId) : null
     if (groupId && groupTarget?.kind !== 'group') return { code: -1, message: 'Group not found' }
-    if ((this.groupByBlockId.get(componentId)?.id ?? '') === groupId) return { code: 0 }
+    if ((this.tree.parentIdById.get(componentId) ?? '') === groupId) return { code: 0 }
     this.dataChange(() => {
       for (const group of this.groupComponents) {
         if (group.childIdList.includes(componentId)) group.childIdList = group.childIdList.filter((childId) => childId !== componentId)
@@ -1274,17 +1539,17 @@ export class MapBlockStore {
   }
 
   getSelectComponentBlockIds(componentId: string) {
-    const component = this.componentById.get(componentId)
+    const component = this.drawnById.get(componentId)
     if (!component) return []
     if (component.kind === 'block') return [component.id]
     if (component.kind === 'group') {
-      return component.childIdList.filter((childId) => this.componentById.get(childId)?.kind === 'block')
+      return component.childIdList.filter((childId) => this.drawnById.get(childId)?.kind === 'block')
     }
     return []
   }
 
   applySelectComponentOperation(componentId: string, operation: SelectionOperation, isGroupCollapseEnabled = false) {
-    const component = this.componentById.get(componentId)
+    const component = this.drawnById.get(componentId)
     if (operation === 'add' && component?.kind === 'block') {
       this.selectState.selectedBlockIds.add(componentId)
       return
@@ -1338,7 +1603,7 @@ export class MapBlockStore {
 
   toggleGroupSelection(componentId: string) {
     if (this.selectState.selectedGroupIds.has(componentId)) {
-      const group = this.componentById.get(componentId)
+      const group = this.drawnById.get(componentId)
       if (group?.kind === 'group') {
         const areAllChildrenSelectedInternal = group.childIdList.every((childId) => this.selectState.selectedBlockIds.has(childId))
         if (areAllChildrenSelectedInternal) {
@@ -1362,11 +1627,11 @@ export class MapBlockStore {
     this.selectState.selectedBlockIds.clear()
     this.selectState.selectedGroupIds.clear()
     for (const blockId of blockIds) {
-      const component = this.componentById.get(blockId)
+      const component = this.drawnById.get(blockId)
       if (component?.kind === 'block') this.selectState.selectedBlockIds.add(blockId)
     }
     if (!isGroupCollapseEnabled) return
-    for (const group of this.groupComponents) {
+    for (const group of this.drawnGroupComponents) {
       if (group.childIdList.every((childId) => this.selectState.selectedBlockIds.has(childId))) {
         this.selectState.selectedGroupIds.add(group.id)
         for (const childId of group.childIdList) {
@@ -1484,6 +1749,24 @@ export class MapBlockStore {
     return { code: 0 }
   }
 
+  // the properties of any component (a group, a transform: from its row in the tree), in the same
+  // popup, beside what was clicked
+  toggleCompPropEditor(componentId: string, anchorRect: ViewRect, viewportSize: ViewSize, boundaryRect?: ViewRect) {
+    if (!this.componentById.has(componentId)) return { code: -1, message: 'Component not found' }
+    const editorState = this.editPropEditorState
+    if (editorState.isShown && editorState.componentId === componentId) {
+      this.closePropEditor()
+      return { code: 0 }
+    }
+    if (!this.getEditSelectionIds().has(componentId)) this.selectEditComponent(componentId)
+    editorState.isShown = true
+    editorState.noteId = null
+    editorState.componentId = componentId
+    editorState.pos = chooseAnchoredPopupPos(anchorRect, editorState.popupSize, boundaryRect ?? rectFromViewportSize(viewportSize))
+    editorState.drag.isDragging = false
+    return { code: 0 }
+  }
+
   closePropEditor() {
     this.editPropEditorState.isShown = false
     this.editPropEditorState.componentId = null
@@ -1506,7 +1789,8 @@ export class MapBlockStore {
   setComponentColor(componentId: string, color: string) {
     const component = this.componentById.get(componentId)
     if (!component) return { code: -1, message: 'Component not found' }
-    const group = component.kind === 'block' ? this.groupByBlockId.get(componentId) : component
+    // the group as the map's data has it: the one drawn may be a copy naming the blocks drawn
+    const group = component.kind === 'block' ? this.componentById.get(this.groupByBlockId.get(componentId)?.id ?? '') : component
     if (!group || group.kind !== 'group') return { code: -1, message: 'Put the block in a group first: the color is the group\'s' }
     const colorNext = color.trim()
     if (!colorNext) return { code: -1, message: 'Color is required' }
@@ -1535,6 +1819,9 @@ export class MapBlockStore {
 
   setComponentPropEditorValue(componentId: string, propertyPath: string, valueNext: unknown) {
     if (propertyPath === 'label') return this.renameComponent(componentId, String(valueNext))
+    if (propertyPath === 'isShown') return this.setComponentHidden(componentId, !valueNext)
+    if (propertyPath === 'isDrawn') return groupDrawnSetAction(this, componentId, Boolean(valueNext))
+    if (this.componentById.get(componentId)?.kind === 'transform') return this.setTransformValue(componentId, propertyPath, valueNext)
     if (propertyPath === 'color') return this.setComponentColor(componentId, String(valueNext))
     if (propertyPath === 'group') return this.setComponentGroup(componentId, String(valueNext ?? ''))
     if (propertyPath === 'style') return this.setComponentStyle(componentId, String(valueNext ?? ''))
@@ -1558,6 +1845,14 @@ export class MapBlockStore {
       return { code: 0 }
     }
 
+    // the button of a bound item: the next item clicked, in the tree or on the map, is bound
+    if (eventType === 'propertyCustomValueEvent') {
+      const componentId = this.editPropEditorState.componentId
+      const name = typeof eventData.propertyPath === 'string' ? eventData.propertyPath.replace(/^bind\./, '') : ''
+      if (!componentId || eventData.eventType !== 'pick') return { code: -1, message: 'Unknown action' }
+      return this.bindPickBegin(componentId, name)
+    }
+
     if (eventType !== 'propertyChangeAttempt') return { code: -1, message: `Unknown editor event: ${eventType}` }
     const noteId = this.editPropEditorState.noteId
     if (noteId) {
@@ -1573,6 +1868,103 @@ export class MapBlockStore {
 
   clearEditMultiSelection() {
     this.editMultiSelectionState.selectedComponentIds.clear()
+  }
+
+  // ---------- the tree of the components (MapBlockStoreTree.ts, doc/map-block-tree.md) ----------
+
+  // a row of the tree clicked: any kind of item is selected, and several with a modifier key
+  selectTreeItem(componentId: string, operation: SelectionOperation = 'replace') {
+    if (!this.componentById.has(componentId)) return
+    if (operation === 'replace') {
+      this.selectEditComponent(componentId)
+      return
+    }
+    this.setEditSelectionByComponentIds(this.mergeSelectionIds(this.getEditSelectionIds(), [componentId], operation))
+  }
+
+  treeRowOpenSet(componentId: string, isOpen: boolean) {
+    if (isOpen) delete this.treeState.closedById[componentId]
+    else this.treeState.closedById[componentId] = true
+  }
+
+  // the groups holding a component opened, so that its row is there to be seen
+  treeRowReveal(componentId: string) {
+    for (const groupId of treeAncestorIdListGet(this.tree, componentId)) delete this.treeState.closedById[groupId]
+  }
+
+  isComponentHidden(componentId: string) {
+    return treeIsHidden(this.tree, componentId)
+  }
+
+  setComponentHidden(componentId: string, isHidden: boolean) {
+    const result = compHiddenSetAction(this, componentId, isHidden)
+    if (result.code === 0) this.selectionForget([])
+    return result
+  }
+
+  createGroupOf(componentIdList: readonly string[] = []) {
+    return groupCreateAction(this, componentIdList)
+  }
+
+  dissolveGroup(groupId: string) {
+    return groupDissolveAction(this, groupId)
+  }
+
+  moveComponentInTree(componentId: string, drop: TreeDrop) {
+    return compMoveAction(this, componentId, drop)
+  }
+
+  getComponentMoveProblem(componentId: string, parentId: string | null) {
+    return compMoveProblemGetAction(this, componentId, parentId)
+  }
+
+  createTransform(type: MapBlockTransformType, sourceId: string) {
+    const result = transformCreateAction(this, type, sourceId)
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    return result
+  }
+
+  setTransformValue(transformId: string, key: string, value: unknown) {
+    const result = transformValueSetAction(this, transformId, key, value)
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    return result
+  }
+
+  // the next item clicked (a row of the tree, a block of the map) is what the transform is bound to
+  bindPickBegin(transformId: string, name: string) {
+    const transform = this.componentById.get(transformId)
+    if (transform?.kind !== 'transform' || !(name in transform.bind)) return { code: -1, message: 'Transform not found' }
+    const isSame = this.treeState.bindPick?.transformId === transformId && this.treeState.bindPick.name === name
+    this.treeState.bindPick = isSame ? null : { transformId, name }
+    return { code: 0 }
+  }
+
+  bindPickCancel() {
+    this.treeState.bindPick = null
+  }
+
+  // why the transform waiting cannot be bound to an item, or '' when it can
+  getBindPickProblem(componentId: string) {
+    const pick = this.treeState.bindPick
+    return pick ? treeBindProblemGet(this.tree, pick.transformId, componentId) : ''
+  }
+
+  bindPickTake(componentId: string) {
+    const pick = this.treeState.bindPick
+    if (!pick) return { code: -1, message: 'No transform is waiting to be bound' }
+    const result = transformBindAction(this, pick.transformId, pick.name, componentId)
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    if (result.code === 0) {
+      this.treeState.bindPick = null
+      this.selectEditComponent(pick.transformId)
+    }
+    return result
+  }
+
+  // the range of the grid grown to hold every block drawn
+  growGridToDrawn() {
+    this.dataChange(() => gridGrowToDrawnAction(this))
+    return { code: 0 }
   }
 
   beginEditMultiSelectRectDrag(pointerGridRow: number, pointerGridCol: number, operation: SelectionOperation = 'replace') {
@@ -1757,6 +2149,10 @@ function componentLabelNew(kind: 'block' | 'group', compList: readonly MapBlockC
     if (!labelSet.has(`${prefix} ${index}`)) return `${prefix} ${index}`
   }
 }
+
+const transformTypeLabelById: Record<MapBlockTransformType, string> = { array: 'Array', mirror: 'Mirror', rotate: 'Rotate' }
+// what a transform is bound to, by the name of the parameter
+const transformBindLabelByName: Record<string, string> = { source: 'Of' }
 
 // the color of a note that names none (MapBlock.css: .map-block-note)
 const noteColorDefault = '#D92D20FF'

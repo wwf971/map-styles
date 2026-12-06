@@ -1,5 +1,6 @@
 // The data of one block map (doc/map-block-data.md): a grid of cells, and the components
-// lying on it, blocks and the groups holding them. This file is the format: its types, how a
+// lying on it, blocks, the groups holding them (a tree: a group may hold groups) and the
+// transforms drawing them again (doc/map-block-tree.md). This file is the format: its types, how a
 // map read from anywhere is made valid, how it is written as text, how the format of the first
 // version is read, and what a shape is (a rectangle of cells, or a polygon on the grid lines).
 import {
@@ -32,13 +33,30 @@ export type MapBlockShape = MapBlockShapeRect | MapBlockShapePolygon
 type MapBlockCompBase = {
   id: string
   label: string
-  shape: MapBlockShape
+  // not drawn, and nothing it holds: the eye of its row in the tree (doc/map-block-tree.md#visibility)
+  isHidden?: true
   // free data of whoever uses the map (an application linking a block to its own items)
   metadata?: Record<string, unknown>
 }
 
+// What a block drawn by a transform says of where it comes from. Never part of a map's data: it is
+// set on the blocks of a resolved map only (MapBlockResolve.ts), and is not written.
+export type MapBlockDrawn = {
+  // the block it is a copy of
+  sourceId?: string
+  // the transform that drew it (the outermost one that moved it): what a click on it selects
+  by?: string
+  // every transform that moved it, from the innermost
+  byList?: string[]
+  // a block bound to a transform that does not keep it where it is: shown faint in the edit mode
+  // only, so that it can still be moved and reshaped there
+  isSourceOnly?: true
+}
+
 export type MapBlockBlock = MapBlockCompBase & {
   kind: 'block'
+  shape: MapBlockShape
+  drawn?: MapBlockDrawn
   // the style it is drawn in (styleList); absent, the color of its group
   styleId?: string
   // its label written downward, a letter under a letter (a tall narrow block); absent, across
@@ -49,11 +67,73 @@ export type MapBlockBlock = MapBlockCompBase & {
 }
 export type MapBlockGroup = MapBlockCompBase & {
   kind: 'group'
+  // the block carrying its name; absent, the group is not drawn itself (it only holds)
+  shape?: MapBlockShape
+  // what it holds, in the order of its rows in the tree: blocks, groups, transforms. a component
+  // is held by one group at most, and no group holds itself through others
   childIdList: string[]
   // the color of the group's blocks; absent, a color of the palette by the group's order
   color?: string
 }
-export type MapBlockComp = MapBlockBlock | MapBlockGroup
+
+// A transform (doc/map-block-tree.md#transforms): an item that draws what it is bound to again,
+// moved. What it is bound to is named, by id, under the name of the parameter it fills (every
+// type has "source" today; a type of several parameters names several). A transform is an item
+// of the tree like any other: where it lies there says nothing of what it is bound to.
+export const MAP_BLOCK_TRANSFORM_TYPE_LIST = ['array', 'mirror', 'rotate'] as const
+export type MapBlockTransformType = typeof MAP_BLOCK_TRANSFORM_TYPE_LIST[number]
+// the parameters each type binds, in the order they are shown
+export const MAP_BLOCK_TRANSFORM_BIND_BY_TYPE: Record<MapBlockTransformType, readonly string[]> = {
+  array: ['source'],
+  mirror: ['source'],
+  rotate: ['source'],
+}
+export const MAP_BLOCK_MIRROR_AXIS_LIST = ['vertical', 'horizontal'] as const
+export type MapBlockMirrorAxis = typeof MAP_BLOCK_MIRROR_AXIS_LIST[number]
+export const MAP_BLOCK_ARRAY_COUNT_MAX = 200
+
+// a counter: a name the labels of what a transform draws may use ({row}), and the value it has
+// in each copy: numbers from start (by step), letters from start (A, B, …, Z, AA), or a list
+export type MapBlockCounter = {
+  name: string
+  start?: number | string
+  step?: number
+  list?: string[]
+}
+
+type MapBlockTransformBase = MapBlockCompBase & {
+  kind: 'transform'
+  bind: Record<string, string>
+  counter?: MapBlockCounter
+}
+// count times in all, the first where the source is, each further one moved by step (and turned by
+// turn degrees about center)
+export type MapBlockTransformArray = MapBlockTransformBase & {
+  type: 'array'
+  count: number
+  step: GridPoint
+  turn?: number
+  center?: GridPoint
+}
+// once more on the other side of a grid line: a vertical axis (a column line) swaps left and right
+export type MapBlockTransformMirror = MapBlockTransformBase & {
+  type: 'mirror'
+  axis: MapBlockMirrorAxis
+  at: number
+  isSourceKept: boolean
+}
+// turned by angle degrees (clockwise) about a point
+export type MapBlockTransformRotate = MapBlockTransformBase & {
+  type: 'rotate'
+  angle: number
+  center: GridPoint
+  isSourceKept: boolean
+}
+export type MapBlockTransform = MapBlockTransformArray | MapBlockTransformMirror | MapBlockTransformRotate
+
+export type MapBlockComp = MapBlockBlock | MapBlockGroup | MapBlockTransform
+// a component that has a place on the map: a block, or a group drawn with its name
+export type MapBlockCompShaped = MapBlockBlock | (MapBlockGroup & { shape: MapBlockShape })
 
 export type MapBlockGrid = GridRectRange & {
   cellAspectRatio: { width: number; height: number }
@@ -201,9 +281,9 @@ export function mapBlockDataNormalize(dataRaw: unknown): MapBlockData {
       ...(view.isLegendShown === true ? { isLegendShown: true } : {}),
     },
     ...(styleList.length > 0 ? { styleList } : {}),
-    compList: (Array.isArray(data.compList) ? data.compList : [])
+    compList: compTreeNormalize((Array.isArray(data.compList) ? data.compList : [])
       .map((compRaw: unknown) => compNormalize(compRaw, styleIdSet))
-      .filter((comp: MapBlockComp | null): comp is MapBlockComp => comp !== null),
+      .filter((comp: MapBlockComp | null): comp is MapBlockComp => comp !== null)),
     ...(noteList.length > 0 ? { noteList } : {}),
   }
 }
@@ -301,24 +381,28 @@ export function colorValueNormalize(valueRaw: unknown, fallback: string) {
 
 function compNormalize(compRaw: any, styleIdSet: ReadonlySet<string> = new Set()): MapBlockComp | null {
   if (!compRaw || typeof compRaw !== 'object') return null
-  const shape = shapeNormalize(compRaw.shape)
-  if (!shape) return null
   const id = String(compRaw.id ?? '')
   if (!id) return null
   const label = String(compRaw.label ?? '')
+  const hidden = compRaw.isHidden === true ? { isHidden: true as const } : {}
   const metadata = compRaw.metadata && typeof compRaw.metadata === 'object' && Object.keys(compRaw.metadata).length > 0 ? { metadata: { ...compRaw.metadata } } : {}
+  if (compRaw.kind === 'transform') return transformNormalize(compRaw, { id, label, hidden, metadata })
+  const shape = shapeNormalize(compRaw.shape)
   // the keys in the order a line of the tight text reads well: what it is, then where
   if (compRaw.kind === 'group') {
+    // a group without a shape is not drawn itself: it only holds
     return {
       id,
       kind: 'group',
       label,
-      shape,
+      ...(shape ? { shape } : {}),
       childIdList: Array.isArray(compRaw.childIdList) ? compRaw.childIdList.map(String) : [],
       ...(typeof compRaw.color === 'string' && compRaw.color ? { color: compRaw.color } : {}),
+      ...hidden,
       ...metadata,
     }
   }
+  if (!shape) return null
   // a block naming a style the map has not is drawn as without one, and the name is let go
   return {
     id,
@@ -328,8 +412,94 @@ function compNormalize(compRaw: any, styleIdSet: ReadonlySet<string> = new Set()
     ...(typeof compRaw.styleId === 'string' && styleIdSet.has(compRaw.styleId) ? { styleId: compRaw.styleId } : {}),
     ...(compRaw.labelDirection === 'vertical' ? { labelDirection: 'vertical' as const } : {}),
     ...(pointOptionalNormalize(compRaw.labelAt) ? { labelAt: pointOptionalNormalize(compRaw.labelAt)! } : {}),
+    ...hidden,
     ...metadata,
   }
+}
+
+function numberFinite(valueRaw: unknown, fallback: number) {
+  const value = Number(valueRaw)
+  return valueRaw === null || valueRaw === '' || !Number.isFinite(value) ? fallback : Math.round(value * 1000) / 1000
+}
+
+// a transform as it is kept: every value its type has, and none of another type. one bound to
+// nothing (its source deleted, or not chosen yet) is kept: it draws nothing and says so
+function transformNormalize(compRaw: any, base: { id: string; label: string; hidden: { isHidden?: true }; metadata: { metadata?: Record<string, unknown> } }): MapBlockTransform | null {
+  const type = compRaw.type as MapBlockTransformType
+  if (!MAP_BLOCK_TRANSFORM_TYPE_LIST.includes(type)) return null
+  const bindRaw = compRaw.bind && typeof compRaw.bind === 'object' ? compRaw.bind : {}
+  const bind = Object.fromEntries(MAP_BLOCK_TRANSFORM_BIND_BY_TYPE[type].map((name) => [name, typeof bindRaw[name] === 'string' ? bindRaw[name] : '']))
+  const counter = counterNormalize(compRaw.counter)
+  const head = { id: base.id, kind: 'transform' as const, label: base.label, type, bind }
+  const tail = { ...(counter ? { counter } : {}), ...base.hidden, ...base.metadata }
+  if (type === 'array') {
+    const turn = numberFinite(compRaw.turn, 0)
+    const center = pointOptionalNormalize(compRaw.center)
+    return {
+      ...head,
+      type,
+      count: Math.max(1, Math.min(MAP_BLOCK_ARRAY_COUNT_MAX, Math.round(numberFinite(compRaw.count, 2)))),
+      step: pointOptionalNormalize(compRaw.step) ?? [0, 1],
+      // a turn needs the point it turns about
+      ...(turn !== 0 && center ? { turn, center } : {}),
+      ...tail,
+    }
+  }
+  if (type === 'mirror') {
+    return {
+      ...head,
+      type,
+      axis: compRaw.axis === 'horizontal' ? 'horizontal' : 'vertical',
+      at: numberFinite(compRaw.at, 1),
+      isSourceKept: compRaw.isSourceKept !== false,
+      ...tail,
+    }
+  }
+  return {
+    ...head,
+    type: 'rotate',
+    angle: numberFinite(compRaw.angle, 90),
+    center: pointOptionalNormalize(compRaw.center) ?? [1, 1],
+    isSourceKept: compRaw.isSourceKept === true,
+    ...tail,
+  }
+}
+
+export function counterNormalize(counterRaw: any): MapBlockCounter | null {
+  if (!counterRaw || typeof counterRaw !== 'object') return null
+  const name = String(counterRaw.name ?? '').trim()
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) return null
+  const list = Array.isArray(counterRaw.list) ? counterRaw.list.map(String) : []
+  if (list.length > 0) return { name, list }
+  const step = Math.round(numberFinite(counterRaw.step, 1)) || 1
+  const start = typeof counterRaw.start === 'string' && /^[A-Za-z]+$/.test(counterRaw.start.trim())
+    ? counterRaw.start.trim()
+    : Math.round(numberFinite(counterRaw.start, 1))
+  return { name, start, ...(step !== 1 ? { step } : {}) }
+}
+
+// the holding tree made one: a group or a transform is held by one group at most (the first
+// naming it), and no group holds itself through others. a block named by two groups is left as it
+// was read (the maps of before: the last group naming it is its group)
+function compTreeNormalize(compList: MapBlockComp[]) {
+  const compById = new Map(compList.map((comp) => [comp.id, comp]))
+  const parentIdById = new Map<string, string>()
+  const isHeldBy = (groupId: string, holderId: string) => {
+    for (let id: string | undefined = groupId; id; id = parentIdById.get(id)) if (id === holderId) return true
+    return false
+  }
+  for (const group of compList) {
+    if (group.kind !== 'group') continue
+    const childIdList = group.childIdList.filter((childId) => {
+      const child = compById.get(childId)
+      if (!child || child.kind === 'block') return true
+      if (parentIdById.has(childId) || isHeldBy(group.id, childId)) return false
+      parentIdById.set(childId, group.id)
+      return true
+    })
+    if (childIdList.length !== group.childIdList.length) group.childIdList = childIdList
+  }
+  return compList
 }
 
 function shapeNormalize(shapeRaw: any): MapBlockShape | null {
@@ -429,7 +599,9 @@ export function rectNormalize(range: GridRectRange): GridRectRange {
 
 // the cells a shape covers at most: a rectangle itself, a polygon its bounding box. this is
 // where a shape is drawn, moved and kept inside the grid
-export function shapeCellRectGet(shape: MapBlockShape): GridRectRange | null {
+export function shapeCellRectGet(shape: MapBlockShape | undefined | null): GridRectRange | null {
+  // a group that only holds has no shape, a transform never has one
+  if (!shape) return null
   if (shapeIsRect(shape)) return rectNormalize(shape)
   const box = polygonLineBoxGet(shape.pointList)
   if (!box) return null
@@ -471,6 +643,11 @@ export function shapePolygonToRect(shape: MapBlockShape): MapBlockShapeRect | nu
 export function shapeClone(shape: MapBlockShape): MapBlockShape {
   if (shapeIsPolygon(shape)) return { type: 'polygon', pointList: shape.pointList.map(([row, col]) => [row, col]) }
   return { ...shape }
+}
+
+// the shape of a component, or nothing: a group that only holds and a transform have none
+export function compShapeGet(component: MapBlockComp | undefined | null): MapBlockShape | null {
+  return component && component.kind !== 'transform' ? component.shape ?? null : null
 }
 
 // the point of a block's label moved with the block: after a move, after a change of density

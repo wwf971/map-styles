@@ -157,12 +157,12 @@ portalList:
         - id: studio
           label: Studio
           title: Draw your own, in the page.
-          text: Rectangles and polygons on a grid, styles that carry a meaning, notes and marks, a legend. None of it is an image.
+          text: Rectangles and polygons on a grid, styles that carry a meaning, notes and marks, a legend, and transforms that draw one seat a hundred times. None of it is an image.
           byLanguage:
             ja:
               label: スタジオ
               title: 自分で描く、ページの中で。
-              text: グリッド上の長方形と多角形、意味を持つスタイル、注記と記号、凡例。どれも画像ではありません。
+              text: グリッド上の長方形と多角形、意味を持つスタイル、注記と記号、凡例、そして 1 つの座席を 100 回描く変形。どれも画像ではありません。
           demoList:
             - id: travel
               kind: map
@@ -192,6 +192,26 @@ portalList:
                 ja:
                   title: グリッド上のどんな形でも
                   text: 長方形、グリッド線に沿った多角形と斜めの多角形、そしてブロックを色分けするグループ。
+            # maps drawn by transforms (doc/map-block-tree.md#two-seat-maps): a seat, and what is
+            # done to it; every seat drawn is a block, so the map is a seat selector as it is
+            - id: seat-train
+              kind: map
+              map: seat-train
+              title: A train, from two seats
+              text: Two cars, 130 seats. An array of a seat is a bench, an array of the row the car, an array of the car the train. Each seat is named by the arrays that drew it. Pick yours.
+              byLanguage:
+                ja:
+                  title: 2 つの座席から描く列車
+                  text: 2 両、130 席。座席の配列がベンチに、列の配列が車両に、車両の配列が列車になります。座席の名前は、描いた配列のカウンターから。好きな席を選んでください。
+            - id: seat-theatre
+              kind: map
+              map: seat-theatre
+              title: A theatre, turned to the stage
+              text: Three tiers, each from one seat. Arrayed into a column of rows, turned to the left edge, then arrayed about a point behind the stage. The boxes of one side are mirrored to the other.
+              byLanguage:
+                ja:
+                  title: 舞台を向いた劇場
+                  text: 3 つの階層を、それぞれ 1 つの座席から。列の方向に配列し、左端まで回転させ、舞台の奥の 1 点を中心に配列します。片側のボックス席は反対側へミラーします。
             # the way into the editor: opened, the topic editor shows a copy of this map
             - id: editor
               kind: editor
@@ -216,6 +236,8 @@ portalList:
           # the maps offered to start from, in this order
           templateList:
             - { map: us-state }
+            - { map: seat-train }
+            - { map: seat-theatre }
             - { map: jp-travel }
             - { object: "frontend:w65il1ops1t", map: jp-prefecture }
             - { object: "frontend:w65il1ops1t", map: jp-prefecture-square }

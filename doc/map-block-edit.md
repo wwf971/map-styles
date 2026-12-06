@@ -5,33 +5,54 @@ description: The edit mode of a block map, its tools and gestures, polygons, den
 
 # Block maps: the editor
 
-The map mode **edit** changes the map: shapes are made, moved, resized and reshaped, components named, grouped, colored and deleted, the grid grown, split or merged. In a document it is offered while the document is edited ([the modes](map-block.md#the-modes)); everything is done in memory, undo takes back any step, and **Save** writes the map.
+The map mode **edit** changes the map: shapes are made, moved, resized and reshaped, components named, grouped, hidden, colored and deleted, drawn again by transforms, the grid grown, split or merged. In a document it is offered while the document is edited ([the modes](map-block.md#the-modes)); everything is done in memory, undo takes back any step, and **Save** writes the map.
 
 ## The screen
 
 <!--renderComp=DiagramText-->
 ```text
  Maps  Partition [Example|Playground]  (Shapes)(Map 1)  + New map  Delete
- ─────────────────────────────────────────────────────────────────────────
- Shapes                                         [Display|Select|Edit]
- Tool [Select|Rectangle|Polygon|Note]  Undo Redo  Density /2  Density x2  JSON
-                                                   Save Revert  Saved
- what the tool does with the pointer
- ─────────────────────────────────────────────────────────────────────────
-     [-] 1 [+] ├────────────────┤ [-] 14 [+]      Map Config
- [-]  ┌──────────────────────────────┐            View | Styles | Grey Out
-  1   │                              │            Mode, Map Width,
- [+]  │      the map, its grid       │            Cell Width, Height,
-  │   │      drawn in edit mode      │            Background
- [-]  └──────────────────────────────┘
- 10   Clear  Selected groups, Selected blocks
+ ┌───────────────────────────────────────────────────────────────────────────────┐
+ │ Shapes │ [Display|Select|Edit] │ Tool [Select|Rectangle|Polygon|Note] │ Undo Redo │
+ │ Density /2  Density x2  JSON                              │ Save Revert  Saved │
+ ├────────────────┬─────────────────────────────────┬────────────────────────────┤
+ │ Components  ⊞▦⇆↻│ [-] 1 [+] ├──────────┤ [-] 14 [+]│ Map Config                 │
+ │ ▾ Car          │ ┌──────────────────────────┐    │ View | Styles | Grey Out   │
+ │   ▾ Seats      │ │                          │    │ Map Width, Cell Width,     │
+ │     ▸ Row      │ │    the map, its grid     │    │ Cell Height, Background,   │
+ │     Rows ×13   │ │    drawn in edit mode    │    │ Label Size, Legend         │
+ │   ▸ Fixtures   │ └──────────────────────────┘    │                            │
+ │ Cars ×2        │           (the stage)           │                            │
+ │                ├─────────────────────────────────┤                            │
+ │                │ what the tool does · messages   │                            │
+ └────────────────┴─────────────────────────────────┴────────────────────────────┘
 ```
 
 - **The bar of maps** (from the mode editor): the partition, the maps of it, **Component…** (the map shown as a React component in one file, [a map as one file](map-block-single.md)), a new map, the deletion of the one shown. A map with unsaved changes has a dot on its chip.
-- **The header**: the label of the map, and its mode.
-- **The toolbar** (edit mode only): the tool, undo and redo, the density, the JSON of the map; Save, Revert and the state of the map come from the mode editor. Under it, what the tool does with the pointer, the question of halving the density, and the last message (why a change was refused).
 - **The range of the grid**, the number fields around the map: its first and last column above, its first and last row on the left. Growing them adds cells around the map, shrinking them hides cells (the components stay where they are).
-- **The map config** beside the map: the mode, the largest width of the map, the shape of a cell, the background, the size of the labels in cells and the legend; under **Styles**, the styles of the map ([Styles and notes](map-block-style.md#in-the-editor)); under **Grey Out**, the groups drawn faded and not clickable.
+
+### The layout of the editor
+
+The editor is one tool in one frame (`MapBlockEditor.tsx`, `MapBlock.css`), its areas parted by lines that run their whole length:
+
+- **Three areas under the bar, by what they are about**: on the left what the map is made of (the tree of its components, in the mode Edit), in the middle the map, on the right what the map as a whole is set to. The properties of one thing are a popup beside it, wherever they were asked for.
+- **The tree** (`MapBlockTreePanel.jsx`, the mode Edit only: everything it does changes the map): the components as rows, a group with what it holds, each with an eye that hides it; its head makes a group of what is selected and a transform (array, mirror, rotate) of the one item selected. A click selects on the map too; a row is dragged to another place; a right-click opens the menu of the item ([The tree in the editor](map-block-tree.md#the-tree-in-the-editor)). The stage decides how tall the editor is, never the tree: the tree scrolls inside.
+- **The bar**: the label of the map, its mode, and in the mode Edit the tool, undo and redo, the density, the JSON of the map; Save, Revert and the state of the map come from the mode editor, at the end. Each is a group that wraps as a whole, a thin line before it; a group first on its line shows no line (the bar clips it).
+- **The stage**: the map in its middle on a ground of its own; the empty room around a map is the stage's, not a gap in the page.
+- **The status under the stage**, by the mode: in **Select** what is selected (groups, blocks) and **Clear** (greyed while nothing is); in **Edit** what the tool does with the pointer and the last message (why a change was refused); in **Display** nothing. The question of halving the density is a band under the bar.
+- **Narrower than the three areas** (1156px = 236 + 620 + 300, as in the column of a document): the stage keeps the whole width, the tree and the map config stand under it side by side; narrower than 600px, one under the other.
+- **The map config**, a sidebar beside the stage as tall as it (below it where the editor is narrower than 928px): the largest width of the map, the shape of a cell, the background, the size of the labels in cells and the legend; under **Styles**, the styles of the map ([Styles and notes](map-block-style.md#in-the-editor)); under **Grey Out**, the groups drawn faded and not clickable. The mode is chosen in the bar only.
+- **Framed or filled** (`isFilled`): in a document the editor has a border of its own and is as tall as its map; a host that frames it already (the portal's editor) gives it its height, and the map is then fitted into the stage (`--map-block-map-aspect`, container units), the sidebar scrolling on its own.
+
+### Zoom and pan
+
+The reader's look at the map in the stage (`MapBlockStageView.ts`), in every mode; never part of the map's data (Map Width is the map's own and is not changed), gone with the page.
+
+- **Wheel**: zoom about the pointer (40% to 800%; near 100% it snaps to the whole map). In a document a plain wheel scrolls the page, so the zoom takes **Ctrl or ⌘ + wheel**; a pinch of a trackpad zooms everywhere.
+- **Drag outside the map** (the stage around it, the room of the range fields): moves the map. On the map a drag stays the map's (select, move, draw).
+- **Middle button drag, or Space held + drag**: moves the map from anywhere, the map too — zoomed in, the map may fill the stage and leave no outside.
+- **Back**: the corner of the stage shows the zoom and **Fit** once the map was zoomed or moved; a double-click outside the map does the same.
+- **Zoom is real size**: the map is laid out wider, not scaled, so a cell under the pointer is found as without a zoom and the labels stay sharp; the move is a translate. In a framed editor the stage keeps its height while zoomed, so the page around does not jump.
 
 ## Tools
 
@@ -62,8 +83,10 @@ With the tool Select:
 | a corner | double-click | removes it |
 | a segment of a selected polygon | drag | moves its two ends: a horizontal segment up and down, a vertical one left and right, a slanted one both ways |
 | the small circle in the middle of a segment | drag | adds a corner there and moves it |
-| a block | double-click | opens its properties |
+| a block | double-click | opens its properties (a group's name: the group's) |
 | a component | right-click | its menu |
+| a copy drawn by a transform | click · double-click · right-click | selects the transform · its properties · its menu. A copy is not moved: its source is, and every copy follows |
+| the line of a selected mirror, the point of a selected turn | drag | to another grid line or point, by halves of a cell |
 | the empty grid | right-click | **New block here**, **New group here**, **New note here** |
 | a note | click | selects it (a note and a block are never selected together) |
 | a note | drag | moves it, by quarters of a cell |
@@ -74,7 +97,7 @@ While a polygon's corner or segment is dragged, its outline follows the pointer,
 
 ## Menus and properties
 
-The menu of a component: **Rename**, **Make polygon** (a rectangle becomes the polygon of its four corners, whose corners then move one by one), **Make rectangle** (a polygon of four right angles), **Delete**. The menu of a corner: **Remove corner**.
+The menu of a component, the same on the map and on its row of the tree: **Rename**, **Properties…**, **Make polygon** (a rectangle becomes the polygon of its four corners, whose corners then move one by one), **Make rectangle** (a polygon of four right angles), **Hide** or **Show**, **Put into a new group**, **Ungroup** (a group), **Draw it again** (Array, Mirror, Rotate: [transforms](map-block-tree.md#transforms)), **Bind to another item…** (a transform), **Delete** (a group lets go of what it holds), **Delete with what it holds** (a group). The menu of a corner: **Remove corner**.
 
 The properties of a block (double-click), in a popup beside it that can be dragged by its title:
 
@@ -88,7 +111,7 @@ The properties of a block (double-click), in a popup beside it that can be dragg
 | Layout | Row Start … Col End | of a rectangle: its cells |
 | | Corners | of a polygon: how many it has |
 
-A new group is made where the grid is right-clicked (**New group here**: two cells for its label); blocks join it by their property Group.
+A new group is made where the grid is right-clicked (**New group here**: two cells for its label); blocks join it by their property Group, or by a drag in the tree. A group made in the tree only holds, without a label on the map; its properties: Label, Color, **Name on the map**, **Shown**. The properties of a transform: [The tree in the editor](map-block-tree.md#the-tree-in-the-editor).
 
 ## Density
 
@@ -106,7 +129,7 @@ So nothing is lost by halving unless the user agrees, and undo takes it back eve
 
 ## Undo
 
-Every change of the map is a step: a move, an edge or a corner dragged, a shape made or deleted, a name, a group, a color, a style and each of its values, a note made, moved, reworded or deleted, a value of the map config, the range of the grid, the density. **Undo** (Ctrl+Z, Cmd+Z) and **Redo** (Ctrl+Shift+Z, Ctrl+Y) walk the steps; a new change drops what could be redone. A drag that ended where it began is no step. Loading another map, or the same map again, starts the history anew.
+Every change of the map is a step: a move, an edge or a corner dragged, a shape made or deleted, a name, a group, an item hidden or moved in the tree, a transform made, bound or given a value, a color, a style and each of its values, a note made, moved, reworded or deleted, a value of the map config, the range of the grid, the density. **Undo** (Ctrl+Z, Cmd+Z) and **Redo** (Ctrl+Shift+Z, Ctrl+Y) walk the steps; a new change drops what could be redone. A drag that ended where it began is no step. Loading another map, or the same map again, starts the history anew.
 
 ## Keys
 
@@ -117,9 +140,10 @@ The keys work while the editor has the focus (a click on the map gives it): a ke
 | Ctrl+Z / Cmd+Z | undo |
 | Ctrl+Shift+Z, Ctrl+Y | redo |
 | Delete | delete the selected components, or the selected note (Backspace too) |
+| Ctrl+G / Cmd+G | what is selected into a new group; with Shift, the selected group let go |
 | Enter | close the polygon being drawn |
 | Backspace | take its last point back |
-| Esc | stop drawing; once more, back to the tool Select |
+| Esc | stop drawing; once more, back to the tool Select; stop picking what a transform is bound to |
 
 ## Saving
 

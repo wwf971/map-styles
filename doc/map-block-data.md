@@ -30,25 +30,47 @@ One map is one json object (`MapBlockData.ts`). It is what a map asset holds, wh
 | `grid` | the cells shown: rows `rowStart`..`rowEnd`, columns `colStart`..`colEnd` (both ends included), and the shape of one cell (`cellAspectRatio`, its width and height relative to each other) |
 | `view` | how the map is shown: the largest width of its box in px (`mapWidthMax`, 360 to 980), its background, the groups greyed out (`groupGreyedIdList`: drawn faded and not clickable, with their blocks); optional, the size of its labels in cells (`labelSize`) and its legend (`isLegendShown`) ([Styles and notes](map-block-style.md)) |
 | `styleList` | optional: the styles of the map, looks with a name that blocks refer to ([Styles](map-block-style.md#styles)) |
-| `compList` | the components, in the order they are drawn (a later one lies over an earlier one) |
+| `compList` | the components, in the order they are drawn (a later one lies over an earlier one): blocks, groups, and transforms, which draw other components again ([The tree and transforms](map-block-tree.md)) |
 | `noteList` | optional: the notes of the map, words and marks at points of it ([Notes](map-block-style.md#notes)) |
 
-**What is optional is not written when it is absent.** A map without styles, notes, a subject or a label size has none of these keys, in its data as in its text, so the maps made before they existed read and write to the same bytes.
+**What is optional is not written when it is absent.** A map without styles, notes, a subject, a label size, hidden items or transforms has none of these keys, in its data as in its text, so the maps made before they existed read and write to the same bytes.
 
 A component:
 
 | key | what |
 | --- | --- |
 | `id` | unique in the map; what a selection names. A component made in the editor gets random letters and digits; the maps of the package keep the ids they had (`tokyo`, `group-kanto`) |
-| `kind` | `block` (what is selected) or `group` (holds blocks) |
-| `label` | the text drawn in the shape |
-| `shape` | a rectangle or a polygon ([Shapes](#shapes)) |
-| `childIdList` | of a group: its blocks. A block belongs to one group at most |
+| `kind` | `block` (what is selected), `group` (holds components) or `transform` (draws a component again: [its own keys](#a-transform)) |
+| `label` | the text drawn in the shape; of a block, it may name the counters of the transforms that draw it (`{row}{seat}`) |
+| `shape` | a rectangle or a polygon ([Shapes](#shapes)). A block has one; a group may have one, the block carrying its name (without it the group is not drawn itself: it only holds); a transform has none |
+| `childIdList` | of a group: what it holds, blocks, groups and transforms, in the order of its rows in the tree. A component is held by one group at most, and no group holds itself through others |
+| `isHidden` | optional, `true`: not drawn, and nothing it holds or is copied from it |
 | `color` | of a group: the color of its blocks (`#rrggbb` or `#rrggbbaa`); absent, a color of the palette by the order of the groups |
 | `styleId` | of a block, optional: the style it is drawn in, over the color of its group. A block naming a style the map has not is read without it |
 | `labelDirection` | of a block, optional: `vertical`, its label written downward |
 | `labelAt` | of a block, optional: the point its label is centered on, `[row, col]`; absent, the middle of a rectangle, a point inside a polygon |
 | `metadata` | optional, free: what an application keeps on a component, which the map never reads |
+
+### A transform
+
+```json
+{ "id": "rows", "kind": "transform", "label": "Rows 1 to 13", "type": "array", "bind": { "source": "row" }, "count": 13, "step": [0, 3], "counter": { "name": "row", "start": 1 } }
+{ "id": "other", "kind": "transform", "label": "The other side", "type": "mirror", "bind": { "source": "boxes" }, "axis": "vertical", "at": 28, "isSourceKept": true }
+{ "id": "edge", "kind": "transform", "label": "To the left edge", "type": "rotate", "bind": { "source": "rows" }, "angle": 26, "center": [-5, 28], "isSourceKept": false }
+```
+
+| key | what |
+| --- | --- |
+| `type` | `array`, `mirror` or `rotate` |
+| `bind` | what it draws again, by id, under the name of the parameter: `source` for every type of now. Empty, or naming something that is gone, it draws nothing and says so |
+| `count`, `step` | of an array: how many times in all (1 to 200), and the move of each further copy, `[rows, columns]` |
+| `turn`, `center` | of an array, optional, together: each further copy turned by so many degrees about a point |
+| `axis`, `at` | of a mirror: `vertical` (a column line) or `horizontal`, and the line |
+| `angle`, `center` | of a turn: degrees clockwise, about a point `[row, col]` on the grid lines or between them |
+| `isSourceKept` | of a mirror and a turn: whether the source is drawn where it is as well |
+| `counter` | optional: `{ name, start, step }` or `{ name, list }`, a value in each copy that labels may use |
+
+Reading keeps a transform whole: every value its type has, with a default where one is missing, and none of another type. The design is in [The tree and transforms](map-block-tree.md).
 
 ## The subject of a map
 
@@ -133,7 +155,7 @@ doubling   every cell becomes 2 x 2 cells     line l   -> 2l - 1      cell r -> 
 halving    every 2 x 2 cells become one       line l   -> (l + 1) / 2
 ```
 
-Doubling is always exact, and halving after doubling gives the map back as it was. What is kept in cells goes with it: the point of a note and of a label moves as a corner of a polygon does, and a length (a label size, a border, a note) is doubled or halved, so what is drawn keeps its size ([Lengths are in cells](map-block-style.md#lengths-are-in-cells)). Halving is exact only for odd lines: a shape lying on even lines (a block moved by one fine cell) cannot keep its shape on the coarser grid. Such a halving is not done silently: the editor names the shapes it would change and halves only when asked to; a rectangle then grows outward to the coarser lines (it never shrinks to nothing), a polygon's points go to the nearest coarser lines, and a polygon left without area keeps the cells of its bounding box as a rectangle. Undo takes it back ([Density](map-block-edit.md#density)).
+Doubling is always exact, and halving after doubling gives the map back as it was. What a transform says in grid lines goes with the shapes (a step is doubled or halved, the line of a mirror and the point of a turn move as a corner does). What is kept in cells goes with it: the point of a note and of a label moves as a corner of a polygon does, and a length (a label size, a border, a note) is doubled or halved, so what is drawn keeps its size ([Lengths are in cells](map-block-style.md#lengths-are-in-cells)). Halving is exact only for odd lines: a shape lying on even lines (a block moved by one fine cell) cannot keep its shape on the coarser grid. Such a halving is not done silently: the editor names the shapes it would change and halves only when asked to; a rectangle then grows outward to the coarser lines (it never shrinks to nothing), a polygon's points go to the nearest coarser lines, and a polygon left without area keeps the cells of its bounding box as a rectangle. Undo takes it back ([Density](map-block-edit.md#density)).
 
 ## The first version
 

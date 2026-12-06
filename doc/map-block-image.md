@@ -20,7 +20,7 @@ await mapBlockImageDownload(mapData, { format: 'png', fileName: 'jp-prefecture',
 
 ## What the image looks like
 
-As the map looks once taken home as one file ([A map as one file](map-block-single.md)): the fills of the groups (their color, else the palette by their order), the styles of the blocks (fill, border, its width, dashes or dots, round corners, the color and size of the label, a pattern over the fill), polygons with their border inside them, labels in the middle of a block or on their point (`labelAt`, the inside point of a polygon), written downward a letter a line, notes with their marks, and the legend under the map when the map shows it ([Styles and notes](map-block-style.md)).
+As the map looks once taken home as one file ([A map as one file](map-block-single.md)), and of the map as drawn (the copies of its transforms drawn out, nothing hidden: [What a map draws](map-block-tree.md#what-a-map-draws)): the fills of the groups (their color, else the palette by their order), the styles of the blocks (fill, border, its width, dashes or dots, round corners, the color and size of the label, a pattern over the fill), polygons with their border inside them, labels in the middle of a block or on their point (`labelAt`, the inside point of a polygon), written downward a letter a line, notes with their marks, and the legend under the map when the map shows it ([Styles and notes](map-block-style.md)).
 
 | what | as what in the SVG |
 | --- | --- |

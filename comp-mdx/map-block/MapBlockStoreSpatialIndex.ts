@@ -3,7 +3,8 @@ import type { MapBlockStore } from './MapBlockStore'
 import { shapeCellRectGet, type GridBoxRange, type MapBlockComp } from './MapBlockData'
 
 // The blocks a selection box may touch, found by their bounding boxes in an R-tree (rbush) and
-// then tested one by one (MapBlockStoreSelection.ts); "linear" tests every block instead.
+// then tested one by one (MapBlockStoreSelection.ts); "linear" tests every block instead. The
+// blocks are those drawn (store.blockComponents): the copies of a transform among them.
 
 export type SpatialIndexItem = {
 	minX: number
@@ -59,6 +60,6 @@ export function getSelectionCandidateBlockComponents(store: MapBlockStore, box: 
 
 	return index
 		.tree.search(boxToSpatialItem(box))
-		.map((item) => store.componentById.get(item.componentId))
+		.map((item) => store.drawnById.get(item.componentId))
 		.filter((component): component is MapBlockComp => component?.kind === 'block')
 }

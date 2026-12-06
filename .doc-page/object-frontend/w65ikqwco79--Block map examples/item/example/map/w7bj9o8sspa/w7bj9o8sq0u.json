@@ -1,0 +1,38 @@
+{
+  "formatVersion": 2,
+  "label": "Theatre seats (fan)",
+  "description": "A theatre of 149 seats and six boxes from three seats and a box: each tier is a seat arrayed into a column of rows, the column turned to the left edge and arrayed about a point behind the stage; the boxes of one side are mirrored to the other.",
+  "subject": {"area":"theatre","unit":"seat","variant":"fan"},
+  "grid": {"rowStart":1,"rowEnd":54,"colStart":1,"colEnd":55,"cellAspectRatio":{"width":1,"height":1}},
+  "view": {"mapWidthMax":980,"backgroundColor":"#f7f4ef","groupGreyedIdList":["house"],"labelSize":0.56,"isLegendShown":true},
+  "styleList": [
+    {"id":"front","label":"Front stalls","fill":"#F2B9AA","border":"#A5432C","borderWidth":0.07},
+    {"id":"rear","label":"Rear stalls","fill":"#F3D49E","border":"#9C6B1F","borderWidth":0.07},
+    {"id":"circle","label":"Circle","fill":"#BDDBC3","border":"#3E7A4C","borderWidth":0.07},
+    {"id":"box","label":"Boxes","fill":"#D2C7EE","border":"#5A4599","borderWidth":0.08,"radius":0.3},
+    {"id":"stage","label":"","fill":"#3A404C","border":"#3A404C","textColor":"#FFFFFF","textSize":1.1}
+  ],
+  "compList": [
+    {"id":"house","kind":"group","label":"House","childIdList":["stage"]},
+    {"id":"stage","kind":"block","label":"Stage","shape":{"type":"polygon","pointList":[[2,15],[2,41],[9,41],[12,37],[12,19],[9,15]]},"styleId":"stage"},
+    {"id":"front","kind":"group","label":"Front stalls","childIdList":["front-seat","front-rows","front-edge","front-fan"]},
+    {"id":"front-seat","kind":"block","label":"{row}{no}","shape":{"type":"rect","rowStart":16,"rowEnd":17,"colStart":27,"colEnd":28},"styleId":"front"},
+    {"id":"front-rows","kind":"transform","label":"Rows A to D","type":"array","bind":{"source":"front-seat"},"count":4,"step":[3,0],"counter":{"name":"row","list":["A","B","C","D"]}},
+    {"id":"front-edge","kind":"transform","label":"To the left edge","type":"rotate","bind":{"source":"front-rows"},"angle":26,"center":[-5,28],"isSourceKept":false},
+    {"id":"front-fan","kind":"transform","label":"Seats 1 to 9","type":"array","bind":{"source":"front-edge"},"count":9,"step":[0,0],"turn":-6.5,"center":[-5,28],"counter":{"name":"no","start":1}},
+    {"id":"rear","kind":"group","label":"Rear stalls","childIdList":["rear-seat","rear-rows","rear-edge","rear-fan"]},
+    {"id":"rear-seat","kind":"block","label":"{row}{no}","shape":{"type":"rect","rowStart":30,"rowEnd":31,"colStart":27,"colEnd":28},"styleId":"rear"},
+    {"id":"rear-rows","kind":"transform","label":"Rows E to H","type":"array","bind":{"source":"rear-seat"},"count":4,"step":[3,0],"counter":{"name":"row","list":["E","F","G","H"]}},
+    {"id":"rear-edge","kind":"transform","label":"To the left edge","type":"rotate","bind":{"source":"rear-rows"},"angle":26,"center":[-5,28],"isSourceKept":false},
+    {"id":"rear-fan","kind":"transform","label":"Seats 1 to 14","type":"array","bind":{"source":"rear-edge"},"count":14,"step":[0,0],"turn":-4,"center":[-5,28],"counter":{"name":"no","start":1}},
+    {"id":"circle","kind":"group","label":"Circle","childIdList":["circle-seat","circle-rows","circle-edge","circle-fan"]},
+    {"id":"circle-seat","kind":"block","label":"{row}{no}","shape":{"type":"rect","rowStart":45,"rowEnd":46,"colStart":27,"colEnd":28},"styleId":"circle"},
+    {"id":"circle-rows","kind":"transform","label":"Rows J to L","type":"array","bind":{"source":"circle-seat"},"count":3,"step":[3,0],"counter":{"name":"row","list":["J","K","L"]}},
+    {"id":"circle-edge","kind":"transform","label":"To the left edge","type":"rotate","bind":{"source":"circle-rows"},"angle":25.2,"center":[-5,28],"isSourceKept":false},
+    {"id":"circle-fan","kind":"transform","label":"Seats 1 to 19","type":"array","bind":{"source":"circle-edge"},"count":19,"step":[0,0],"turn":-2.8,"center":[-5,28],"counter":{"name":"no","start":1}},
+    {"id":"boxes","kind":"group","label":"Boxes","childIdList":["box","box-down","box-mirror"]},
+    {"id":"box","kind":"block","label":"Box {side}{n}","shape":{"type":"rect","rowStart":14,"rowEnd":16,"colStart":5,"colEnd":8},"styleId":"box"},
+    {"id":"box-down","kind":"transform","label":"Boxes 1 to 3","type":"array","bind":{"source":"box"},"count":3,"step":[4,0],"counter":{"name":"n","start":1}},
+    {"id":"box-mirror","kind":"transform","label":"The other side","type":"mirror","bind":{"source":"box-down"},"axis":"vertical","at":28,"isSourceKept":true,"counter":{"name":"side","list":["L","R"]}}
+  ]
+}

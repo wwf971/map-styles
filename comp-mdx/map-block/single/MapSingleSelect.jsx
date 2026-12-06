@@ -20,7 +20,8 @@ export function TileMapSelect({ value, defaultValue = [], onChange, disabledIdLi
 	const [valueOwn, valueOwnSet] = useState(defaultValue);
 	const idList = value ?? valueOwn;
 	const selectedIdSet = useMemo(() => new Set(idList), [idList]);
-	const offIdSet = useMemo(() => new Set(disabledIdList ?? []), [disabledIdList]);
+	// what cannot be selected: what the map greys out itself, and what the caller names
+	const offIdSet = useMemo(() => new Set([...(map.offIdList ?? []), ...(disabledIdList ?? [])]), [map, disabledIdList]);
 	const selectionSet = (idSet) => {
 		const idListNext = tileMapIdListGet(map, idSet);
 		if (value === undefined) valueOwnSet(idListNext);

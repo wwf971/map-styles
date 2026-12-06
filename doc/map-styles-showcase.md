@@ -5,13 +5,13 @@ description: The home page of the package, three topics each with demonstrations
 
 # The portal Showcase
 
-The package has a home page, as a product has one: the **portal Showcase** ([portals](@react-doc/main/doc_page_impl_portal.md)), which the address of the published site opens. It says what the package gives under three topics and shows it under each, live: nothing on the page is a picture. A fourth topic is the **editor**, where the reader makes maps of their own.
+The package has a home page, as a product has one: the **portal Showcase** ([portals](@react-doc/main/doc_page_impl_portal.md)), which the address of the published site opens. It says what the package gives under three topics, one for each of [its three values](README.md#what-the-package-gives), and shows it under each, live: nothing on the page is a picture. A fourth topic is the **editor**, where the reader makes maps of their own.
 
 | topic | what the package gives | its demonstrations |
 | --- | --- | --- |
 | **Maps** | ready-made maps, as data: areas at more than one unit, a unit in more than one drawing ([the maps](map-block-atlas.md)) | Japan by prefecture (one demonstration, three variants: outline, squares, more sea), by region, Kanto as polygons, Tokyo by ward |
 | **Components** | what works at once: any map as a React component in one file ([a map as one file](map-block-single.md)), and the selector of Japanese areas | a selector in React, the same over a MobX store, a styled map shown, the area selector |
-| **Studio** | the environment maps are drawn in: shapes, styles, notes, the editor ([styles and notes](map-block-style.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, a thematic map, any shape on the grid, the way into the editor (the United States) |
+| **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, a thematic map, any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the way into the editor (the United States) |
 | **Editor** | maps of the reader's own, started blank or from a copy of any map here, kept in the browser ([the editor](#the-editor)) | none: the topic is the editor itself |
 
 Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an image](map-block-image.md)): a map enlarged, a component enlarged (its map, with what is selected in it), and the editor. The demonstration of a mode (the selector of Japanese areas) has none: what it shows is controls, not a map.
@@ -86,22 +86,25 @@ A topic of kind `editor` is no ring: it is the editor of block maps ([the editor
 
 <!--renderComp=DiagramText-->
 ```text
-┌ the reader's maps ─┐ ┌ the map shown ─────────── Component…  Data │ PNG  SVG ┐
-│ Make a map …       │ │ 旅の記録                                               │
-│ + New map          │ │ a copy of Japan, styled by … · changed 12-02 18:05 +09 │
-│ Open a file…       │ ├────────────────────────────────────────────────────────┤
-│ Your maps          │ │  the editor: Display | Select | Edit, tools, undo,     │
-│ ▸ 旅の記録   18:05  │ │  the map as large as the window allows, its config    │
-│   New map  17:40 ⋯ │ │                                                        │
-│ kept in this browser│ │                                                        │
-└────────────────────┘ └────────────────────────────────────────────────────────┘
+┌ beside ─────────────┐ ┌ Home ──────────────────────────────────────────────────────┐
+│ Make a map …        │ │ Templates                                                   │
+│ ⌂ Home              │ │   [ + Blank map ] [ United States ] [ 旅の記録 ] [ … ]       │
+│ Your maps           │ │ ─────────────────────────────────────────────────────────── │
+│   旅の記録    18:05 ⋯│ │ Your maps                                  Open a file…     │
+│   New map    17:40  │ │   [ 旅の記録 ⋯ ] [ New map ⋯ ]                               │
+│ kept in this browser│ │                                                             │
+└─────────────────────┘ └─────────────────────────────────────────────────────────────┘
+            a map pressed (beside or on Home): in its place, the map in the editor,
+            under its name and Component…  Data │ PNG  SVG
 ```
 
-- **Your maps are drafts kept in this browser** (`localStorage`, `ShowcaseEditorStore.js`): the site is static, nothing is written anywhere else. A change in the editor is written into its draft a moment later; a reload keeps them. Where the browser keeps nothing (a private window that refuses it), the side says so and the maps last for the visit.
-- **A new map is made at once**: **+ New map** shows the ways to start, a tile each: **Blank map** (a grid of 12 × 8 cells with a group and two blocks, `mapBlockDataNewBuild`), or a **copy of a map of the page** (`templateList` of the topic, else every map a demonstration shows), drawn small on its tile. The map copied from stays as it is. A map opened again from the same map while its draft was not changed shows that draft rather than making another.
-- **Taken home** as **Data** (its json, which **Open a file…** reads back as a new draft), as a **Component…** (the component demonstration enlarged with this map: the map chosen there may be one of the reader's), or as an **Image** (PNG, SVG; in the mode Select, what is selected is drawn selected).
-- **A draft's menu** (⋯, or a right click on its row): Duplicate, Download as data, Delete. A deleted draft can be brought back (Undo) until another is deleted or the page is left.
-- **The map is as large as lets the whole of it be seen in the window**, by the css of the portal (`.map-showcase-editor-body .map-block-map-frame`), never by changing `view.mapWidthMax`, which is the map's own and goes home with it.
+- **Home is where the editor opens**, and **Home** beside leads back to it. It has two parts: the **templates** a map is started from, and **your maps**, the maps already made. Both are tiles with the map drawn small; a press on a template makes a new map at once, a press on one of yours opens it in the editor.
+- **Your maps are drafts kept in this browser** (`localStorage`, `ShowcaseEditorStore.js`): the site is static, nothing is written anywhere else. A change is the editor's until it is **saved** (**Save** in the head of the map, or Ctrl/⌘+S): the draft keeps the map as last saved, and only that reaches the browser. A map with changes not saved says **Unsaved changes** in its head and has a dot after its name beside and on its tile on Home; **Revert** takes the editor back to the map as saved; leaving or reloading the page while one has such changes is asked about first (the browser's question). Changes not saved stay in the editor for the visit while another map is looked at. A reload keeps what was saved. Where the browser keeps nothing (a private window that refuses it), the side says so and the maps last for the visit. They are listed beside too, to go from one to another without Home.
+- **The templates**: **Blank map** (a grid of 12 × 8 cells with a group and two blocks, `mapBlockDataNewBuild`), and a **copy of a map of the page** (`templateList` of the topic, else every map a demonstration shows). The map copied from stays as it is. A template pressed again while its draft was not changed shows that draft rather than making another.
+- **Open a file…** (in the head of Your maps) reads a map downloaded as data back, as a new map of yours.
+- **Taken home** as **Data** (its json, which **Open a file…** reads back), as a **Component…** (the component demonstration enlarged with this map: the map chosen there may be one of the reader's), or as an **Image** (PNG, SVG; in the mode Select, what is selected is drawn selected).
+- **A map's menu** (⋯, or a right click on its tile or its row): Duplicate, Download as data, Delete. A deleted draft can be brought back (Undo) until another is deleted or the page is left.
+- **The editor fills the card under its head** (`MapBlockEditor isFilled`, [the layout of the editor](map-block-edit.md#the-layout-of-the-editor)): the map is as large as lets the whole of it be seen in the stage, never by changing `view.mapWidthMax`, which is the map's own and goes home with it.
 - **The way into the editor** (a demonstration of kind `editor` in a ring, **Open it in the editor** on a map) opens this topic with a copy of its map.
 
 ## The plan
@@ -172,7 +175,7 @@ So a topic, an enlarged demonstration and its variant are links, a reload keeps 
 | what the page shows | the parameter of the portal |
 | the topic shown, the demonstration enlarged | the address |
 | the variant shown while enlarged | the address |
-| the card in the middle of each topic; whether the pointer holds the ring; a map chosen in a demonstration; the variant each shows; whether the editor shows the ways to start | `ShowcaseStore`, while the page is open |
+| the card in the middle of each topic; whether the pointer holds the ring; a map chosen in a demonstration; the variant each shows; whether the editor shows its Home | `ShowcaseStore`, while the page is open |
 | the reader's maps (drafts) and the one shown | the browser (`ShowcaseEditorStore`); the editor's store of each, with its undo, while the page is open |
 | the language | the reader's choice, in the browser ([Languages](map-styles-language.md)) |
 | what is selected, edited, chosen inside a demonstration | the demonstration (a store of its own; the editor's copy) |
@@ -187,7 +190,7 @@ comp-mdx/portal/
     ├── MapStylesShowcase.jsx                 the page: bar, head, topics, the stage
     ├── ShowcaseStage.jsx                     the ring: turning, holding, enlarging, the controls
     ├── ShowcaseDemo.jsx                      a demonstration by its kind, on a card and enlarged
-    ├── ShowcaseEditor.jsx                    the topic of kind editor: the reader's maps, the ways to start, the editor
+    ├── ShowcaseEditor.jsx                    the topic of kind editor: Home (templates, your maps), the editor
     ├── ShowcaseEditorStore.js                the reader's maps, kept in the browser
     ├── ShowcaseStore.js                      what is kept beside the address
     ├── showcase-map.js                       the maps as the parts read them: of an object, or a draft

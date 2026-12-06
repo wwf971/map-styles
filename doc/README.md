@@ -19,11 +19,22 @@ A react-doc package of **maps drawn in styles of their own**, not maps of the wo
 
 The first application is the selection of **Japanese areas** (`shikuchoson`, 市区町村): regions, prefectures and municipalities chosen together, the prefectures also on a block map of them.
 
+## What the package gives
+
+The package exists to give three things. Every piece of it serves one of them, and a new piece is judged by which of them it serves; the home page of the published site is built on the same three ([The portal Showcase](map-styles-showcase.md)).
+
+| | the value | what it is, in the package |
+| --- | --- | --- |
+| 1 | **Maps, as assets** | ready-made maps that hold what is known of a place, as plain data: areas at more than one scale and unit (a country by region and by prefecture, a region, a city by ward), and a unit in more than one drawing (the variants of a map). Taken as they are, by anyone ([The maps of the package](map-block-atlas.md)) |
+| 2 | **Something that works out of the box** | a utility used without setting anything up: any map as a React component in one file, everything written inline, a plain map or a selector, with or without a MobX store; a map as an image; the selector of Japanese areas ([A map as one file](map-block-single.md), [A map as an image](map-block-image.md)) |
+| 3 | **An environment for maps drawn in a style of one's own** | where a map of some complexity is drawn rather than received: shapes on a grid, styles that carry a meaning, notes, a legend, a tree of components with transforms, and the editor that draws them in the page ([the editor](map-block-edit.md), [Styles and notes](map-block-style.md), [The tree and transforms](map-block-tree.md)) |
+
 ## The concepts
 
 - A **block map** (`map`) is one piece of data: a **grid** (a range of rows and columns of cells, and the shape of a cell), what it shows of itself (a **view**: width, background, groups greyed out), and a list of **components**.
 - A **component** is a **block** or a **group**. A block is what is selected, a prefecture for instance. A group holds blocks (a region holds its prefectures), and is drawn too, as a block of its own carrying its name; its color is the color of its blocks.
 - Every component has a **shape**: a **rectangle** of cells, or a **polygon**, a closed ring of border segments running between crossings of grid lines, which may be non-convex (an L, a U) and may have slanted segments.
+- The components are a **tree**: a group may hold groups, any of them may be **hidden**, and a **transform** (an array, a mirror, a turn) draws the item it is bound to again, moved. A seat map is one seat and what is done to it ([The tree and transforms](map-block-tree.md)).
 - A block may be drawn in a **style**, a look with a name and a meaning that the map keeps once; a **note** is words or a mark standing at a point of the map; the styles that say what they mean make the **legend** ([Styles and notes](map-block-style.md)).
 - A map may say its **subject**: the area it maps, the unit one block is, and which **variant** (way of drawing that) it is. Maps of the same area and unit are variants of one another ([The maps of the package](map-block-atlas.md)).
 - A map is shown in one of three **map modes**: **display** (looked at), **select** (blocks and groups selected, by click or by dragging a box), **edit** (shapes drawn, moved, reshaped, named, grouped).
@@ -68,6 +79,7 @@ The first application is the selection of **Japanese areas** (`shikuchoson`, 市
 | [map-block-select.md](map-block-select.md) | the selection model: direct and group selection, clicks, modifier keys, range selection, the selection a parent approves |
 | [map-block-edit.md](map-block-edit.md) | the editor: tools, gestures, polygons, density, undo, saving |
 | [map-block-style.md](map-block-style.md) | styles and notes: looks with a meaning, words and marks at points, the legend, labels sized and placed, lengths in cells |
+| [map-block-tree.md](map-block-tree.md) | the tree and transforms: groups in groups, hidden items, array, mirror and rotate, counters in labels, what a map draws of them, the tree in the editor |
 | [map-block-single.md](map-block-single.md) | a map as one file: a React component downloaded, how the file is put together in the page |
 | [map-block-image.md](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
 | [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
@@ -91,6 +103,7 @@ main/                               the repository is the package
 │   │   ├── MapBlockEditor.tsx      the editor          MapBlockSelect    a map as a selector
 │   │   ├── MapBlockObject*.jsx     the modes           comp-map-block.md demonstration
 │   │   ├── MapBlockStoreLook.ts    styles and notes    single/           a map as one file
+│   │   ├── MapBlockResolve.ts      what a map draws    MapBlockTreePanel the tree in the editor
 │   │   └── *.test.ts               tests (npm test)
 │   ├── shikuchoson/                the Japanese area selector, built on map-block
 │   │   ├── ShikuchosonSelector.jsx the mode            ShikuchosonStore  the stores of a block
@@ -105,7 +118,7 @@ main/                               the repository is the package
 
 ## Tests
 
-`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, the store, whose selection tests follow [the selection model](map-block-select.md) case by case, styles and notes, the single-file component (every file put together, compiled alone and drawn), and the plan of the portal.
+`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, the store, whose selection tests follow [the selection model](map-block-select.md) case by case, styles and notes, the tree and the transforms, the single-file component (every file put together, compiled alone and drawn), and the plan of the portal.
 
 ## Where it comes from
 

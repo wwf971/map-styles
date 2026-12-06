@@ -110,7 +110,7 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 					const object = mapRef.object || '';
 					const choice = demoMapChoiceListGet(page).find((one) => one.object === object && one.map === read.asset.key);
 					editor.draftFromMap(read.data, { object, map: read.asset.key, name: choice?.name || read.asset.name || read.asset.key });
-					store.editorPickingSet(false);
+					store.editorHomeSet(false);
 				}
 			}
 			portal.atSet(showcaseAtBuild(topicEditor.id), { historyMode });

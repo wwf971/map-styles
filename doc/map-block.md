@@ -27,6 +27,8 @@ A block map is one piece of data ([the format](map-block-data.md)), drawn by one
  MapBlockRender   the grid, the shapes, the overlays; the pointer ────┘
 ```
 
+**What is drawn is the map resolved.** The components of a map are a tree with hidden items and transforms; the render, the selection and every export read it resolved, as a flat list of blocks and groups (`MapBlockResolve.ts`, [The tree and transforms](map-block-tree.md#what-a-map-draws)). A map without any of that resolves to itself.
+
 **The store is the truth.** The render draws what the store holds and reports what the pointer did as events; it keeps no state of its own beyond a gesture in progress (the press that is not yet a drag). The editor holds only what belongs to its own dialogs (an open menu, the draft of a rename). The mode holds which map is loaded and its text as last read; the asset store holds the map itself.
 
 ## The store
@@ -38,7 +40,8 @@ config
 ├── mode                         display | select | edit
 ├── modeState.select             the selection (map-block-select.md): selectedBlockIds,
 │                                selectedGroupIds, the box being dragged (rectDrag)
-├── modeState.edit               tool (select | rect | polygon | note), the selection of the edit mode
+├── modeState.edit               tool (select | rect | polygon | note), the tree (the groups folded,
+│                                the transform waiting to be bound), the selection of the edit mode
 │                                (one component, or several), the drag in progress (move,
 │                                resize, the point of a polygon), the rectangle or polygon
 │                                being made, the notes (the one selected, typed, dragged), the
@@ -50,7 +53,7 @@ history                          the map before each change (undo) and after eac
 dataTextSaved                    the map as last loaded or saved: isDirty compares with it
 ```
 
-Its derived values are getters (MobX computed): the blocks, the groups, the group of each block, `selectedBlockIdsFinal`, the data of the property editors, `isDirty`, whether halving the density is exact.
+Its derived values are getters (MobX computed): the map resolved (`resolved`, `dataDrawn`, `tree`), the blocks drawn, the groups, the group of each block, `selectedBlockIdsFinal`, the data of the property editors, `isDirty`, whether halving the density is exact.
 
 **Every change of the map goes through `dataChange`** (or, for a change of one value, `historyCheckpoint` before it): the map before the change is kept for undo, the text of the JSON dialog and the spatial index are rebuilt. A change that changes nothing (a drag that ended where it began) leaves no step to undo. `setData` loads a map: the selections end, the history starts again, and the map counts as saved.
 
@@ -67,6 +70,8 @@ The files of the store, by subject:
 | `MapBlockStorePolygon.ts` | the tools rect and polygon, and the corners and segments of a polygon |
 | `map-block-word.ts` | the words of block maps, through a function set from outside ([Languages](map-styles-language.md)) |
 | `MapBlockStoreLook.ts` | the styles and the notes of the map, the style and the label of a block ([Styles and notes](map-block-style.md)) |
+| `MapBlockStoreTree.ts` | the tree: an item hidden, groups made and let go, an item moved, transforms made, bound and given their values ([The tree and transforms](map-block-tree.md)) |
+| `MapBlockResolve.ts` | no part of the store, used by it: the tree of a map and the map as drawn |
 
 ## Events
 
@@ -81,6 +86,8 @@ the polygon tool   addPolygonDrawPoint, movePolygonDrawPointer, removePolygonDra
                    commitPolygonDraw, cancelPolygonDraw
 the editor         setMode, setEditTool, undo, redo, increaseGridDensity, decreaseGridDensity { isForced },
                    updateGridDisplayRange, createBlockAt, createGroupAt, deletePolygonVertex, …
+a transform        setTransformValue { transformId, key, value } (its line or point dragged),
+                   bindPickTake { componentId }
 a note             createNoteAt, selectNote, begin / update / commit / cancel NoteDrag,
                    begin / commit / cancel NoteTextEdit
 ```
@@ -89,7 +96,7 @@ A pointer position is given in grid coordinates (`pointerGridRow`, `pointerGridC
 
 ## The render
 
-`MapBlockRender` draws the map in a box whose aspect ratio is that of the grid (columns times the cell width, rows times the cell height), up to `mapWidthMax`. Each component is a button positioned in percent of the map:
+`MapBlockRender` is given the map as drawn (`store.dataDrawn`) and draws it in a box whose aspect ratio is that of the grid (columns times the cell width, rows times the cell height), up to `mapWidthMax`. Each component is a button positioned in percent of the map:
 
 - a **rectangle** covers its cells, its border and its selection marks drawn by CSS;
 - a **polygon** is the button of its bounding box, cut to the polygon by `clip-path`, which also keeps the pointer inside the polygon: a click in the empty corner of an L reaches what lies below. Its border is an SVG ring over the fill, its label at a point inside it ([MapBlockGeom.ts](map-block-data.md#shapes)).
@@ -124,6 +131,7 @@ Maps are kept as assets of a react-doc frontend object (react-doc: `main/doc_pag
     - { id: view, comp: MapBlockView, pathParam: map }
 ```
 
+- **The schema of the kind** asks of a component its `id` and its `kind` (block, group, transform), and knows what each kind may have: a shape, a `childIdList`, a `type` and `bind`. It is checked on every write.
 - **One map, one asset**, of kind `map`, language `json`, its text the map in the tight form ([The text](map-block-data.md#the-text)). Its key and its path come from its name (`/playground/map/map-1`), its path starting with its partition.
 - **The asset's name** is how the map is listed (the chips of the editor); **the map's label** is what the map says of itself (its title, the label of its box for a screen reader). Each is changed on its own.
 - **Saving writes the head of the asset** by its save mode: the maps of the package are made with `saveMode: newVersion`, so each Save is a version, as each save of the former backend was; a map made from the page saves in place, with a backup of the bytes it replaced (react-doc's `assetCreate` of a mode takes no save mode; the asset panel of the item changes it).
@@ -176,8 +184,9 @@ Measured on a production build of the portal, a click on a province in the edito
 | `MapBlockData.ts` | the format: types, reading (`mapBlockDataNormalize`), the text, shapes, density, the first version |
 | `MapBlockGeom.ts` | polygons: area, normalizing, validity, overlap with a box, a point inside for the label |
 | `MapBlockStore*.ts` | the store ([above](#the-store)) |
+| `MapBlockResolve.ts` | the tree of a map, and the map as drawn: hidden items left out, transforms drawn out |
 | `MapBlockRender.tsx` | the render, and the legend of the styles (`MapBlockLegend`) |
-| `MapBlockEditor.tsx`, `MapBlockPropEditorPopup.jsx` | the editor, the property popup of a block |
+| `MapBlockEditor.tsx`, `MapBlockTreePanel.jsx`, `MapBlockPropEditorPopup.jsx` | the editor, the tree of the components, the property popup of a component |
 | `MapBlockSelect.jsx` | a map as a selector of a parent |
 | `single/` | a map as a React component in one file: the parts, the compile, the file ([a map as one file](map-block-single.md)) |
 | `MapBlockObject.js` | what the modes share: the maps of a partition, reading one, the key, path and text of a new one |

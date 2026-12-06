@@ -68,9 +68,12 @@ function MapBlockSelect({ data = {}, config = {}, onEvent }) {
   const blockSelectedIdSet = new Set(data.blockSelectedIdList || []);
   const selectedBlockIds = new Set(store.blockComponents.map((component) => component.id).filter((blockId) => blockSelectedIdSet.has(blockId)));
   const availableBlockIds = Array.isArray(data.blockAvailableIdList) ? new Set(data.blockAvailableIdList) : null;
-  const disabledBlockIds = Array.isArray(data.blockDisabledIdList)
+  const disabledBlockIdsGiven = Array.isArray(data.blockDisabledIdList)
     ? new Set(data.blockDisabledIdList)
     : new Set(availableBlockIds ? store.blockComponents.map((component) => component.id).filter((blockId) => !availableBlockIds.has(blockId)) : []);
+  // what the map greys out itself (view.groupGreyedIdList: a stage, a door) is not selected either
+  const disabledBlockIdsOfMap = store.mapDisabledComponentIds;
+  const disabledBlockIds = disabledBlockIdsOfMap.size > 0 ? new Set([...disabledBlockIdsGiven, ...disabledBlockIdsOfMap]) : disabledBlockIdsGiven;
   const selectedBlockIdKey = buildBlockIdKey(store, selectedBlockIds);
 
   // the approved list taken into the map, unless it is the one the map has just published: then
@@ -107,7 +110,7 @@ function MapBlockSelect({ data = {}, config = {}, onEvent }) {
 
   return (
     <MapBlockRender
-      data={store.data}
+      data={store.dataDrawn}
       config={{
         mode: config.mode === 'display' ? 'display' : 'select',
         selectedBlockIds: store.selectState.selectedBlockIds,

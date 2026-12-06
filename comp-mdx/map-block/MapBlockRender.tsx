@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { observer } from 'mobx-react-lite'
 import { NumValue } from '@wwf971/react-comp-misc'
 import {
@@ -16,6 +16,7 @@ import {
 import {
   MAP_BLOCK_NOTE_SIZE_DEFAULT,
   MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT,
+  compShapeGet,
   shapeCellRectGet,
   shapeIsPolygon,
   shapeIsRect,
@@ -30,6 +31,7 @@ import {
   type MapBlockNoteSymbol,
   type MapBlockShape,
   type MapBlockStyle,
+  type MapBlockTransform,
 } from './MapBlockData'
 import { polygonLabelPointGet } from './MapBlockGeom'
 import { mapBlockWord } from './map-block-word'
@@ -39,6 +41,10 @@ import './MapBlock.css'
 // by mode, what the pointer does on them. It holds no state of its own beyond a gesture in
 // progress: everything it draws comes from data and config (the store), and everything the
 // pointer does goes out as an event (MapBlockStoreEvent.ts).
+//
+// The data it is given is the map as drawn (store.dataDrawn, MapBlockResolve.ts): blocks and
+// groups only. A block drawn by a transform says so (drawn): in the edit mode a click on it selects
+// that transform, and it is not moved itself.
 //
 // The gestures of the modes select and edit start on pointerdown and become a drag once the
 // pointer has moved 4px (selectGestureDragThresholdPx): a press on a selected component moves
@@ -139,6 +145,12 @@ export type MapBlockRenderConfig = {
   labelSize?: number
   // the legend of the styles left out, whatever the map says (a place that draws its own)
   isLegendHidden?: boolean
+  // the edit mode: the blocks that belong to what is selected (the copies of a transform, what a
+  // group holds), the transform selected (its line or its point is shown and dragged), and
+  // whether a click picks what a transform is bound to
+  editRelatedIds?: Set<string>
+  editTransform?: MapBlockTransform | null
+  isBindPicking?: boolean
 }
 
 type MapBlockRenderProps = {
@@ -178,6 +190,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   const selectedEditComp = config.editSelectedComponentId
     ? data.compList.find((component) => component.id === config.editSelectedComponentId) ?? null
     : null
+  const [transformDrag, setTransformDrag] = useState<{ transformId: string; at?: number; center?: GridPoint } | null>(null)
   const groupIdByBlockId = useMemo(() => buildGroupIdByBlockId(groups), [groups])
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
   const colorClassByGroupId = useMemo(() => buildColorClassByGroupId(groups), [groups])
@@ -667,7 +680,9 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     }
     if (isEditMode) {
       if (!isEditToolSelect) return
-      onEvent('selectEditComponent', { componentId: component.id, operation: getSelectionOperationFromEvent(event) })
+      // a copy drawn by a transform is that transform's: the click selects it
+      const copyOf = drawnByGet(component)
+      onEvent('selectEditComponent', { componentId: copyOf ?? component.id, operation: copyOf ? 'replace' : getSelectionOperationFromEvent(event) })
       return
     }
     if (!isSelectMode) return
@@ -752,6 +767,12 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
       return
     }
     if (event.button !== 0) return
+    // a copy drawn by a transform has no place of its own, and while a transform waits to be bound
+    // a press only picks: neither is moved (the click that follows selects, or picks)
+    if (drawnByGet(component) || config.isBindPicking) {
+      event.preventDefault()
+      return
+    }
     if (event.shiftKey || event.ctrlKey || event.metaKey) {
       event.preventDefault()
       event.stopPropagation()
@@ -949,6 +970,82 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     return <div className="map-block-rect-create-ghost" style={{ top: `${top}%`, left: `${left}%`, width: `${width}%`, height: `${height}%` }} aria-hidden />
   }
 
+  // the transform selected in the edit mode: the line of a mirror, the point of a turn, each
+  // dragged to another grid line or point (by halves of a cell). while it is dragged only the
+  // line or the point follows the pointer; the copies follow when it is let go
+  const beginTransformDrag = (transform: MapBlockTransform, event: ReactPointerEvent<HTMLElement>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    const pointerId = event.pointerId
+    const half = (value: number) => Math.round(value * 2) / 2
+    const valueGet = (pointerEvent: PointerEvent | ReactPointerEvent) => {
+      const point = getGridPointFromPointer(pointerEvent)
+      if (!point) return null
+      if (transform.type === 'mirror') return { transformId: transform.id, at: half(transform.axis === 'vertical' ? point.pointerGridCol : point.pointerGridRow) }
+      return { transformId: transform.id, center: [half(point.pointerGridRow), half(point.pointerGridCol)] as GridPoint }
+    }
+    let valueLast = valueGet(event)
+    setTransformDrag(valueLast)
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerCancel)
+      setTransformDrag(null)
+    }
+    function handlePointerMove(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      pointerEvent.preventDefault()
+      valueLast = valueGet(pointerEvent) ?? valueLast
+      setTransformDrag(valueLast)
+    }
+    function handlePointerUp(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      suppressNextMapClick()
+      if (valueLast?.at !== undefined) onEvent('setTransformValue', { transformId: transform.id, key: 'at', value: valueLast.at })
+      if (valueLast?.center) onEvent('setTransformValue', { transformId: transform.id, key: 'center', value: valueLast.center })
+      cleanup()
+    }
+    function handlePointerCancel(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId === pointerId) cleanup()
+    }
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerCancel)
+  }
+
+  const renderTransformOverlay = () => {
+    const transform = config.editTransform
+    if (!isEditMode || !isEditToolSelect || !transform) return null
+    const drag = transformDrag?.transformId === transform.id ? transformDrag : null
+    if (transform.type === 'mirror') {
+      const at = drag?.at ?? transform.at
+      const isVertical = transform.axis === 'vertical'
+      const position = isVertical ? ((at - data.grid.colStart) / colCount) * 100 : ((at - data.grid.rowStart) / rowCount) * 100
+      return (
+        <div
+          className={`map-block-transform-axis ${isVertical ? 'is-vertical' : 'is-horizontal'} ${drag ? 'is-dragged' : ''}`}
+          style={isVertical ? { left: `${position}%` } : { top: `${position}%` }}
+          title={mapBlockWord('The line of the mirror: drag it to another grid line')}
+          onPointerDown={(event) => beginTransformDrag(transform, event)}
+          onClick={(event) => event.stopPropagation()}
+        />
+      )
+    }
+    const center = drag?.center ?? (transform.type === 'rotate' || transform.turn ? transform.center : null)
+    if (!center) return null
+    const { top, left } = getPointPosition(center)
+    return (
+      <span
+        className={`map-block-transform-center ${drag ? 'is-dragged' : ''}`}
+        style={{ top: `${top}%`, left: `${left}%` }}
+        title={mapBlockWord('The point of the turn: drag it to another grid point')}
+        onPointerDown={(event) => beginTransformDrag(transform, event)}
+        onClick={(event) => event.stopPropagation()}
+      />
+    )
+  }
+
   const renderDragIndicator = () => {
     if (!isEditMode || !config.editDrag.isDragging || config.editDrag.dragType !== 'resize' || !config.editDrag.resize.edge || config.editDrag.resize.gridLine === null) return null
     const isVertical = config.editDrag.resize.edge === 'left' || config.editDrag.resize.edge === 'right'
@@ -1039,7 +1136,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
         {renderGridDisplayRangeControls()}
         <div
           ref={mapRef}
-          className={`map-block-map ${isEditMode ? 'is-edit-mode' : ''} ${isMultiSelecting ? 'is-multi-selecting' : ''} ${isEditMode ? `is-tool-${editTool}` : ''} ${isCellScaled ? 'is-cell-scaled' : ''} ${labelSize ? 'is-label-scaled' : ''}`}
+          className={`map-block-map ${isEditMode ? 'is-edit-mode' : ''} ${isMultiSelecting ? 'is-multi-selecting' : ''} ${isEditMode ? `is-tool-${editTool}` : ''} ${isCellScaled ? 'is-cell-scaled' : ''} ${labelSize ? 'is-label-scaled' : ''} ${isEditMode && config.isBindPicking ? 'is-bind-picking' : ''}`}
           style={{
             aspectRatio: mapAspectRatio,
             backgroundColor: config.backgroundColor,
@@ -1077,6 +1174,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
                 isEditMode={isEditMode}
                 isEditSelected={isEditSelected}
                 isEditMultiSelected={isEditMode && config.editSelectionMode === 'multi' && config.editMultiSelection.selectedComponentIds.has(component.id)}
+                isEditRelated={isEditMode && config.editRelatedIds?.has(component.id) === true}
                 labelRender={config.renderComponentLabel}
                 handler={itemHandler}
               />
@@ -1088,6 +1186,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
           {renderMultiSelectionRectangle()}
           {renderRectCreateGhost()}
           {renderSelectedEditOverlay()}
+          {renderTransformOverlay()}
           {renderDragIndicator()}
           {renderPolygonDraw()}
         </div>
@@ -1134,6 +1233,7 @@ type MapBlockItemProps = {
   isEditMode: boolean
   isEditSelected: boolean
   isEditMultiSelected: boolean
+  isEditRelated?: boolean
   labelRender?: (component: MapBlockComp) => ReactNode
   handler: MapBlockItemHandler
 }
@@ -1141,10 +1241,13 @@ type MapBlockItemProps = {
 // A component of the map, drawn from its own data (its shape, its label, its style: an observer, so
 // a change of one of them draws it again) and from the state the parent gives it as plain values.
 // What the pointer does on it goes to the parent's handlers, as before.
-const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, blockStyle, isSelectedDirect, isSelectedFinal, isDisabled, isEditMode, isEditSelected, isEditMultiSelected, labelRender, handler }: MapBlockItemProps) => {
-  const shape = component.shape
+const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, blockStyle, isSelectedDirect, isSelectedFinal, isDisabled, isEditMode, isEditSelected, isEditMultiSelected, isEditRelated = false, labelRender, handler }: MapBlockItemProps) => {
+  // a group that only holds has no shape: it is not drawn
+  const shape = compShapeGet(component)
   const range = shapeCellRectGet(shape)
-  if (!range) return null
+  if (!shape || !range) return null
+  // in the edit mode: a copy drawn by a transform, a block drawn only through one
+  const drawn = isEditMode && component.kind === 'block' ? component.drawn : undefined
   const isPolygon = shapeIsPolygon(shape)
   const isLabelVertical = component.kind === 'block' && component.labelDirection === 'vertical'
   const labelAt = component.kind === 'block' ? component.labelAt ?? null : null
@@ -1163,7 +1266,7 @@ const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, bl
   return (
     <button
       type="button"
-      className={`map-block-map-component map-block-render-${component.kind} ${colorClassName} ${isPolygon ? 'is-shape-polygon' : ''} ${styleLook ? `has-style ${styleLook.className}` : ''} ${isLabelVertical ? 'is-label-vertical' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''}`}
+      className={`map-block-map-component map-block-render-${component.kind} ${colorClassName} ${isPolygon ? 'is-shape-polygon' : ''} ${styleLook ? `has-style ${styleLook.className}` : ''} ${isLabelVertical ? 'is-label-vertical' : ''} ${isSelectedFinal ? 'is-selected-final' : ''} ${isSelectedDirect ? 'is-selected-direct' : ''} ${isDisabled ? 'is-disabled' : ''} ${isEditSelected ? 'is-edit-selected' : ''} ${isEditMultiSelected ? 'is-edit-multi-selected' : ''} ${isEditRelated ? 'is-edit-related' : ''} ${drawn?.by ? 'is-drawn-copy' : ''} ${drawn?.isSourceOnly ? 'is-source-only' : ''}`}
       style={style}
       aria-pressed={isEditMode ? isEditSelected || isEditMultiSelected : isSelectedFinal}
       disabled={isDisabled}
@@ -1307,6 +1410,11 @@ const NoteTextField = ({ text, onCommit, onCancel }: { text: string; onCommit: (
 const GridSelectionRectangle = ({ style, includeMode }: { style: CSSProperties; includeMode: EditMultiSelectIncludeMode | null }) => (
   <div className={`map-block-selection-rectangle ${includeMode === 'full' ? 'is-full-include' : 'is-partial-include'}`} style={style} aria-hidden />
 )
+
+// the transform a block was drawn by, when it is a copy: what a click on it means in the edit mode
+function drawnByGet(component: MapBlockComp) {
+  return component.kind === 'block' ? component.drawn?.by ?? null : null
+}
 
 function getSelectionOperationFromEvent(event: { shiftKey: boolean; ctrlKey: boolean; metaKey: boolean }): SelectionOperation {
   if (event.ctrlKey || event.metaKey) return 'toggle'

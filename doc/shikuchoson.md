@@ -363,12 +363,13 @@ In the view 地域 of the municipality dropdown, every region and every prefectu
 
 | the lane | its name |
 | --- | --- |
-| spans the whole height of the dropdown | at the middle of the dropdown, moving with the scroll |
-| partly in view, the name at the middle of the band seen at least 75% | at the middle of the band, as before |
-| partly in view, the name seen less than 25%, or not at all | a small grey name with an arrow toward where the name is (↑ above it, ↓ below it), at the edge of the lane's visible part |
+| at least as tall as the dropdown | at the middle of the dropdown, standing still while the list scrolls under it; when an end of the band comes into view, the end pushes it along |
+| shorter, the name at the middle of the band seen at least 75% | at the middle of the band, as before; at the edge of the dropdown it is held there rather than passing it |
+| shorter, the name seen less than 25%, or not at all | a small grey name with an arrow toward where the name is (↑ above it, ↓ below it), at the edge of the lane's visible part, where the name was held |
+| any band whose visible part has no room left for the name | the small grey name: **a name is never drawn past an edge** |
 | leaving the view | the small name stays inside the lane and leaves with it |
 
-Between 25% and 75% seen, the name keeps the look it had, so it does not flicker while a band passes the edge of the dropdown. The idea is that of the group labels of a timeline (vis-timeline).
+Between 25% and 75% seen, the name keeps the look it had, so it does not flicker while a band passes the edge of the dropdown. (2026-12-03, the reader's asks: a tall band whose end came into view used to turn grey at once, the name of its middle far out of view; and a name at its own place went over the top edge before it turned grey.) The idea is that of the group labels of a timeline (vis-timeline).
 
 <!--renderComp=Image-->
 ```yaml
@@ -379,7 +380,9 @@ width: 430
 
 Above: 北海道・東北 spans the dropdown, so its name stands at the middle of it; the band of 北海道 ends near the top, its name above, out of view (↑); 青森 is seen at the middle of its band; the name of 岩手 is below the dropdown (↓).
 
-What does it is general, in `@wwf971/react-comp-misc` (`src/layout/lane-label/`), for any scrolled list of bands: `LaneLabel`, the label placed in a lane; `useLaneLabelFollow`, the ref of the scroll container, which places the labels of its lanes on every scroll without a render of React; and `getLaneLabelPlacement`, the rules as a pure function with their tests (the ratios are parameters). Here `CompactLaneLabel` of `MunicipalityDropdown.jsx` puts one in the region cell and in the prefecture cell, and the table is the scroll container.
+What does it is general, in `@wwf971/react-comp-misc` (`mobx/layout/lane-label/`), for any scrolled list of bands: `LaneLabel`, the label placed in a lane; `useLaneLabelFollow`, the ref of the scroll container, which decides on every scroll how each label is shown (middle, its own place, small name and arrow) without a render of React; and `getLaneLabelPlacement`, the rules as a pure function with their tests (the ratios are parameters).
+
+**A name at the middle or at the edge stays exactly there, frame by frame** (2026-12-03, the reader's ask: 大阪 drifted away from the top edge while scrolling, then came back). It is the browser that holds it, by `position: sticky`, in the same frame as the scroll; the script only switches how a name is shown. A position written by the script on a scroll event came a frame or more after the scroll, so a name was carried along with the rows and then jumped back. The visible part is counted as a sticky offset is, inside the table's padding. Here `CompactLaneLabel` of `MunicipalityDropdown.jsx` puts one in the region cell and in the prefecture cell, and the table is the scroll container.
 
 The switch is `isLaneLabelFollowEnabled` of `configShikuchoson.js`, a switch of the code, not shown to readers: `false` gives the plain centered names back, the table as it was.
 

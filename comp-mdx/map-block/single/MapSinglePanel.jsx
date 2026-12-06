@@ -6,6 +6,7 @@ import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST, mapSingleFileBuild } from
 import { mapSingleCompile } from './map-single-compile.js';
 import { MAP_SINGLE_SOURCE_BY_NAME } from './map-single-source.js';
 import { mapBlockWord } from '../map-block-word';
+import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 import { TileMap } from './MapSingleView.jsx';
 import { TileMap as TileMapMobx, TileMapStore } from './MapSingleViewMobx.jsx';
 import { TileMapSelect } from './MapSingleSelect.jsx';
@@ -95,7 +96,7 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 		[mapData, mapKey, store.kind, store.flavor],
 	);
 	const isSelect = store.kind === 'select';
-	const labelById = useMemo(() => new Map((mapData?.compList ?? []).map((component) => [component.id, component.label])), [mapData]);
+	const labelById = useMemo(() => new Map((mapData ? mapBlockDataDrawnGet(mapData).compList : []).map((component) => [component.id, component.label])), [mapData]);
 	const lineCount = built.code === 0 ? built.text.split('\n').length : 0;
 	const sizeText = built.code === 0 ? `${(new Blob([built.text]).size / 1024).toFixed(1)} KB` : '';
 	const optionListOf = (list) => list.map((one) => ({ value: one.id, label: mapBlockWord(one.label) }));

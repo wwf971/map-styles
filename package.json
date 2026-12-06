@@ -5,7 +5,7 @@
   "type": "module",
   "description": "A react-doc package (doc-package.yaml is its config). Not an npm package; this file marks its .js modules as ES modules for node (tests) and names what its components import.",
   "scripts": {
-    "test": "node --import tsx --test comp-mdx/map-block/MapBlockGeom.test.ts comp-mdx/map-block/MapBlockData.test.ts comp-mdx/map-block/MapBlockStore.test.ts comp-mdx/map-block/MapBlockStoreLook.test.ts comp-mdx/map-block/single/map-single-build.test.js comp-mdx/map-block/image/map-block-image.test.js comp-mdx/shikuchoson/ShikuchosonStack.test.js comp-mdx/shikuchoson/ShikuchosonContentsTree.test.js comp-mdx/portal/showcase/showcase-plan.test.js comp-mdx/i18n/map-styles-i18n.test.js"
+    "test": "node --import tsx --test comp-mdx/map-block/MapBlockGeom.test.ts comp-mdx/map-block/MapBlockData.test.ts comp-mdx/map-block/MapBlockStore.test.ts comp-mdx/map-block/MapBlockStoreLook.test.ts comp-mdx/map-block/MapBlockResolve.test.ts comp-mdx/map-block/single/map-single-build.test.js comp-mdx/map-block/image/map-block-image.test.js comp-mdx/shikuchoson/ShikuchosonStack.test.js comp-mdx/shikuchoson/ShikuchosonContentsTree.test.js comp-mdx/portal/showcase/showcase-plan.test.js comp-mdx/i18n/map-styles-i18n.test.js"
   },
   "dependencies": {
     "@wwf971/react-comp-misc": "*",

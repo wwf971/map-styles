@@ -37,6 +37,8 @@
 // The place of the portal (config.portal.at) is the topic shown, the demonstration enlarged when
 // one is, and the variant it shows: /map, /map/jp-prefecture, /map/jp-prefecture/square.
 
+import { mapBlockDataDrawnGet } from '../../map-block/MapBlockResolve';
+
 export const SHOWCASE_DEMO_KIND_LIST = ['map', 'component', 'editor', 'mode'];
 export const SHOWCASE_TOPIC_KIND_LIST = ['ring', 'editor'];
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
@@ -208,15 +210,19 @@ export function showcaseOffsetGet(index, indexActive, count) {
 const wordFill = (text, valueByName) => text.replace(/\{(\w+)\}/g, (whole, name) => (name in valueByName ? String(valueByName[name]) : whole));
 export function showcaseMapFactListGet(mapData, word = wordFill) {
 	if (!mapData) return [];
-	const blockCount = mapData.compList.filter((component) => component.kind === 'block').length;
-	const groupCount = mapData.compList.length - blockCount;
-	const polygonCount = mapData.compList.filter((component) => component.shape?.type === 'polygon').length;
+	// the blocks are those drawn: a transform draws many of one (map-block/MapBlockResolve.ts)
+	const drawnList = mapBlockDataDrawnGet(mapData).compList;
+	const blockCount = drawnList.filter((component) => component.kind === 'block').length;
+	const groupCount = mapData.compList.filter((component) => component.kind === 'group').length;
+	const transformCount = mapData.compList.filter((component) => component.kind === 'transform').length;
+	const polygonCount = drawnList.filter((component) => component.shape?.type === 'polygon').length;
 	const rowCount = mapData.grid.rowEnd - mapData.grid.rowStart + 1;
 	const colCount = mapData.grid.colEnd - mapData.grid.colStart + 1;
 	const count = (number, one, many) => word(number === 1 ? `{count} ${one}` : `{count} ${many}`, { count: number });
 	return [
 		count(blockCount, 'block', 'blocks'),
 		...(groupCount ? [count(groupCount, 'group', 'groups')] : []),
+		...(transformCount ? [count(transformCount, 'transform', 'transforms')] : []),
 		word('{colCount} × {rowCount} cells', { colCount, rowCount }),
 		...(polygonCount ? [count(polygonCount, 'polygon', 'polygons')] : []),
 		...(mapData.styleList?.length ? [count(mapData.styleList.length, 'style', 'styles')] : []),

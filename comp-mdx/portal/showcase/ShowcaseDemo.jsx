@@ -3,6 +3,7 @@ import { makeAutoObservable } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { ObjectFrontendMode } from '@wwf971/react-doc';
 import { MapBlockLegend } from '../../map-block/MapBlockRender';
+import { mapBlockDataDrawnGet } from '../../map-block/MapBlockResolve';
 import { MapBlockSelect } from '../../map-block/MapBlockSelect.jsx';
 import { MapBlockImageButtons } from '../../map-block/image/MapBlockImageButtons.jsx';
 import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST } from '../../map-block/single/map-single-build.js';
@@ -89,7 +90,8 @@ const ShowcaseDemoMap = observer(function ShowcaseDemoMap({ page, demo, isFocuse
 	const mapData = read.data;
 	const isSelect = isFocused && demo.interaction !== 'display';
 	const factList = showcaseMapFactListGet(mapData, t);
-	const labelById = new Map(mapData.compList.map((component) => [component.id, component.label]));
+	// the blocks as drawn: one selected may be a copy drawn by a transform
+	const labelById = new Map(mapBlockDataDrawnGet(mapData).compList.map((component) => [component.id, component.label]));
 	// what was selected in another variant, of the blocks this one has
 	const selectedIdList = state.blockSelectedIdList.filter((id) => labelById.has(id));
 	const text = tData(variant, 'text') || tData(demo, 'text');

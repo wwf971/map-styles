@@ -7,6 +7,7 @@
 //
 //   node <react-doc>/main/frontend/cli/doc-cli.js dev <this package> --port 45187     the page, open in a browser
 //   npx tsx script-data/map_block_seed.ts --server http://localhost:45187             write
+//   npx tsx script-data/map_block_seed.ts --server http://localhost:45187 --only seat-train,seat-theatre    these maps alone
 //   npx tsx script-data/map_block_seed.ts --print jp-prefecture-square                one map's text, no page
 //
 // The api bridge of the development server forwards a call to a page connected to it, so a
@@ -393,6 +394,87 @@ const usState = {
 
 // ---------- the maps the package had, said what they are maps of ----------
 
+// ---------- seats: maps drawn by transforms (doc/map-block-tree.md#two-seat-maps) ----------
+//
+// A seat map is one seat and what is done to it: an array makes the bench, an array of the bench
+// the rows, an array of the car the train. Written here are the few components of each map; the
+// seats are drawn by the map itself (MapBlockResolve.ts), every one a block that is selected.
+
+const arrayOf = (id: string, label: string, source: string, count: number, step: [number, number], counter?: Record<string, unknown>, turn?: { turn: number; center: [number, number] }) => (
+	{ id, kind: 'transform', type: 'array', label, bind: { source }, count, step, ...(turn ?? {}), ...(counter ? { counter } : {}) }
+)
+
+// a car of an express train, two seats and three across an aisle, thirteen rows, drawn twice.
+// a seat is 2 x 2 cells; a row takes 3 columns (a seat and the room for the knees)
+const seatTrain = {
+	label: 'Train car seats (2+3)',
+	description: 'Two cars of an express train, 65 seats each, from two seats: a bench is an array of a seat, the rows an array of a row, the second car an array of the first. Each seat is a block, named by the counters of the arrays that drew it.',
+	subject: { area: 'train/car', unit: 'seat', variant: '2+3' },
+	grid: { rowStart: 1, rowEnd: 32, colStart: 1, colEnd: 47, cellAspectRatio: { width: 1, height: 1 } },
+	view: { mapWidthMax: 980, backgroundColor: '#f4f6f8', groupGreyedIdList: ['fixture'], labelSize: 0.46 },
+	styleList: [
+		{ id: 'seat', label: '', fill: '#C5DBF2', border: '#3F6FA3', borderWidth: 0.07, radius: 0.32 },
+		{ id: 'fixture', label: '', fill: '#D3D9E0', border: '#6B7785', borderWidth: 0.06, radius: 0.14, textColor: '#2F3A46' },
+		{ id: 'sign', label: '', fill: '#27323F', border: '#27323F', radius: 0.2, textColor: '#FFFFFF', textSize: 0.62 },
+	],
+	compList: [
+		{ id: 'car', kind: 'group', label: 'Car', childIdList: ['seats', 'fixture'] },
+		{ id: 'seats', kind: 'group', label: 'Seats', childIdList: ['row', 'rows'] },
+		{ id: 'row', kind: 'group', label: 'Row', childIdList: ['seat-a', 'bench-abc', 'seat-d', 'bench-de'] },
+		{ id: 'seat-a', kind: 'block', label: '{car}-{row}{seat}', shape: rect(3, 4, 6, 7), styleId: 'seat' },
+		arrayOf('bench-abc', 'Bench A B C', 'seat-a', 3, [2, 0], { name: 'seat', start: 'A' }),
+		{ id: 'seat-d', kind: 'block', label: '{car}-{row}{seat}', shape: rect(11, 12, 6, 7), styleId: 'seat' },
+		arrayOf('bench-de', 'Bench D E', 'seat-d', 2, [2, 0], { name: 'seat', start: 'D' }),
+		arrayOf('rows', 'Rows 1 to 13', 'row', 13, [0, 3], { name: 'row', start: 1 }),
+		{ id: 'fixture', kind: 'group', label: 'Fixtures', childIdList: ['sign', 'door-1', 'door-2', 'toilet', 'luggage'] },
+		{ id: 'sign', kind: 'block', label: 'Car {car}', shape: rect(9, 10, 2, 4), styleId: 'sign' },
+		{ id: 'door-1', kind: 'block', label: 'Door', shape: rect(3, 6, 2, 4), styleId: 'fixture' },
+		{ id: 'door-2', kind: 'block', label: 'Door', shape: rect(11, 14, 2, 4), styleId: 'fixture' },
+		{ id: 'toilet', kind: 'block', label: 'WC', shape: rect(3, 7, 45, 46), styleId: 'fixture' },
+		{ id: 'luggage', kind: 'block', label: 'Luggage', shape: rect(10, 14, 45, 46), styleId: 'fixture', labelDirection: 'vertical' },
+		arrayOf('cars', 'Cars 5 and 6', 'car', 2, [16, 0], { name: 'car', start: 5 }),
+	],
+}
+
+// a theatre whose rows face the stage: every seat turned about one point behind the stage. a tier
+// is a seat, an array of it away from the stage (the rows of one column), a turn of that column to
+// the left edge of the tier, and an array turning it step by step to the right edge
+const THEATRE_FOCUS: [number, number] = [-5, 28]
+const theatreTier = (id: string, label: string, styleId: string, rowStart: number, rowList: string[], angle: number, turn: number, count: number) => [
+	{ id, kind: 'group', label, childIdList: [`${id}-seat`, `${id}-rows`, `${id}-edge`, `${id}-fan`] },
+	{ id: `${id}-seat`, kind: 'block', label: '{row}{no}', shape: rect(rowStart, rowStart + 1, 27, 28), styleId },
+	arrayOf(`${id}-rows`, `Rows ${rowList[0]} to ${rowList[rowList.length - 1]}`, `${id}-seat`, rowList.length, [3, 0], { name: 'row', list: rowList }),
+	{ id: `${id}-edge`, kind: 'transform', type: 'rotate', label: 'To the left edge', bind: { source: `${id}-rows` }, angle, center: THEATRE_FOCUS, isSourceKept: false },
+	arrayOf(`${id}-fan`, `Seats 1 to ${count}`, `${id}-edge`, count, [0, 0], { name: 'no', start: 1 }, { turn, center: THEATRE_FOCUS }),
+]
+const seatTheatre = {
+	label: 'Theatre seats (fan)',
+	description: 'A theatre of 149 seats and six boxes from three seats and a box: each tier is a seat arrayed into a column of rows, the column turned to the left edge and arrayed about a point behind the stage; the boxes of one side are mirrored to the other.',
+	subject: { area: 'theatre', unit: 'seat', variant: 'fan' },
+	grid: { rowStart: 1, rowEnd: 54, colStart: 1, colEnd: 55, cellAspectRatio: { width: 1, height: 1 } },
+	view: { mapWidthMax: 980, backgroundColor: '#f7f4ef', groupGreyedIdList: ['house'], labelSize: 0.56, isLegendShown: true },
+	// a seat turned is a polygon, which has no round corners: the seats have none, so that the
+	// column that is not turned looks as the others do
+	styleList: [
+		{ id: 'front', label: 'Front stalls', fill: '#F2B9AA', border: '#A5432C', borderWidth: 0.07 },
+		{ id: 'rear', label: 'Rear stalls', fill: '#F3D49E', border: '#9C6B1F', borderWidth: 0.07 },
+		{ id: 'circle', label: 'Circle', fill: '#BDDBC3', border: '#3E7A4C', borderWidth: 0.07 },
+		{ id: 'box', label: 'Boxes', fill: '#D2C7EE', border: '#5A4599', borderWidth: 0.08, radius: 0.3 },
+		{ id: 'stage', label: '', fill: '#3A404C', border: '#3A404C', textColor: '#FFFFFF', textSize: 1.1 },
+	],
+	compList: [
+		{ id: 'house', kind: 'group', label: 'House', childIdList: ['stage'] },
+		{ id: 'stage', kind: 'block', label: 'Stage', shape: polygon([2, 15], [2, 41], [9, 41], [12, 37], [12, 19], [9, 15]), styleId: 'stage' },
+		...theatreTier('front', 'Front stalls', 'front', 16, ['A', 'B', 'C', 'D'], 26, -6.5, 9),
+		...theatreTier('rear', 'Rear stalls', 'rear', 30, ['E', 'F', 'G', 'H'], 26, -4, 14),
+		...theatreTier('circle', 'Circle', 'circle', 45, ['J', 'K', 'L'], 25.2, -2.8, 19),
+		{ id: 'boxes', kind: 'group', label: 'Boxes', childIdList: ['box', 'box-down', 'box-mirror'] },
+		{ id: 'box', kind: 'block', label: 'Box {side}{n}', shape: rect(14, 16, 5, 8), styleId: 'box' },
+		arrayOf('box-down', 'Boxes 1 to 3', 'box', 3, [4, 0], { name: 'n', start: 1 }),
+		{ id: 'box-mirror', kind: 'transform', type: 'mirror', label: 'The other side', bind: { source: 'box-down' }, axis: 'vertical', at: 28, isSourceKept: true, counter: { name: 'side', list: ['L', 'R'] } },
+	],
+}
+
 // what a map of the reference implementation is a map of, added to it as it is: its shapes stay
 const SUBJECT_PATCH_LIST: { object: string; key: string; patch: Record<string, unknown> }[] = [
 	{ object: OBJECT_JAPAN, key: 'jp-prefecture', patch: { description: 'Blocks one or two squares long following the outline of the country, on a grid of half squares (Shikoku half a square to the west and half a square up): the tile map the selector of Japanese areas opens with.', subject: { area: 'jp', unit: 'prefecture', variant: 'tile' } } },
@@ -407,6 +489,8 @@ const SEED_LIST: MapSeed[] = [
 	{ object: OBJECT_EXAMPLE, key: 'cn-transit', name: '240時間トランジットビザ免除で行ける地域', data: cnTransit },
 	{ object: OBJECT_EXAMPLE, key: 'us-state', name: 'United States by state', data: usState },
 	{ object: OBJECT_EXAMPLE, key: 'jp-travel', name: '旅の記録（都道府県）', data: jpTravel },
+	{ object: OBJECT_EXAMPLE, key: 'seat-train', name: 'Train car seats (2+3)', data: seatTrain },
+	{ object: OBJECT_EXAMPLE, key: 'seat-theatre', name: 'Theatre seats (fan)', data: seatTheatre },
 ]
 
 function seedTextBuild(seed: MapSeed) {
@@ -439,13 +523,15 @@ async function assetTextRead(server: string, itemId: string) {
 	return String(data?.content?.text ?? '')
 }
 
-async function seedWrite(server: string) {
+async function seedWrite(server: string, keyList: string[] = []) {
 	const assetByKeyByObject = new Map<string, Map<string, { key: string; itemId: string; kind: string }>>()
 	const assetByKeyGet = async (objectRef: string) => {
 		if (!assetByKeyByObject.has(objectRef)) assetByKeyByObject.set(objectRef, await assetByKeyRead(server, objectRef))
 		return assetByKeyByObject.get(objectRef)!
 	}
-	for (const seed of SEED_LIST) {
+	// --only: the maps named, and nothing else of what the script holds
+	const isWanted = (key: string) => keyList.length === 0 || keyList.includes(key)
+	for (const seed of SEED_LIST.filter((one) => isWanted(one.key))) {
 		const text = seedTextBuild(seed)
 		const asset = (await assetByKeyGet(seed.object)).get(seed.key)
 		if (!asset) {
@@ -463,7 +549,7 @@ async function seedWrite(server: string) {
 		await apiCall(server, 'object/update', { ref: `asset:local/${asset.itemId}`, patch: { text } })
 		console.log(`updated  ${seed.key}`)
 	}
-	for (const one of SUBJECT_PATCH_LIST) {
+	for (const one of SUBJECT_PATCH_LIST.filter((patch) => isWanted(patch.key))) {
 		const asset = (await assetByKeyGet(one.object)).get(one.key)
 		if (!asset) {
 			console.log(`missing  ${one.key}`)
@@ -487,7 +573,7 @@ if (argList.includes('--print')) {
 	if (!seed) throw new Error(`no map ${argGet('--print')}: ${SEED_LIST.map((one) => one.key).join(', ')}`)
 	console.log(seedTextBuild(seed))
 } else if (argGet('--server')) {
-	await seedWrite(argGet('--server').replace(/\/$/, ''))
+	await seedWrite(argGet('--server').replace(/\/$/, ''), argGet('--only').split(',').map((key) => key.trim()).filter(Boolean))
 } else {
 	for (const seed of SEED_LIST) console.log(`${seed.key}: ${seedTextBuild(seed).length} characters`)
 	console.log('nothing written: --server <the address of the doc page> writes the maps, --print <key> prints one')

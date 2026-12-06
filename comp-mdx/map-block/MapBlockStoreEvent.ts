@@ -48,6 +48,16 @@ export function handleMapBlockEvent(
 		return { code: 0 }
 	}
 
+	// the tree (MapBlockStoreTree.ts): a value of a transform set from its line or point on the map
+	if (eventType === 'setTransformValue') {
+		if (typeof eventData.transformId !== 'string' || typeof eventData.key !== 'string') return { code: -1, message: 'transformId and key are required' }
+		return store.setTransformValue(eventData.transformId, eventData.key, eventData.value)
+	}
+	if (eventType === 'bindPickTake') {
+		if (typeof eventData.componentId !== 'string') return { code: -1, message: 'componentId is required' }
+		return store.bindPickTake(eventData.componentId)
+	}
+
 	if (eventType === 'refreshMapObjData') {
 		store.updateMapObjData()
 		return { code: 0 }
@@ -227,6 +237,8 @@ export function handleMapBlockEvent(
 	}
 
 	if (eventType === 'selectEditComponent' && componentId) {
+		// a transform waits to be bound: the item clicked is what it is bound to
+		if (store.treeState.bindPick) return store.bindPickTake(componentId)
 		store.selectEditComponentWithOperation(componentId, operation)
 		return { code: 0 }
 	}

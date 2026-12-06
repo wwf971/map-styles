@@ -4,11 +4,11 @@ typeList:
   # block maps (doc/map-block.md): one asset per map, its text the json of the map
   - id: map-block.map-set
     label: Block maps
-    description: maps of blocks on a grid of cells, rectangles and polygons in groups, edited in place and used as selectors
+    description: maps of blocks on a grid of cells, rectangles and polygons in groups, drawn again by transforms, edited in place and used as selectors
     icon: map
     kindList:
-      # a map (MapBlockData.ts, MapBlockData): its grid and its components, blocks and groups, each with
-      # a shape. registered as map-block.map-set.map, so another type may hold maps; its shape is checked
+      # a map (MapBlockData.ts, MapBlockData): its grid and its components, blocks, groups and
+      # transforms. registered as map-block.map-set.map, so another type may hold maps; its shape is checked
       # on every write (react-doc: main/doc_page_impl_type.md#kinds-of-data-items)
       - id: map
         label: Map
@@ -60,17 +60,23 @@ typeList:
                   rowEnd: { type: integer }
                   colStart: { type: integer }
                   colEnd: { type: integer }
+              # the components, a tree (doc/map-block-tree.md): a block has a shape, a group may have
+              # one (the block carrying its name) and holds blocks, groups and transforms, a transform
+              # has none and names what it is bound to
               compList:
                 type: array
                 items:
                   type: object
-                  required: [id, kind, shape]
+                  required: [id, kind]
                   properties:
                     id: { type: string }
                     label: { type: string }
-                    kind: { enum: [block, group] }
+                    kind: { enum: [block, group, transform] }
                     shape: { type: object, required: [type], properties: { type: { enum: [rect, polygon] } } }
                     childIdList: { type: array, items: { type: string } }
+                    isHidden: { type: boolean }
+                    type: { enum: [array, mirror, rotate] }
+                    bind: { type: object }
         groupPath: map
     # where the maps lie (doc/map-block.md#partitions): the maps of the package and its
     # demonstrations, tracked; what is tried out, kept out of git with its item list

@@ -83,6 +83,32 @@ param:
 
 In the editor, the tab **Styles** of the map config lists the styles of the map and makes new ones, a block takes one in its properties (double-click), and the tool **Note** puts a note where the map is clicked.
 
+## Seats: one block, and what is done to it
+
+The components of a map are a tree, and a **transform** is an item of it that draws another item again: an **array** (step by step, each copy turned further where a turn is given), a **mirror** (across a grid line), a **turn** (about a point). A seat map is then one seat and what is done to it, and every seat drawn is a block: the two maps below are selectors as they are. The design is in [map-block-tree.md](../../doc/map-block-tree.md).
+
+Two cars of an express train, 130 seats, from two seats: an array of a seat is a bench, an array of the row the car, an array of the car the train. Each seat is named by the counters of the arrays that drew it (`{car}-{row}{seat}`). The doors and the signs are in a group the map greys out: drawn, never selected.
+
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: seat-train
+```
+
+A theatre whose rows face the stage, 149 seats in three tiers, each tier from one seat: arrayed away from the stage into a column of rows, the column turned to the left edge, then arrayed about a point behind the stage, a few degrees a step. The boxes of one side are mirrored to the other.
+
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: seat-theatre
+```
+
+In the editor above (the page in **Edit**, the map mode **Edit**), choose one of the two maps: the tree on the left shows the few components it is made of. Select a transform to see its copies outlined, change its count or its step in its properties (double-click), drag the line of a mirror or the point of a turn on the map, hide a group with its eye. **Array**, **Mirror** and **Rotate** in the head of the tree make a transform of what is selected.
+
 ## A new object
 
 **Frontend Object…** of the insert menu (in edit mode) makes a new object of the type *Block maps* in the doc page, or the **Frontend objects** tab of the settings. Its maps go to its partitions: `example` (tracked by git) and `playground` (kept out of git; the `.gitignore` of the repository needs `**/.doc-page/object-frontend/*/item/playground/`). The editor's **+ New map** makes a map at once, with a group and two blocks on it, in the partition shown.

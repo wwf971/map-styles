@@ -17,8 +17,8 @@ export class ShowcaseStore {
 	// the variant shown by a demonstration drawn more than one way, by `{topicId}/{demoId}`: kept
 	// while the ring turns, and while the demonstration is enlarged and let go again
 	variantByDemoKey = {};
-	// the editor shows the choice of how to start a new map, not the map shown
-	isEditorPicking = false;
+	// the editor shows its Home (the templates, the reader's maps), not the map chosen: so it opens
+	isEditorHome = true;
 
 	constructor() {
 		makeAutoObservable(this, {}, { autoBind: true });
@@ -57,8 +57,8 @@ export class ShowcaseStore {
 		this.mapByDemoKey[`${topicId}/${demoId}`] = mapRef;
 	}
 
-	editorPickingSet(isPicking) {
-		this.isEditorPicking = isPicking;
+	editorHomeSet(isHome) {
+		this.isEditorHome = isHome;
 	}
 
 	variantIdGet(topicId, demo) {

@@ -106,7 +106,7 @@ Shift+Ctrl-click on a group is treated like Ctrl-click.
 
 ## Range Selection
 
-Range selection selects block components only. A group block cannot be range selected.
+Range selection selects block components only. A group block cannot be range selected. A block of a group the map greys out (`view.groupGreyedIdList`: a stage, a door) is not clickable, and a range does not take it either.
 
 A range is a box dragged over the map from a press on the empty grid (or, in the mode select, on a block). A press becomes a drag once the pointer has moved 4px; until then it is a click. **The direction of the drag decides what the box takes**, and the box is drawn in the color of what it takes:
 
@@ -132,13 +132,18 @@ The click that ends a drag (the browser sends one on release) is swallowed for 3
 
 Clicking the empty grid without dragging clears the selection.
 
+## What is selected is what is drawn
+
+The blocks selected are the blocks **drawn**: a map whose seats are drawn by transforms has every seat as a block of its own, clicked and taken by a range like any other, under the id of its copy (`seat-a@bench-abc.1@rows.4`). A group names every block drawn under it, whatever groups lie between, and the group of a block is the nearest one. Nothing hidden is selected ([What a map draws](map-block-tree.md#what-a-map-draws)). A map without transforms, hidden items or groups in groups is selected in exactly as before.
+
 ## The selection of the edit mode
 
 The map mode **edit** selects what is edited, not what is chosen, and keeps it apart from the selection above:
 
 - a click selects one component (a block or a group): its edges (a rectangle) or its corners and segments (a polygon) appear, ready to be dragged; a click on the empty grid lets it go;
 - Shift-click adds a block, Ctrl-click toggles one; a range over the grid takes blocks the same way as above (partial downward, full upward, Shift and Ctrl as above). Several selected blocks move together;
-- groups are selected by a click only, as in the mode select.
+- groups are selected by a click only, as in the mode select;
+- a copy drawn by a transform is not a component of its own: a click on it selects the transform, and a range leaves it out. The tree of the components selects any item, a transform and a group that only holds among them ([The tree in the editor](map-block-tree.md#the-tree-in-the-editor)).
 
 ## The Selection A Parent Approves
 
@@ -167,7 +172,7 @@ the parent gives its approved list back
 | `data.mapData` | the map; a new object makes a new store |
 | `data.blockSelectedIdList` | the blocks selected, as the parent approved them |
 | `data.blockAvailableIdList` | the blocks the parent accepts (null: every block) |
-| `data.blockDisabledIdList` | the blocks drawn greyed and not clickable (default: those not available) |
+| `data.blockDisabledIdList` | the blocks drawn greyed and not clickable (default: those not available); the blocks of the groups the map greys out itself are added to them |
 | `config.mode` | `select` (default) or `display` |
 | `config.cellAspectRatio`, `backgroundColor`, `mapWidthMax`, `renderComponentLabel` | how the map is drawn; the label of a component may be drawn by the parent (a match of a search marked) |
 | `onEvent('blockIdListSet', { blockIdList })` | the selection the map proposes |

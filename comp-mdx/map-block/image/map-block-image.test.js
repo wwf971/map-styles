@@ -5,6 +5,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DOMParser } from '@xmldom/xmldom';
 import { mapBlockImageFileName, mapBlockSvgBuild, textWidthEm, xmlEscape } from './map-block-image.js';
+import { mapBlockDataNormalize } from '../MapBlockData.ts';
+import { mapBlockDataDrawnGet } from '../MapBlockResolve.ts';
 
 // A block map as an image (doc/map-block-image.md): every map the package holds becomes an SVG that
 // is well-formed XML, draws each of its components and says each of their labels; what is selected
@@ -59,9 +61,11 @@ for (const { name, data } of mapList) {
 		assert.equal(svg.text.includes('foreignObject'), false);
 		// one drawing per component, each label said (a label written downward: a letter a line)
 		const shapeList = Array.from(doc.getElementsByTagName('g')).filter((node) => node.getAttribute('data-id'));
-		assert.equal(shapeList.length, data.compList.length);
+		// (the components as drawn: a transform draws many of one, a group that only holds none)
+		const drawnList = mapBlockDataDrawnGet(mapBlockDataNormalize(data)).compList.filter((component) => component.shape);
+		assert.equal(shapeList.length, drawnList.length);
 		const said = textOf(doc).replace(/\|/g, '');
-		for (const component of data.compList) assert.ok(said.includes(component.label.replace(/\n/g, '')), `label ${component.label}`);
+		for (const component of drawnList) assert.ok(said.includes(component.label.replace(/\n/g, '')), `label ${component.label}`);
 		for (const note of data.noteList ?? []) if (note.text) assert.ok(said.includes(note.text.replace(/\n/g, '')), `note ${note.text}`);
 		if (data.view.isLegendShown) {
 			for (const style of (data.styleList ?? []).filter((one) => one.label)) assert.ok(said.includes(style.label) || svg.text.includes(`>${xmlEscape(style.label)}<`), `legend ${style.label}`);

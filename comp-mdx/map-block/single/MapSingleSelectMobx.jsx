@@ -20,6 +20,8 @@ export class TileMapSelectStore {
 	constructor(selectedIdList = [], map = TILE_MAP) {
 		this.map = map;
 		this.selectedIdSet = new Set(selectedIdList);
+		// what the map greys out itself cannot be selected
+		this.disabledIdSet = new Set(map.offIdList ?? []);
 		makeAutoObservable(this, { map: false }, { autoBind: true });
 	}
 
@@ -40,7 +42,7 @@ export class TileMapSelectStore {
 	}
 
 	disabledSet(idList) {
-		this.disabledIdSet = new Set(idList);
+		this.disabledIdSet = new Set([...(this.map.offIdList ?? []), ...idList]);
 	}
 
 	// a block or a group pressed on the map

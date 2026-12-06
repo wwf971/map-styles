@@ -19,6 +19,8 @@ The package holds maps ready to be used: places at more than one unit, and a uni
 | `jp-travel` | Block map examples | Japan by prefecture | `travel record`: the square map, each prefecture in the style of how well a traveller knows it (lived, stayed, visited, set foot, passed through, not yet), a legend and two notes | 47 blocks, 13 × 12 |
 | `cn-transit` | Block map examples | the provinces of China | a thematic map: styles, notes, marks, a legend ([Styles and notes](map-block-style.md)) | 38 blocks, 64 × 55 |
 | `shapes` | Block map examples | nothing: the kinds of shapes | rectangles, polygons along the grid lines and across them | 6 blocks, 2 groups, 14 × 10 |
+| `seat-train` | Block map examples | a train car by seat | `2+3`: two cars of 13 rows, drawn from two seats by arrays; the fixtures greyed out ([two seat maps](map-block-tree.md#two-seat-maps)) | 15 components drawing 140 blocks, 47 × 32 |
+| `seat-theatre` | Block map examples | a theatre by seat | `fan`: three tiers turned to the stage about one point, drawn from three seats by arrays and turns; six boxes, three of them mirrored | 21 components drawing 156 blocks, 55 × 54 |
 
 The three maps of Japan by prefecture have the same blocks under the same ids and labels (`tokyo`, 東京) in the same six groups, so a selection means the same on each, and the selector of Japanese areas works on any of them (`param.map`). `cn-transit` is drawn after a slide made by hand, to show what a map may hold: it is an illustration of the format, not advice for a journey.
 
@@ -53,6 +55,7 @@ A tile map is easiest to write as what it is, a table of cells: `script-data/map
 ```text
 node <react-doc>/main/frontend/cli/doc-cli.js dev <this package> --port 45187     the page, open in a browser
 npx tsx script-data/map_block_seed.ts --server http://localhost:45187             write
+npx tsx script-data/map_block_seed.ts --server http://localhost:45187 --only seat-train,seat-theatre    these maps alone
 npx tsx script-data/map_block_seed.ts --print jp-prefecture-square                one map's text, no page
 npx tsx script-data/map_block_seed.ts                                             what it would write, nothing written
 ```

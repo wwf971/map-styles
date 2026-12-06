@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type Componen
 import { observer } from 'mobx-react-lite'
 import { Menu, PropEditor as PropertyEditor, RefreshIcon, SegmentedControl } from '@wwf971/react-comp-misc'
 import MapBlockPropEditorPopup from './MapBlockPropEditorPopup.jsx'
+import MapBlockTreePanel from './MapBlockTreePanel.jsx'
 import { MapBlockRender } from './MapBlockRender'
 import { chooseAnchoredPopupPos, rectFromViewportSize } from './popupPlacement'
 import {
@@ -11,15 +12,30 @@ import {
   type MapBlockStore,
   type MapObjDataFormat,
 } from './MapBlockStore'
-import { shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockNote } from './MapBlockData'
+import { compShapeGet, shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockNote, type MapBlockTransformType } from './MapBlockData'
 import { mapBlockWord } from './map-block-word'
+import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockStageView } from './MapBlockStageView'
 import './MapBlock.css'
 
-// The editor of one block map (doc/map-block-edit.md): the render with its header (the mode),
-// the toolbar of the edit mode (tools, undo, density, the json of the map), the map config
-// beside it, and the menus and dialogs of the edit mode. It edits the store it is given; who
-// keeps the map (a frontend object: MapBlockObjectEditor.jsx) loads it into the store and saves
-// it from there, and may put its own controls into the toolbar (toolbarTrailing).
+// The editor of one block map (doc/map-block-edit.md#the-layout-of-the-editor). It edits the
+// store it is given; who keeps the map (a frontend object: MapBlockObjectEditor.jsx) loads it into
+// the store and saves it from there, and may put its own controls into the bar (toolbarTrailing).
+//
+//   ┌ bar ── title  [Display|Select|Edit] │ Tool [Select|Rectangle|…] │ Undo Redo │ … trailing ┐
+//   ├ Components ───┬ stage ─────────────────────────────────┬ Map Config ────────────────┤
+//   │ the tree of   │                                        │ View  Styles  Grey Out       │
+//   │ the map (the  │           the map, in the middle       │ …                            │
+//   │ edit mode)    │                                        │                              │
+//   │               ├ status: Select: what is selected, Clear│                              │
+//   │               │   Edit: what the tool does, messages   │                              │
+//   └───────────────┴────────────────────────────────────────┴──────────────────────────────┘
+//
+// What the map is made of is on the left (the tree: MapBlockTreePanel.jsx, the edit mode only), the
+// map in the middle, what the map as a whole is set to on the right. The properties of one thing
+// are a popup beside it, wherever it was asked for (the map, the tree).
+//
+// The editor is framed by a border of its own, as tall as its map; isFilled: it fills the height of
+// its host (a host that frames it already), the map fitted into the stage, the sidebar scrolling.
 
 export type MapBlockEditorText = {
   clear: string
@@ -37,10 +53,11 @@ type MapBlockEditorProps = {
   editUnavailableReason?: string
   textById?: Partial<MapBlockEditorText>
   toolbarTrailing?: ReactNode
+  isFilled?: boolean
 }
 
 type ComponentMenuState = {
-  kind: 'component' | 'map' | 'vertex' | 'note'
+  kind: 'component' | 'map' | 'vertex' | 'note' | 'tree'
   noteId?: string | null
   componentId: string | null
   label: string
@@ -83,10 +100,11 @@ const textDefault: MapBlockEditorText = {
   blockSelected: 'Selected blocks',
   none: 'none',
 }
+const transformTypeByMenuId: Record<string, MapBlockTransformType> = { transformArray: 'array', transformMirror: 'mirror', transformRotate: 'rotate' }
 const densityHalveLabelCountMax = 8
 const MapBlockPropEditorPopupTyped = MapBlockPropEditorPopup as ComponentType<{ store: MapBlockStore }>
 
-const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing }: MapBlockEditorProps) => {
+const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing, isFilled = false }: MapBlockEditorProps) => {
   const localStore = useMemo(() => createMapBlockStore(), [])
   const store = storeProp ?? localStore
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -134,8 +152,28 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (store.config.mode !== 'edit') return
     event.preventDefault()
     event.stopPropagation()
-    setComponentMenu({ kind: 'component', componentId: component.id, label: component.label, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
+    // a copy drawn by a transform is that transform's: its menu is the transform's
+    const target = store.componentById.get((component.kind === 'block' ? component.drawn?.by : null) ?? component.id)
+    if (!target) return
+    setComponentMenu({ kind: 'component', componentId: target.id, label: target.label, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
   }, [store])
+
+  // the menu of a row of the tree: the same menu as on the map
+  const openTreeItemMenu = useCallback((componentId: string, event: ReactMouseEvent<HTMLElement>) => {
+    const target = store.componentById.get(componentId)
+    if (!target) return
+    setComponentMenu({ kind: 'component', componentId, label: target.label, vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
+  }, [store])
+
+  // a right click on the empty part of the tree: what can be made there
+  const openTreeEmptyMenu = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    setComponentMenu({ kind: 'tree', componentId: null, label: '', vertexIndex: null, pointerGridPoint: null, x: event.clientX, y: event.clientY })
+  }, [])
+
+  // the properties of any component, beside the rectangle it was asked at (a row of the tree)
+  const openCompProps = useCallback((componentId: string, rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }) => {
+    store.toggleCompPropEditor(componentId, { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height }, { width: window.innerWidth, height: window.innerHeight }, editorBoundaryRectGet())
+  }, [store, editorBoundaryRectGet])
 
   const openMapMenu = useCallback((pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => {
     setComponentMenu({ kind: 'map', componentId: null, label: '', vertexIndex: null, pointerGridPoint, x: event.clientX, y: event.clientY })
@@ -150,11 +188,12 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
   }, [])
 
   const toggleBlockPropEditor = useCallback((component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
-    if (store.config.mode !== 'edit' || component.kind !== 'block') return
+    if (store.config.mode !== 'edit') return
     event.preventDefault()
     event.stopPropagation()
     const rect = event.currentTarget.getBoundingClientRect()
-    store.toggleBlockPropEditor(component.id, {
+    // a block: its own properties; a copy drawn by a transform: the transform's; a group: the group's
+    store.toggleCompPropEditor((component.kind === 'block' ? component.drawn?.by : null) ?? component.id, {
       left: rect.left,
       top: rect.top,
       right: rect.right,
@@ -167,7 +206,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     }, editorBoundaryRectGet())
   }, [store, editorBoundaryRectGet])
 
-  const mapHandler = useMemo(() => ({ openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor }), [openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor])
+  const mapHandler = useMemo(() => ({ openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps }), [openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps])
   const jsonOpen = useCallback(() => setIsJsonDialogOpen(true), [])
 
   const componentMenuItemList = () => {
@@ -187,11 +226,35 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       ]
     }
     if (componentMenu.kind === 'vertex') return [{ id: 'vertexDelete', label: mapBlockWord('Remove corner') }]
+    if (componentMenu.kind === 'tree') return [{ id: 'groupNew', label: mapBlockWord('New group') }]
+    // the menu of a component, the same on the map and on its row of the tree: what it is given
+    // (a name, properties, a shape), where it is in the tree (shown, in a group), what is drawn of
+    // it again (a transform), its end
     const component = componentMenu.componentId ? store.componentById.get(componentMenu.componentId) : null
-    const itemList = [{ id: 'rename', label: mapBlockWord('Rename') }]
-    if (component && !shapeIsPolygon(component.shape)) itemList.push({ id: 'toPolygon', label: mapBlockWord('Make polygon') })
-    if (component && shapeIsPolygon(component.shape) && shapePolygonToRect(component.shape)) itemList.push({ id: 'toRect', label: mapBlockWord('Make rectangle') })
+    if (!component) return []
+    const shape = compShapeGet(component)
+    const selectedCount = store.getEditSelectionIds().has(component.id) ? store.getEditSelectionIds().size : 1
+    const itemList: { id: string; label: string; children?: { id: string; label: string }[] }[] = [
+      { id: 'rename', label: mapBlockWord('Rename') },
+      { id: 'properties', label: mapBlockWord('Properties…') },
+    ]
+    if (shape && !shapeIsPolygon(shape)) itemList.push({ id: 'toPolygon', label: mapBlockWord('Make polygon') })
+    if (shape && shapeIsPolygon(shape) && shapePolygonToRect(shape)) itemList.push({ id: 'toRect', label: mapBlockWord('Make rectangle') })
+    if (component.kind === 'transform') itemList.push({ id: 'bindPick', label: mapBlockWord('Bind to another item…') })
+    itemList.push({ id: component.isHidden ? 'show' : 'hide', label: mapBlockWord(component.isHidden ? 'Show' : 'Hide') })
+    itemList.push({ id: 'group', label: selectedCount > 1 ? mapBlockWord('Put the {count} selected into a new group', { count: selectedCount }) : mapBlockWord('Put into a new group') })
+    if (component.kind === 'group') itemList.push({ id: 'ungroup', label: mapBlockWord('Ungroup') })
+    itemList.push({
+      id: 'transform',
+      label: mapBlockWord('Draw it again'),
+      children: [
+        { id: 'transformArray', label: mapBlockWord('Array') },
+        { id: 'transformMirror', label: mapBlockWord('Mirror') },
+        { id: 'transformRotate', label: mapBlockWord('Rotate') },
+      ],
+    })
     itemList.push({ id: 'delete', label: mapBlockWord('Delete') })
+    if (component.kind === 'group' && (store.tree.childIdListById.get(component.id)?.length ?? 0) > 0) itemList.push({ id: 'deleteWithContent', label: mapBlockWord('Delete with what it holds') })
     return itemList
   }
 
@@ -208,6 +271,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (itemId === 'createBlock' && menu.pointerGridPoint) return void store.handleEvent('createBlockAt', menu.pointerGridPoint)
     if (itemId === 'createGroup' && menu.pointerGridPoint) return void store.handleEvent('createGroupAt', menu.pointerGridPoint)
     if (itemId === 'createNote' && menu.pointerGridPoint) return void store.handleEvent('createNoteAt', menu.pointerGridPoint)
+    if (itemId === 'groupNew') return void store.createGroupOf([])
     if (menu.kind === 'note' && menu.noteId) {
       if (itemId === 'noteText') return void store.handleEvent('beginNoteTextEdit', { noteId: menu.noteId })
       if (itemId === 'noteDelete') return void store.deleteNote(menu.noteId)
@@ -222,6 +286,16 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (itemId === 'rename') return void setRenameState({ componentId: menu.componentId, labelDraft: menu.label })
     if (itemId === 'toPolygon') return void store.convertComponentShape(menu.componentId, 'polygon')
     if (itemId === 'toRect') return void store.convertComponentShape(menu.componentId, 'rect')
+    if (itemId === 'properties') return void openCompProps(menu.componentId, { left: menu.x, top: menu.y, right: menu.x + 1, bottom: menu.y + 1, width: 1, height: 1 })
+    if (itemId === 'hide' || itemId === 'show') return void store.setComponentHidden(menu.componentId, itemId === 'hide')
+    if (itemId === 'group') {
+      const selectedIdSet = store.getEditSelectionIds()
+      return void store.createGroupOf(selectedIdSet.has(menu.componentId) ? Array.from(selectedIdSet) : [menu.componentId])
+    }
+    if (itemId === 'ungroup') return void store.dissolveGroup(menu.componentId)
+    if (itemId === 'bindPick') return void store.bindPickBegin(menu.componentId, 'source')
+    if (typeof itemId === 'string' && itemId in transformTypeByMenuId) return void store.createTransform(transformTypeByMenuId[itemId], menu.componentId)
+    if (itemId === 'deleteWithContent') return void store.deleteComponentWithContent(menu.componentId)
     if (itemId === 'delete') store.deleteComponent(menu.componentId)
   }
 
@@ -251,6 +325,21 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (isCommand && key === 'y') {
       event.preventDefault()
       store.handleEvent('redo', {})
+      return
+    }
+    // a transform waiting to be bound: Esc gives the picking up
+    if (event.key === 'Escape' && editState.tree.bindPick) {
+      event.preventDefault()
+      store.bindPickCancel()
+      return
+    }
+    // Ctrl+G: what is selected into a new group; Ctrl+Shift+G: the selected group let go
+    if (isCommand && key === 'g' && editState.tool === 'select') {
+      const componentIdList = Array.from(store.getEditSelectionIds())
+      if (!componentIdList.length) return
+      event.preventDefault()
+      if (!event.shiftKey) store.createGroupOf(componentIdList)
+      else componentIdList.filter((componentId) => store.componentById.get(componentId)?.kind === 'group').forEach((componentId) => store.dissolveGroup(componentId))
       return
     }
     if (editState.tool === 'polygon') {
@@ -294,20 +383,25 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
   }
 
   return (
-    <div className="map-block-shell" ref={rootRef} tabIndex={-1} onKeyDown={handleKeyDown} onPointerDownCapture={handlePointerDownCapture}>
-      <header className="map-block-header">
-        <div className="map-block-header-main">
-          <div className="map-block-header-title">
-            {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
-            {title ? <h2>{title}</h2> : null}
+    <div className={`map-block-shell ${isFilled ? 'is-filled' : 'is-framed'}`} ref={rootRef} tabIndex={-1} onKeyDown={handleKeyDown} onPointerDownCapture={handlePointerDownCapture}>
+      <header className="map-block-bar">
+        <div className="map-block-bar-inner">
+          {eyebrow || title ? (
+            <div className="map-block-bar-group map-block-bar-title">
+              {eyebrow ? <p className="eyebrow">{eyebrow}</p> : null}
+              {title ? <h2>{title}</h2> : null}
+            </div>
+          ) : null}
+          <div className="map-block-bar-group">
+            <MapBlockEditorModeControl store={store} isEditAllowed={isEditAllowed} editUnavailableReason={editUnavailableReason} />
           </div>
-          <MapBlockEditorModeControl store={store} isEditAllowed={isEditAllowed} editUnavailableReason={editUnavailableReason} />
+          {isEditMode ? <MapBlockEditorToolbar store={store} toolbarTrailing={toolbarTrailing} onJsonOpen={jsonOpen} /> : null}
         </div>
       </header>
 
-      {isEditMode ? <MapBlockEditorToolbar store={store} toolbarTrailing={toolbarTrailing} onJsonOpen={jsonOpen} /> : null}
+      {isEditMode ? <MapBlockEditorAsk store={store} /> : null}
 
-      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} textById={textById} mapHandler={mapHandler} />
+      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} isFilled={isFilled} textById={textById} mapHandler={mapHandler} />
 
       {isEditMode ? <MapBlockPropEditorPopupTyped store={store} /> : null}
 
@@ -389,7 +483,17 @@ type MapHandler = {
   openNoteMenu: (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => void
   openVertexMenu: (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => void
   toggleBlockPropEditor: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
+  openTreeItemMenu: (componentId: string, event: ReactMouseEvent<HTMLElement>) => void
+  openTreeEmptyMenu: (event: ReactMouseEvent<HTMLElement>) => void
+  openCompProps: (componentId: string, rect: { left: number; top: number; right: number; bottom: number; width: number; height: number }) => void
 }
+
+const MapBlockTreePanelTyped = MapBlockTreePanel as ComponentType<{
+  store: MapBlockStore
+  onItemMenu: MapHandler['openTreeItemMenu']
+  onEmptyMenu: MapHandler['openTreeEmptyMenu']
+  onItemProps: MapHandler['openCompProps']
+}>
 
 const MapBlockEditorModeControl = observer(({ store, isEditAllowed, editUnavailableReason }: { store: MapBlockStore; isEditAllowed: boolean; editUnavailableReason: string }) => {
   const optionList = modeOptionList.filter((option) => isEditAllowed || option.value !== 'edit').map((option) => ({ ...option, label: mapBlockWord(option.label) }))
@@ -406,13 +510,13 @@ const MapBlockEditorModeControl = observer(({ store, isEditAllowed, editUnavaila
   )
 })
 
+// the controls of the edit mode, in the bar after the mode: groups that wrap as wholes
 const MapBlockEditorToolbar = observer(({ store, toolbarTrailing, onJsonOpen }: { store: MapBlockStore; toolbarTrailing?: ReactNode; onJsonOpen: () => void }) => {
   const editState = store.editState
-  const densityLabelList = editState.densityHalve.componentLabelList
   return (
-    <div className="map-block-edit-toolbar">
-      <div className="map-block-edit-toolbar-row">
-        <span className="map-block-edit-toolbar-label">{mapBlockWord('Tool')}</span>
+    <>
+      <div className="map-block-bar-group">
+        <span className="map-block-bar-label">{mapBlockWord('Tool')}</span>
         <SegmentedControl
           data={{ valueSelected: editState.tool, options: toolOptionList.map((option) => ({ ...option, label: mapBlockWord(option.label) })) }}
           config={{ color: '#2d579e', widthMode: 'auto' }}
@@ -420,14 +524,16 @@ const MapBlockEditorToolbar = observer(({ store, toolbarTrailing, onJsonOpen }: 
             if (eventData?.valueSelected) store.handleEvent('setEditTool', { tool: eventData.valueSelected })
           }}
         />
-        <span className="map-block-edit-toolbar-gap" />
-        <button type="button" className="map-block-header-button" disabled={!store.isUndoAvailable} title={mapBlockWord('Undo (Ctrl+Z)')} onClick={() => store.handleEvent('undo', {})}>
+      </div>
+      <div className="map-block-bar-group">
+        <button type="button" className="map-block-header-button" disabled={!store.isUndoAvailable} title={store.isUndoAvailable ? mapBlockWord('Undo (Ctrl+Z)') : mapBlockWord('Nothing to undo')} onClick={() => store.handleEvent('undo', {})}>
           {mapBlockWord('Undo')}
         </button>
-        <button type="button" className="map-block-header-button" disabled={!store.isRedoAvailable} title={mapBlockWord('Redo (Ctrl+Shift+Z)')} onClick={() => store.handleEvent('redo', {})}>
+        <button type="button" className="map-block-header-button" disabled={!store.isRedoAvailable} title={store.isRedoAvailable ? mapBlockWord('Redo (Ctrl+Shift+Z)') : mapBlockWord('Nothing to redo')} onClick={() => store.handleEvent('redo', {})}>
           {mapBlockWord('Redo')}
         </button>
-        <span className="map-block-edit-toolbar-gap" />
+      </div>
+      <div className="map-block-bar-group">
         <button type="button" className="map-block-header-button" title={mapBlockWord('Merge every 2 x 2 cells into one')} onClick={() => store.handleEvent('decreaseGridDensity', {})}>
           {mapBlockWord('Density /2')}
         </button>
@@ -437,41 +543,67 @@ const MapBlockEditorToolbar = observer(({ store, toolbarTrailing, onJsonOpen }: 
         <button type="button" className="map-block-header-button" onClick={onJsonOpen}>
           JSON
         </button>
-        {toolbarTrailing ? <span className="map-block-edit-toolbar-gap" /> : null}
-        {toolbarTrailing}
       </div>
-      <div className="map-block-edit-hint">{mapBlockWord(toolHintById[editState.tool])}</div>
-      {editState.densityHalve.isAsked ? (
-        <div className="map-block-edit-ask" role="alert">
-          <span>
-            {densityLabelList.length
-              ? mapBlockWord(densityLabelList.length > 1 ? 'Halving moves {count} shapes to the coarser lines: {list}.' : 'Halving moves {count} shape to the coarser lines: {list}.', { count: densityLabelList.length, list: listTextShort(densityLabelList) })
-              : mapBlockWord('The grid range does not lie on the coarser lines and grows to them.')}
-            {' '}{mapBlockWord('Undo brings them back.')}
-          </span>
-          <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensity', { isForced: true })}>{mapBlockWord('Halve anyway')}</button>
-          <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensityCancel', {})}>{mapBlockWord('Cancel')}</button>
-        </div>
-      ) : null}
-      {editState.polygonDraw.problem ? <div className="map-block-edit-message is-error" role="alert">{mapBlockWord('Not closed: {problem}', { problem: mapBlockWord(editState.polygonDraw.problem) })}</div> : null}
-      {editState.message ? <div className="map-block-edit-message" role="status">{mapBlockWord(editState.message)}</div> : null}
+      {toolbarTrailing ? <div className="map-block-bar-group is-trailing">{toolbarTrailing}</div> : null}
+    </>
+  )
+})
+
+// a question of the edit mode, across the editor under the bar: halving the density moves shapes
+const MapBlockEditorAsk = observer(({ store }: { store: MapBlockStore }) => {
+  const densityHalve = store.editState.densityHalve
+  if (!densityHalve.isAsked) return null
+  const densityLabelList = densityHalve.componentLabelList
+  return (
+    <div className="map-block-edit-ask" role="alert">
+      <span>
+        {densityLabelList.length
+          ? mapBlockWord(densityLabelList.length > 1 ? 'Halving moves {count} shapes to the coarser lines: {list}.' : 'Halving moves {count} shape to the coarser lines: {list}.', { count: densityLabelList.length, list: listTextShort(densityLabelList) })
+          : mapBlockWord('The grid range does not lie on the coarser lines and grows to them.')}
+        {' '}{mapBlockWord('Undo brings them back.')}
+      </span>
+      <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensity', { isForced: true })}>{mapBlockWord('Halve anyway')}</button>
+      <button type="button" className="map-block-header-button" onClick={() => store.handleEvent('decreaseGridDensityCancel', {})}>{mapBlockWord('Cancel')}</button>
     </div>
   )
 })
 
-// the map, the selection under it and the map config beside it: what changes with the mode only
-const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, textById, mapHandler }: { store: MapBlockStore; isEditAllowed: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler }) => (
-  <div
-    className={`map-block-workspace map-block-workspace-${store.config.mode}`}
-    style={{ '--map-block-map-width-max': `${store.mapViewConfig.mapWidthMax}px` } as CSSProperties}
-  >
-    <div className="map-block-preview-panel">
-      <MapBlockEditorMap store={store} mapHandler={mapHandler} />
-      <MapBlockEditorSelection store={store} textById={textById} />
+// the stage with the map, the status under it and the map config beside it: what changes with the
+// mode only. the stage knows the map's proportion, so a filled editor fits the whole map into it;
+// the reader zooms and moves the map in it (MapBlockStageView.ts)
+const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, textById, mapHandler }: { store: MapBlockStore; isEditAllowed: boolean; isFilled: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler }) => {
+  const grid = store.data.grid
+  const colCount = grid.colEnd - grid.colStart + 1
+  const rowCount = grid.rowEnd - grid.rowStart + 1
+  const mapAspect = (colCount * grid.cellAspectRatio.width) / (rowCount * grid.cellAspectRatio.height)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const viewRef = useRef<HTMLDivElement | null>(null)
+  const stageView = useMapBlockStageView(() => stageRef.current, () => viewRef.current, {
+    isFilled,
+    // what changes the map's width at zoom 1
+    refit: [colCount, rowCount, mapAspect, store.mapViewConfig.mapWidthMax, store.config.mode],
+  })
+  // the tree of the components: the edit mode's, since everything it does changes the map
+  const isTreeShown = store.config.mode === 'edit' && isEditAllowed
+  return (
+    <div
+      className={`map-block-workspace map-block-workspace-${store.config.mode} ${isTreeShown ? 'has-tree' : ''}`}
+      style={{ '--map-block-map-width-max': `${store.mapViewConfig.mapWidthMax}px`, '--map-block-map-aspect': mapAspect } as CSSProperties}
+    >
+      {isTreeShown ? <MapBlockTreePanelTyped store={store} onItemMenu={mapHandler.openTreeItemMenu} onEmptyMenu={mapHandler.openTreeEmptyMenu} onItemProps={mapHandler.openCompProps} /> : null}
+      <div className="map-block-preview-panel">
+        <div className="map-block-stage" ref={stageRef}>
+          <div className="map-block-stage-view" ref={viewRef}>
+            <MapBlockEditorMap store={store} mapHandler={mapHandler} />
+          </div>
+          <MapBlockStageZoom stageView={stageView} isFilled={isFilled} />
+        </div>
+        <MapBlockEditorStatus store={store} textById={textById} />
+      </div>
+      <MapBlockEditorConfigPanel store={store} isEditAllowed={isEditAllowed} />
     </div>
-    <MapBlockEditorConfigPanel store={store} isEditAllowed={isEditAllowed} />
-  </div>
-))
+  )
+})
 
 const selectionEmpty = new Set<string>()
 
@@ -482,7 +614,7 @@ const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStor
   const mapViewConfig = store.mapViewConfig
   return (
     <MapBlockRender
-      data={store.data}
+      data={store.dataDrawn}
       config={{
         mode: store.config.mode,
         selectedBlockIds: isDisplayMode ? selectionEmpty : store.selectState.selectedBlockIds,
@@ -503,6 +635,9 @@ const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStor
         editRectCreate: editState.rectCreate,
         editPolygonDraw: editState.polygonDraw,
         editNote: editState.note,
+        editRelatedIds: store.editRelatedIdSet,
+        editTransform: store.selectedEditTransform,
+        isBindPicking: editState.tree.bindPick !== null,
       }}
       onEvent={store.handleEvent}
       onComponentContextMenu={mapHandler.openComponentMenu}
@@ -514,24 +649,61 @@ const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStor
   )
 })
 
-const MapBlockEditorSelection = observer(({ store, textById }: { store: MapBlockStore; textById?: Partial<MapBlockEditorText> }) => {
-  if (store.config.mode === 'display') return null
-  const text = { clear: mapBlockWord(textDefault.clear), groupSelected: mapBlockWord(textDefault.groupSelected), blockSelected: mapBlockWord(textDefault.blockSelected), none: mapBlockWord(textDefault.none), ...(textById ?? {}) }
+// the corner of the stage once the map was zoomed or moved: how large, and the way back to all of it
+const MapBlockStageZoom = observer(({ stageView, isFilled }: { stageView: MapBlockStageView; isFilled: boolean }) => {
+  if (!stageView.isChanged) return null
   return (
-    <div className="map-block-status-row">
-      <button type="button" className="map-block-clear" onClick={() => store.handleEvent('clearSelection', {})}>
+    <div className="map-block-stage-zoom" title={mapBlockWord(isFilled ? 'Wheel: zoom · drag outside the map, middle button or Space + drag: move' : 'Ctrl + wheel: zoom · drag outside the map, middle button or Space + drag: move')}>
+      <span className="map-block-stage-zoom-value">{Math.round(stageView.zoom * 100)}%</span>
+      <button type="button" className="map-block-header-button" title={mapBlockWord('The whole map again (or double-click outside the map)')} onClick={() => mapBlockStageViewReset(stageView)}>
+        {mapBlockWord('Fit')}
+      </button>
+    </div>
+  )
+})
+
+// the strip under the stage: in Select what is selected, with Clear; in Edit what the tool does with
+// the pointer and the messages of the edit; in Display nothing
+const MapBlockEditorStatus = observer(({ store, textById }: { store: MapBlockStore; textById?: Partial<MapBlockEditorText> }) => {
+  const mode = store.config.mode
+  if (mode === 'select') return <MapBlockEditorSelection store={store} textById={textById} />
+  if (mode !== 'edit') return null
+  const editState = store.editState
+  return (
+    <div className="map-block-status-bar is-edit">
+      <span className="map-block-edit-hint">{mapBlockWord(toolHintById[editState.tool])}</span>
+      {editState.polygonDraw.problem ? <span className="map-block-edit-message is-error" role="alert">{mapBlockWord('Not closed: {problem}', { problem: mapBlockWord(editState.polygonDraw.problem) })}</span> : null}
+      {editState.message ? <span className="map-block-edit-message" role="status">{mapBlockWord(editState.message)}</span> : null}
+      {store.drawnOutsideCount > 0 ? (
+        <span className="map-block-edit-message is-outside" role="status">
+          {mapBlockWord(store.drawnOutsideCount > 1 ? '{count} blocks lie outside the grid.' : '{count} block lies outside the grid.', { count: store.drawnOutsideCount })}
+          <button type="button" className="map-block-header-button" title={mapBlockWord('Grow the range of the grid until it holds everything drawn')} onClick={() => store.growGridToDrawn()}>{mapBlockWord('Grow the grid')}</button>
+        </span>
+      ) : null}
+    </div>
+  )
+})
+
+const MapBlockEditorSelection = observer(({ store, textById }: { store: MapBlockStore; textById?: Partial<MapBlockEditorText> }) => {
+  const text = { clear: mapBlockWord(textDefault.clear), groupSelected: mapBlockWord(textDefault.groupSelected), blockSelected: mapBlockWord(textDefault.blockSelected), none: mapBlockWord(textDefault.none), ...(textById ?? {}) }
+  const groupLabelList = store.selectedGroupLabels
+  const blockLabelList = store.selectedBlockLabelsFinal
+  const isEmpty = groupLabelList.length === 0 && blockLabelList.length === 0
+  return (
+    <div className="map-block-status-bar is-select">
+      <dl className="map-block-status" aria-live="polite">
+        <div className="map-block-status-row">
+          <dt>{text.groupSelected}</dt>
+          <dd className={groupLabelList.length ? '' : 'is-none'}>{groupLabelList.length ? groupLabelList.join('、') : text.none}</dd>
+        </div>
+        <div className="map-block-status-row">
+          <dt>{text.blockSelected}</dt>
+          <dd className={blockLabelList.length ? '' : 'is-none'}>{blockLabelList.length ? blockLabelList.join('、') : text.none}</dd>
+        </div>
+      </dl>
+      <button type="button" className="map-block-header-button map-block-clear" disabled={isEmpty} title={isEmpty ? mapBlockWord('Nothing is selected') : undefined} onClick={() => store.handleEvent('clearSelection', {})}>
         {text.clear}
       </button>
-      <div className="map-block-status" aria-live="polite">
-        <div>
-          <span>{text.groupSelected}</span>
-          <strong>{store.selectedGroupLabels.length ? store.selectedGroupLabels.join('、') : text.none}</strong>
-        </div>
-        <div>
-          <span>{text.blockSelected}</span>
-          <strong>{store.selectedBlockLabelsFinal.length ? store.selectedBlockLabelsFinal.join('、') : text.none}</strong>
-        </div>
-      </div>
     </div>
   )
 })
@@ -568,12 +740,14 @@ const MapBlockEditorConfigPanel = observer(({ store, isEditAllowed }: { store: M
   return (
     <aside className="map-block-config-panel" ref={panelRef} aria-label={mapBlockWord('Map Config')}>
       <div className="map-block-config-title">{mapBlockWord('Map Config')}</div>
-      <PropertyEditor data={store.mapConfigEditorData} config={editorConfig} onEvent={store.handleMapConfigEditorEvent} />
-      {isEditAllowed && isEditMode && store.mapConfigEditorState.levelTopSelectedId === 'style' ? (
-        <button type="button" className="map-block-header-button map-block-style-add" title={mapBlockWord('A new style, which blocks are then given in their properties')} onClick={() => store.styleCreate()}>
-          {mapBlockWord('+ New style')}
-        </button>
-      ) : null}
+      <div className="map-block-config-body">
+        <PropertyEditor data={store.mapConfigEditorData} config={editorConfig} onEvent={store.handleMapConfigEditorEvent} />
+        {isEditAllowed && isEditMode && store.mapConfigEditorState.levelTopSelectedId === 'style' ? (
+          <button type="button" className="map-block-header-button map-block-style-add" title={mapBlockWord('A new style, which blocks are then given in their properties')} onClick={() => store.styleCreate()}>
+            {mapBlockWord('+ New style')}
+          </button>
+        ) : null}
+      </div>
     </aside>
   )
 })

@@ -1,5 +1,6 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
 import { polygonLabelPointGet } from '../MapBlockGeom';
+import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 
 // A block map as an image (doc/map-block-image.md): a standalone SVG document built from the data
 // of the map, every block a rect or a path, every label a text, every pattern an SVG pattern, so
@@ -182,7 +183,8 @@ function noteWordsDraw(note, x, y, cellPx, color) {
 }
 
 export function mapBlockSvgBuild(mapDataRaw, option = {}) {
-	const data = mapBlockDataNormalize(mapDataRaw);
+	// the map as drawn (MapBlockResolve.ts): hidden things left out, transforms drawn out
+	const data = mapBlockDataDrawnGet(mapBlockDataNormalize(mapDataRaw));
 	const grid = data.grid;
 	const view = data.view;
 	const rowCount = grid.rowEnd - grid.rowStart + 1;

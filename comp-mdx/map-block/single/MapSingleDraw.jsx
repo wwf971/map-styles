@@ -42,7 +42,8 @@ export function TileMapDraw({ map, selectedIdSet, offIdSet, onPress, boardRef, b
 				{...boardProps}
 			>
 				{map.shapeList.map((shape) => {
-					const isOff = shape.kind === 'block' && offIdSet?.has(shape.id) === true;
+					// off: by whoever uses the component, or by the map itself (a group it greys out)
+					const isOff = shape.kind === 'block' && (offIdSet?.has(shape.id) === true || map.offIdList?.includes(shape.id) === true);
 					const isOn = isSelected(shape);
 					const [left, top, width, height] = shape.at;
 					return (

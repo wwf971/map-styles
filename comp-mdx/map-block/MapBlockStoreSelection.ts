@@ -66,9 +66,12 @@ export function commitSelectRectDrag(store: MapBlockStore) {
 		return { code: -1, message: 'Invalid selection rectangle' }
 	}
 
+	// what the map greys out (view.groupGreyedIdList) is not clickable, and a box does not take it either
+	const disabledIds = store.mapDisabledComponentIds
 	const selectedBlockIds = store.getSelectionCandidateBlockComponents(rectDrag.candidateBox!)
 		.filter((component) => isComponentIncludedInSelectionBox(store, component, rectDrag.candidateBox!, rectDrag.includeMode!))
 		.map((component) => component.id)
+		.filter((componentId) => disabledIds.size === 0 || !disabledIds.has(componentId))
 	const mergedBlockIds = store.mergeSelectionIds(store.selectedBlockIdsFinal, selectedBlockIds, rectDrag.operation)
 
 	clearSelectRectDrag(store)
