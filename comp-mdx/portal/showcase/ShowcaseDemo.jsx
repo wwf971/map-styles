@@ -102,7 +102,7 @@ const ShowcaseDemoMap = observer(function ShowcaseDemoMap({ page, demo, isFocuse
 				<ShowcaseFit aspect={mapAspectGet(mapData)} key={variant?.id ?? ''}>
 					<MapBlockSelect
 						data={{ mapData, blockSelectedIdList: selectedIdList }}
-						config={{ mode: isSelect ? 'select' : 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true }}
+						config={{ mode: isSelect ? 'select' : 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true, drawing: read.drawing }}
 						onEvent={(eventType, eventData) => { if (eventType === 'blockIdListSet') state.select(eventData.blockIdList); }}
 					/>
 				</ShowcaseFit>
@@ -149,6 +149,7 @@ const ShowcaseDemoMap = observer(function ShowcaseDemoMap({ page, demo, isFocuse
 						{page.editorOpen ? <button type="button" className="map-showcase-button" onClick={() => page.editorOpen({ object: demoShown.object, map: read.asset.key })}>{t('Open it in the editor')}</button> : null}
 						<MapBlockImageButtons
 							mapDataGet={() => mapData}
+							drawing={read.drawing}
 							fileKey={read.asset.key}
 							selectedIdListGet={() => selectedIdList}
 							label={t('Image')}
@@ -204,7 +205,7 @@ const ShowcaseDemoComponent = observer(function ShowcaseDemoComponent({ page, de
 			<>
 				<div className="map-showcase-demo-main">
 					<ShowcaseFit aspect={mapAspectGet(mapData)}>
-						<MapSinglePreview mapData={mapData} kind={single.kind} flavor={single.flavor} />
+						<MapSinglePreview mapData={mapData} drawing={read.drawing} kind={single.kind} flavor={single.flavor} />
 					</ShowcaseFit>
 					<span className="map-showcase-file-tag">{t('one .jsx file')}</span>
 				</div>
@@ -244,6 +245,7 @@ const ShowcaseDemoComponent = observer(function ShowcaseDemoComponent({ page, de
 					</label>
 					<MapBlockImageButtons
 						mapDataGet={() => mapData}
+						drawing={read.drawing}
 						fileKey={read.asset.key}
 						selectedIdListGet={() => (single.kind === 'select' ? single.selectedIdList : [])}
 						label={t('Image')}
@@ -253,7 +255,7 @@ const ShowcaseDemoComponent = observer(function ShowcaseDemoComponent({ page, de
 				</div>
 			</header>
 			<div className="map-showcase-wide-body" style={{ '--map-single-aspect': mapAspectGet(mapData) }}>
-				<MapSinglePanel store={single} mapData={mapData} mapKey={read.asset.key} />
+				<MapSinglePanel store={single} mapData={mapData} mapKey={read.asset.key} drawing={read.drawing} />
 			</div>
 		</div>
 	);
@@ -273,7 +275,7 @@ const ShowcaseDemoEditor = observer(function ShowcaseDemoEditor({ page, demo, is
 				<ShowcaseFit aspect={mapAspectGet(mapData)}>
 					<MapBlockSelect
 						data={{ mapData, blockSelectedIdList: [] }}
-						config={{ mode: 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true }}
+						config={{ mode: 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true, drawing: read.drawing }}
 					/>
 				</ShowcaseFit>
 				<span className="map-showcase-file-tag">{t('the editor')}</span>

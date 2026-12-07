@@ -78,7 +78,7 @@ test('a demonstration of a map drawn more than one way', () => {
 });
 
 test('nothing given is an empty plan, not an error', () => {
-	assert.deepEqual(showcasePlanRead(undefined), { title: '', text: '', topicList: [], linkList: [], problemList: [] });
+	assert.deepEqual(showcasePlanRead(undefined), { title: '', text: '', topicList: [], linkList: [], drawingByMap: {}, problemList: [] });
 });
 
 test('the place names the topic, and the demonstration enlarged', () => {

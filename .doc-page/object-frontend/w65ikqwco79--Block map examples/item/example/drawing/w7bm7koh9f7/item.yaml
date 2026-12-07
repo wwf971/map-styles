@@ -1,0 +1,24 @@
+itemId: w7bm7koh9f7
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w65ikqwco79
+versionIdHead: w7bm7koj3v7
+isDeleted: false
+isLocked: false
+timeCreated: 20261207_03241885+09
+versionList:
+  - versionId: w7bm7koj3v7
+    versionIdPrevList: []
+    time: 20261207_03241885+09
+    note: drawing of the frontend object Block map examples
+    size: 792
+    hash: b3bc5abf0784520595845b1f31b67a4ad9c64a0c
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261207_03241885+09
+    versionId: w7bm7koj3v7

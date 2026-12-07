@@ -19,6 +19,12 @@ portalList:
           text: 場所のタイルマップを、ただのデータとして。表示して、選んで、1 つのファイルとして持ち帰り、自分でも描けます。
       linkList:
         - { label: GitHub, url: "https://github.com/wwf971/map-styles" }
+      # How a map is drawn on this page (doc/map-block.md#a-map-is-geometry-its-look-is-given): a map
+      # says what its objects are and where they lie, and the page showing it names the drawing (an
+      # asset of kind drawing of this object) it is shown with. By the key of the map; a
+      # demonstration or a variant may name another (drawing), "-" for none
+      drawingByMap:
+        tokyo-rail: rail-line-color
       topicList:
         # the maps the package holds: areas at more than one unit, a unit in more than one drawing
         - id: map
@@ -157,12 +163,12 @@ portalList:
         - id: studio
           label: Studio
           title: Draw your own, in the page.
-          text: Rectangles and polygons on a grid, styles that carry a meaning, notes and marks, a legend, and transforms that draw one seat a hundred times. None of it is an image.
+          text: Rectangles, polygons and lines on a grid, styles that carry a meaning, notes and marks, a legend, transforms that draw one seat a hundred times, and drawings that give one map many looks. None of it is an image.
           byLanguage:
             ja:
               label: スタジオ
               title: 自分で描く、ページの中で。
-              text: グリッド上の長方形と多角形、意味を持つスタイル、注記と記号、凡例、そして 1 つの座席を 100 回描く変形。どれも画像ではありません。
+              text: グリッド上の長方形・多角形・線、意味を持つスタイル、注記と記号、凡例、1 つの座席を 100 回描く変形、そして 1 つの地図にいくつもの見た目を与える「描き方」。どれも画像ではありません。
           demoList:
             - id: travel
               kind: map
@@ -212,6 +218,56 @@ portalList:
                 ja:
                   title: 舞台を向いた劇場
                   text: 3 つの階層を、それぞれ 1 つの座席から。列の方向に配列し、左端まで回転させ、舞台の奥の 1 点を中心に配列します。片側のボックス席は反対側へミラーします。
+            # a map of lines (doc/map-block-line.md): the map holds where the railways run and what
+            # their stations are called, nothing of a color. Each variant is the same map under
+            # another drawing, which this page gives it
+            - id: tokyo-rail
+              kind: map
+              map: tokyo-rail
+              interaction: display
+              title: The railways of Tokyo, drawn four ways
+              text: Thirty-seven lines and 332 stations, kept as lines through points of the grid. The map says where they run and what the stations are called. How a line looks is not in it. The page gives it a drawing, and another drawing is another map.
+              byLanguage:
+                ja:
+                  title: 東京の鉄道、4 通りの描き方
+                  text: 37 路線・332 駅を、グリッドの点を通る線として保持しています。地図にあるのは線の通り道と駅名だけで、色や太さはありません。見た目はこのページが「描き方」として与え、描き方を替えれば別の地図になります。
+              variantList:
+                - id: line
+                  map: tokyo-rail
+                  drawing: rail-line-color
+                  label: Line colors
+                  text: Each line in the color of its operator's own map. JR as a band with a dashed middle, private railways thinner, lines that run together side by side.
+                  byLanguage:
+                    ja:
+                      label: 路線カラー
+                      text: 路線ごとに事業者の路線カラーで。JR は中に破線の入った帯、私鉄は細め、並走する路線は横に並べて描きます。
+                - id: operator
+                  map: tokyo-rail
+                  drawing: rail-operator
+                  label: Operators
+                  text: The same lines in four colors, one for each operator.
+                  byLanguage:
+                    ja:
+                      label: 事業者別
+                      text: 同じ路線を、事業者ごとの 4 色で。
+                - id: subway
+                  map: tokyo-rail
+                  drawing: rail-subway
+                  label: Subway
+                  text: Tokyo Metro and Toei in their colors, everything else faint. The same data read as a subway map.
+                  byLanguage:
+                    ja:
+                      label: 地下鉄
+                      text: 東京メトロと都営地下鉄だけを路線カラーで、ほかは薄く。同じデータを地下鉄路線図として読みます。
+                - id: plain
+                  map: tokyo-rail
+                  drawing: "-"
+                  label: No drawing
+                  text: What the map holds by itself. Lines and names, drawn plainly.
+                  byLanguage:
+                    ja:
+                      label: 描き方なし
+                      text: 地図そのものが持っているもの。線と名前だけを、そのまま描きます。
             # the way into the editor: opened, the topic editor shows a copy of this map
             - id: editor
               kind: editor
@@ -238,6 +294,7 @@ portalList:
             - { map: us-state }
             - { map: seat-train }
             - { map: seat-theatre }
+            - { map: tokyo-rail }
             - { map: jp-travel }
             - { object: "frontend:w65il1ops1t", map: jp-prefecture }
             - { object: "frontend:w65il1ops1t", map: jp-prefecture-square }

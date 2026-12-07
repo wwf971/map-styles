@@ -8,9 +8,11 @@ import { mapBlockImageFileName } from './map-block-image.js';
 // when a button is pressed, as it is then; what is selected in it is drawn selected.
 //
 //   <MapBlockImageButtons mapDataGet={() => store.data} fileKey="jp-prefecture"
-//     selectedIdListGet={() => [...]} label="Image" buttonClassName="…" />
+//     selectedIdListGet={() => [...]} drawing={drawing} label="Image" buttonClassName="…" />
+//
+// drawing: how the objects of the map are drawn (MapBlockDrawing.ts), as where the map is shown
 
-export function MapBlockImageButtons({ mapDataGet, fileKey = 'map', selectedIdListGet, label, className = '', buttonClassName = 'map-block-header-button' }) {
+export function MapBlockImageButtons({ mapDataGet, fileKey = 'map', selectedIdListGet, drawing = null, label, className = '', buttonClassName = 'map-block-header-button' }) {
 	const [busy, busySet] = useState('');
 	const [message, messageSet] = useState('');
 	const download = async (format) => {
@@ -18,7 +20,7 @@ export function MapBlockImageButtons({ mapDataGet, fileKey = 'map', selectedIdLi
 		if (!mapData || busy) return;
 		busySet(format);
 		messageSet('');
-		const answer = await mapBlockImageDownload(mapData, { format, fileName: mapBlockImageFileName(fileKey, format), selectedIdList: selectedIdListGet?.() ?? [] });
+		const answer = await mapBlockImageDownload(mapData, { format, fileName: mapBlockImageFileName(fileKey, format), selectedIdList: selectedIdListGet?.() ?? [], drawing });
 		busySet('');
 		messageSet(answer?.code === 0 ? '' : answer?.message || mapBlockWord('The image was not made'));
 	};

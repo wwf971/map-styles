@@ -1,6 +1,7 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
 import { polygonLabelPointGet } from '../MapBlockGeom';
 import { mapBlockDataDrawnGet } from '../MapBlockResolve';
+import { drawingBlockStyleGet, mapBlockDrawingNormalize, mapBlockLineDrawBuild } from '../MapBlockDrawing';
 
 // A block map made ready to draw (doc/map-block-single.md#the-compiled-map): what the component of
 // a single file draws from. Everything a drawing needs is worked out here, once, so that the file
@@ -15,6 +16,9 @@ import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 //     noteList  [{ id, text, at [left, top], place, symbol?, style }],
 //     legendList [{ id, label, style }],
 //     offIdList? [id]   the blocks of the groups the map greys out: faded, never selected
+//     lineList? [{ d, color, width, cap, dash? }]   the strokes of the lines, paths in percent of the board
+//     markList? [{ at, shape, size, fill, stroke, strokeWidth }], nameList? [{ text, at, place, isDown?, style }]
+//                       the marks and the names of the named points of the lines
 //   }
 //
 // Lengths of styles and notes stay in cells: the component turns them into the width of a cell
@@ -28,7 +32,10 @@ const LABEL_SIZE_DEFAULT = 0.3;
 const percent = (value) => Math.round(value * 10000) / 10000;
 const cellLength = (cells) => `calc(var(--tile-map-cell) * ${cells})`;
 
-export function mapSingleCompile(mapDataRaw) {
+// option.drawing: how the objects of the map are drawn (MapBlockDrawing.ts), given by whoever
+// asks for the file. It is compiled into the map: the file carries the look as plain values
+export function mapSingleCompile(mapDataRaw, option = {}) {
+	const drawing = option.drawing ? mapBlockDrawingNormalize(option.drawing) : null;
 	// the map as drawn (MapBlockResolve.ts): hidden things left out, transforms drawn out
 	const data = mapBlockDataDrawnGet(mapBlockDataNormalize(mapDataRaw));
 	const grid = data.grid;
@@ -70,7 +77,7 @@ export function mapSingleCompile(mapDataRaw) {
 		const labelPoint = component.labelAt ?? (isPolygon ? polygonLabelPointGet(component.shape.pointList) : null);
 		if (labelPoint) shape.labelAt = inBox(labelPoint);
 		if (component.labelDirection === 'vertical') shape.isVertical = true;
-		const style = component.styleId ? styleById.get(component.styleId) : null;
+		const style = drawingBlockStyleGet(drawing, component, component.styleId ? styleById.get(component.styleId) ?? null : null);
 		const look = styleCompile(style, isPolygon);
 		if (!style?.fill && group) look.style.backgroundColor = groupFillGet(group);
 		if (Object.keys(look.style).length > 0) shape.style = look.style;
@@ -92,6 +99,24 @@ export function mapSingleCompile(mapDataRaw) {
 		},
 	}));
 
+	// the lines: strokes as paths in percent of the board, a mark on every named point, its name
+	const lineDraw = mapBlockLineDrawBuild(data, drawing);
+	const lineList = lineDraw.strokeList.map((stroke) => ({
+		d: `M${stroke.pointList.map(([row, col]) => `${xGet(col)} ${yGet(row)}`).join('L')}${stroke.isClosed ? 'Z' : ''}`,
+		color: stroke.color,
+		width: stroke.width,
+		cap: stroke.cap,
+		...(stroke.dash ? { dash: stroke.dash } : {}),
+	}));
+	const markList = lineDraw.markList.map((mark) => ({ at: [xGet(mark.at[1]), yGet(mark.at[0])], shape: mark.shape, size: mark.size, fill: mark.fill, stroke: mark.stroke, strokeWidth: mark.strokeWidth }));
+	const nameList = lineDraw.textList.map((text) => ({
+		text: text.text,
+		at: [xGet(text.at[1]), yGet(text.at[0])],
+		place: text.place,
+		...(text.isDown ? { isDown: true } : {}),
+		style: { color: text.color, ...(text.isBold ? { fontWeight: 800 } : {}), '--tile-map-note': text.size, '--tile-map-mark': text.gap * 2, ...(text.halo ? { '--tile-map-halo': text.halo } : {}) },
+	}));
+
 	// the blocks of the groups the map greys out: drawn faded, never selected
 	const groupGreyedIdSet = new Set(data.view.groupGreyedIdList ?? []);
 	const offIdList = [...new Set(groupList.filter((group) => groupGreyedIdSet.has(group.id)).flatMap((group) => group.childIdList))];
@@ -111,6 +136,7 @@ export function mapSingleCompile(mapDataRaw) {
 		noteList,
 		legendList,
 		...(offIdList.length > 0 ? { offIdList } : {}),
+		...(lineList.length > 0 ? { lineList, markList, nameList } : {}),
 	};
 }
 

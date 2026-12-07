@@ -11,7 +11,7 @@ The package has a home page, as a product has one: the **portal Showcase** ([por
 | --- | --- | --- |
 | **Maps** | ready-made maps, as data: areas at more than one unit, a unit in more than one drawing ([the maps](map-block-atlas.md)) | Japan by prefecture (one demonstration, three variants: outline, squares, more sea), by region, Kanto as polygons, Tokyo by ward |
 | **Components** | what works at once: any map as a React component in one file ([a map as one file](map-block-single.md)), and the selector of Japanese areas | a selector in React, the same over a MobX store, a styled map shown, the area selector |
-| **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, a thematic map, any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the way into the editor (the United States) |
+| **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, a thematic map, any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the railways of Tokyo as one map of lines under four drawings, the way into the editor (the United States) |
 | **Editor** | maps of the reader's own, started blank or from a copy of any map here, kept in the browser ([the editor](#the-editor)) | none: the topic is the editor itself |
 
 Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an image](map-block-image.md)): a map enlarged, a component enlarged (its map, with what is selected in it), and the editor. The demonstration of a mode (the selector of Japanese areas) has none: what it shows is controls, not a map.
@@ -78,6 +78,7 @@ A demonstration of a map may show **one thing drawn more than one way** (`varian
 
 - **What is selected stays selected** where the variants share their blocks (the three drawings of Japan have the same 47 ids): the selection is the demonstration's, not the map's.
 - **The variant shown is kept** for each demonstration while the page is open (`ShowcaseStore`), and is in the address while the demonstration is enlarged: `/map/jp-prefecture/square`.
+- **A variant may be the same map under another drawing** (`drawing`): the railways of Tokyo in the colors of the lines, by operator, as a subway map, or with no drawing at all. The map is not changed: how it is drawn is the page's to say ([Who gives the drawing](map-block-line.md#who-gives-the-drawing)).
 - The maps of one subject (`subject.area` and `unit`, [the subject of a map](map-block-data.md#the-subject-of-a-map)) are what a demonstration is likely to gather, but the plan says which, and in which order.
 
 ## The editor
@@ -122,6 +123,8 @@ portalList:
       byLanguage: { ja: { title: …, text: … } }       # the words in another language, on the page,
                                                      # a topic (label, title, text) and a demonstration
       linkList: [{ label: GitHub, url: "https://…" }]   # links of the bar leading elsewhere
+      drawingByMap:                  # how a map is drawn on this page, by the key of the map: a drawing
+        tokyo-rail: rail-line-color  # (an asset of kind drawing) of the object providing the portal
       topicList:
         - id: map                    # its name in the address: letters, digits, "-"
           label: Maps                # on the control
@@ -141,6 +144,7 @@ portalList:
                   label: Squares     # on its chip
                   text: Squares of one size in place of the outline, …
                   byLanguage: { ja: { label: 正方形, text: … } }
+              # kinds map, component, editor, and a variant:  drawing: rail-operator  (another drawing than the page's for the map; "-": none)
               # kind map:        interaction: select (default) | display
               # kind component:  component: select (default) | view;  state: react (default) | mobx
               # kind mode:       mode: selector;  param: { … }

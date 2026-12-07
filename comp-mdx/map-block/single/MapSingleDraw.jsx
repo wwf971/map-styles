@@ -72,6 +72,36 @@ export function TileMapDraw({ map, selectedIdSet, offIdSet, onPress, boardRef, b
 						</button>
 					);
 				})}
+				{map.lineList ? (
+					<div className="tile-map-line-layer" aria-hidden="true">
+						<svg className="tile-map-line-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+							{map.lineList.map((line, index) => (
+								<path
+									key={index}
+									d={line.d}
+									fill="none"
+									stroke={line.color}
+									strokeLinecap={line.cap}
+									strokeLinejoin="round"
+									vectorEffect="non-scaling-stroke"
+									style={{ strokeWidth: `max(1px, calc(var(--tile-map-cell) * ${line.width}))`, strokeDasharray: line.dash ? line.dash.map((one) => `calc(var(--tile-map-cell) * ${one})`).join(' ') : undefined }}
+								/>
+							))}
+						</svg>
+						{map.markList.map((mark, index) => (
+							<span
+								key={index}
+								className={`tile-map-line-mark is-${mark.shape}`}
+								style={{ left: `${mark.at[0]}%`, top: `${mark.at[1]}%`, width: `calc(var(--tile-map-cell) * ${mark.size})`, height: `calc(var(--tile-map-cell) * ${mark.size})`, backgroundColor: mark.fill, borderColor: mark.stroke, borderWidth: `max(1px, calc(var(--tile-map-cell) * ${mark.strokeWidth}))` }}
+							/>
+						))}
+						{map.nameList.map((name, index) => (
+							<div key={index} className={`tile-map-note has-mark is-name is-${name.place} ${name.isDown ? 'is-down' : ''}`} style={{ left: `${name.at[0]}%`, top: `${name.at[1]}%`, ...name.style }}>
+								<span className="tile-map-note-text">{name.text}</span>
+							</div>
+						))}
+					</div>
+				) : null}
 				{map.noteList.map((note) => (
 					<div key={note.id} className={`tile-map-note is-${note.place} ${note.symbol ? 'has-mark' : ''}`} style={{ left: `${note.at[0]}%`, top: `${note.at[1]}%`, ...note.style }}>
 						{note.symbol ? (

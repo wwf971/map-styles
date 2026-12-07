@@ -109,6 +109,46 @@ param:
 
 In the editor above (the page in **Edit**, the map mode **Edit**), choose one of the two maps: the tree on the left shows the few components it is made of. Select a transform to see its copies outlined, change its count or its step in its properties (double-click), drag the line of a mirror or the point of a turn on the map, hide a group with its eye. **Array**, **Mirror** and **Rotate** in the head of the tree make a transform of what is selected.
 
+## Lines, and the look given from outside
+
+A **line** is no shape: it runs through key points of the grid, and some of them have names. The map below is the railways of central Tokyo, 37 lines and 332 stations, every railway a line and every station a named key point of it. **The map holds no color and no width.** It says what each line is (`classList`: `rail`, `metro`, `metro-ginza`) and where it runs; how it is drawn is said here, by this document, which names a **drawing** of the object ([map-block-line.md](../../doc/map-block-line.md), and the rule behind it: [a map is geometry, its look is given](../../doc/map-block.md#a-map-is-geometry-its-look-is-given)).
+
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: tokyo-rail
+  drawing: rail-line-color
+  interaction: display
+```
+
+The same map, with another drawing: the lines of Tokyo Metro and Toei in their colors, everything else faint. Nothing of the map was changed.
+
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: tokyo-rail
+  drawing: rail-subway
+  interaction: display
+```
+
+````markdown
+<!--renderComp=ObjectFrontend-->
+```yaml
+object: frontend:w65ikqwco79
+mode: view
+param:
+  map: tokyo-rail
+  drawing: rail-subway            # optional: a drawing of the object (kind drawing); absent, lines are drawn plainly
+  interaction: display
+```
+````
+
+In the editor above, choose *東京の鉄道路線図* and a drawing under **Drawn with**. The tool **Line** draws a line point after point; a key point of a selected line is dragged to another point of the grid, and named by its right-click.
+
 ## A new object
 
 **Frontend Object…** of the insert menu (in edit mode) makes a new object of the type *Block maps* in the doc page, or the **Frontend objects** tab of the settings. Its maps go to its partitions: `example` (tracked by git) and `playground` (kept out of git; the `.gitignore` of the repository needs `**/.doc-page/object-frontend/*/item/playground/`). The editor's **+ New map** makes a map at once, with a group and two blocks on it, in the partition shown.

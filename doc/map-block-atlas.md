@@ -20,6 +20,7 @@ The package holds maps ready to be used: places at more than one unit, and a uni
 | `cn-transit` | Block map examples | the provinces of China | a thematic map: styles, notes, marks, a legend ([Styles and notes](map-block-style.md)) | 38 blocks, 64 × 55 |
 | `shapes` | Block map examples | nothing: the kinds of shapes | rectangles, polygons along the grid lines and across them | 6 blocks, 2 groups, 14 × 10 |
 | `seat-train` | Block map examples | a train car by seat | `2+3`: two cars of 13 rows, drawn from two seats by arrays; the fixtures greyed out ([two seat maps](map-block-tree.md#two-seat-maps)) | 15 components drawing 140 blocks, 47 × 32 |
+| `tokyo-rail` | Block map examples | the railways of central Tokyo by station | `schematic`: every railway a line, every station a named key point; the 13 subway lines whole, JR and private lines cut at the edge. No look in the map: it is drawn by the drawings `rail-line-color`, `rail-operator`, `rail-subway` of the same object ([the railways of Tokyo](map-block-line.md#the-railways-of-tokyo)) | 37 lines, 332 stations, 4 groups, 94 × 70 |
 | `seat-theatre` | Block map examples | a theatre by seat | `fan`: three tiers turned to the stage about one point, drawn from three seats by arrays and turns; six boxes, three of them mirrored | 21 components drawing 156 blocks, 55 × 54 |
 
 The three maps of Japan by prefecture have the same blocks under the same ids and labels (`tokyo`, 東京) in the same six groups, so a selection means the same on each, and the selector of Japanese areas works on any of them (`param.map`). `cn-transit` is drawn after a slide made by hand, to show what a map may hold: it is an illustration of the format, not advice for a journey.
@@ -59,6 +60,8 @@ npx tsx script-data/map_block_seed.ts --server http://localhost:45187 --only sea
 npx tsx script-data/map_block_seed.ts --print jp-prefecture-square                one map's text, no page
 npx tsx script-data/map_block_seed.ts                                             what it would write, nothing written
 ```
+
+The railways of Tokyo are written in a file of their own, `script-data/tokyo_rail.ts` (where the stations that fix the shape lie, each line as its stations in order), with the drawings the demonstration gives the map; `npx tsx script-data/tokyo_rail.ts` checks it without writing. The seed script writes the map as an asset of kind `map` and the drawings as assets of kind `drawing`.
 
 A map the object has not is made; one whose text differs gets its next state; one that is the same is left alone, so the script run again changes nothing. A component the format would leave out (a shape that is none) stops the script, naming the map: what is written is what the table says. The maps the package had before (`jp-prefecture`, `jp-prefecture-wide`) keep their shapes, and only gain their `description` and `subject`.
 

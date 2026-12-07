@@ -28,6 +28,7 @@ The map mode **edit** changes the map: shapes are made, moved, resized and resha
  └────────────────┴─────────────────────────────────┴────────────────────────────┘
 ```
 
+- **Drawn with** (from the mode editor, where the object has drawings): how the map is drawn here, **Plain** or a drawing of the object. It changes nothing of the map: a map holds no look ([Drawings](map-block-line.md#drawings)).
 - **The bar of maps** (from the mode editor): the partition, the maps of it, **Component…** (the map shown as a React component in one file, [a map as one file](map-block-single.md)), a new map, the deletion of the one shown. A map with unsaved changes has a dot on its chip.
 - **The range of the grid**, the number fields around the map: its first and last column above, its first and last row on the left. Growing them adds cells around the map, shrinking them hides cells (the components stay where they are).
 
@@ -60,6 +61,7 @@ The reader's look at the map in the stage (`MapBlockStageView.ts`), in every mod
 | --- | --- |
 | **Select** | the ordinary edit mode: select, move, resize, reshape ([below](#gestures)) |
 | **Rectangle** | drag over cells: a new block covering them, selected |
+| **Line** | click grid points one after another: the key points of a new line. Double-click or Enter ends it, Backspace takes the last point back, Esc stops; the line is selected and the tool Select is back ([Lines](map-block-line.md#in-the-editor)) |
 | **Polygon** | click grid points one after another: the corners of a new block. Hold Shift for a segment that is horizontal or vertical. Click the first point again, double-click, or press Enter to close it; Backspace takes the last point back; Esc stops |
 | **Note** | click the map: a note there, its words open to be typed at once. One click makes one note, and the tool Select is back ([Notes](map-block-style.md#notes)) |
 
@@ -87,6 +89,8 @@ With the tool Select:
 | a component | right-click | its menu |
 | a copy drawn by a transform | click · double-click · right-click | selects the transform · its properties · its menu. A copy is not moved: its source is, and every copy follows |
 | the line of a selected mirror, the point of a selected turn | drag | to another grid line or point, by halves of a cell |
+| a line | click · drag · double-click · right-click | selects it and shows its key points · moves it as a whole · its properties · its menu |
+| a key point of the selected line | drag · double-click · right-click | moves it to another point of the grid · removes it · names it, places its name, removes it |
 | the empty grid | right-click | **New block here**, **New group here**, **New note here** |
 | a note | click | selects it (a note and a block are never selected together) |
 | a note | drag | moves it, by quarters of a cell |

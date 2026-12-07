@@ -20,6 +20,8 @@ A map of shapes says where things are. A map that says something about them (whi
                   isLegendShown: the legend under the map
 ```
 
+**Styles are in the map, and were so before the package's first rule** ([A map is geometry, its look is given](map-block.md#a-map-is-geometry-its-look-is-given)): they are kept, and the maps holding them draw as they did. What looks a map is given from outside are **drawings**, by class ([Drawings](map-block-line.md#drawings)): a rule of a drawing about a class of blocks (`block: { fill, border, … }`, the values of a style) goes over the style a block names. A new look is a rule of a drawing, not a new key of a map.
+
 ## Lengths are in cells
 
 Every length of a style, of a note and of the labels is a number of **cells**: the width of one cell of the map is 1. A border of `0.1` is a tenth of a cell, a text of `0.5` half a cell high. So a map looks the same at any size it is drawn at, on a card 300px wide as in a window 1200px wide, and an author thinks in the unit the map is made of.

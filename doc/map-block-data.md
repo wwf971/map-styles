@@ -40,11 +40,12 @@ A component:
 | key | what |
 | --- | --- |
 | `id` | unique in the map; what a selection names. A component made in the editor gets random letters and digits; the maps of the package keep the ids they had (`tokyo`, `group-kanto`) |
-| `kind` | `block` (what is selected), `group` (holds components) or `transform` (draws a component again: [its own keys](#a-transform)) |
+| `kind` | `block` (what is selected), `group` (holds components), `transform` (draws a component again: [its own keys](#a-transform)) or `line` (runs through key points: [its own keys](#a-line)) |
 | `label` | the text drawn in the shape; of a block, it may name the counters of the transforms that draw it (`{row}{seat}`) |
 | `shape` | a rectangle or a polygon ([Shapes](#shapes)). A block has one; a group may have one, the block carrying its name (without it the group is not drawn itself: it only holds); a transform has none |
 | `childIdList` | of a group: what it holds, blocks, groups and transforms, in the order of its rows in the tree. A component is held by one group at most, and no group holds itself through others |
 | `isHidden` | optional, `true`: not drawn, and nothing it holds or is copied from it |
+| `classList` | of a block and a line, optional: what it is, in words of whoever uses the map (`jr`, `park`). A drawing goes by them ([Drawings](map-block-line.md#drawings)); the map reads nothing into them |
 | `color` | of a group: the color of its blocks (`#rrggbb` or `#rrggbbaa`); absent, a color of the palette by the order of the groups |
 | `styleId` | of a block, optional: the style it is drawn in, over the color of its group. A block naming a style the map has not is read without it |
 | `labelDirection` | of a block, optional: `vertical`, its label written downward |
@@ -71,6 +72,21 @@ A component:
 | `counter` | optional: `{ name, start, step }` or `{ name, list }`, a value in each copy that labels may use |
 
 Reading keeps a transform whole: every value its type has, with a default where one is missing, and none of another type. The design is in [The tree and transforms](map-block-tree.md).
+
+### A line
+
+```json
+{ "id": "metro-ginza", "kind": "line", "label": "銀座線", "pointList": [[46, 38, "渋谷"], [46, 41], [44, 43, "表参道", "above"]], "classList": ["rail", "metro", "metro-ginza"] }
+```
+
+| key | what |
+| --- | --- |
+| `pointList` | its key points in order, two at least, each a point of the grid: `[row, col]`, `[row, col, name]`, or `[row, col, name, place]` (where the name stands, as a note's `place`; `right` is not written) |
+| `isClosed` | optional, `true`: a loop |
+
+A line has no shape and says nothing of how it is drawn. Reading puts every key point on a point of the grid (whole lines) and makes of the same point twice in a row one. The design is in [Lines and drawings](map-block-line.md).
+
+**No component says how it looks, but for what was there before the rule** ([A map is geometry, its look is given](map-block.md#a-map-is-geometry-its-look-is-given)): a block's `styleId` and a group's `color` are kept; nothing is added to them.
 
 ## The subject of a map
 

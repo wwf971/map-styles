@@ -27,6 +27,7 @@ import {
   type MapBlockComp,
   type MapBlockData,
   type MapBlockGroup,
+  type MapBlockLine,
   type MapBlockNote,
   type MapBlockNoteSymbol,
   type MapBlockShape,
@@ -34,6 +35,7 @@ import {
   type MapBlockTransform,
 } from './MapBlockData'
 import { polygonLabelPointGet } from './MapBlockGeom'
+import { drawingBlockStyleGet, mapBlockLineDrawBuild, type MapBlockDrawing } from './MapBlockDrawing'
 import { mapBlockWord } from './map-block-word'
 import './MapBlock.css'
 
@@ -41,6 +43,10 @@ import './MapBlock.css'
 // by mode, what the pointer does on them. It holds no state of its own beyond a gesture in
 // progress: everything it draws comes from data and config (the store), and everything the
 // pointer does goes out as an event (MapBlockStoreEvent.ts).
+//
+// How a line is drawn, and what a rule says of a block, comes from the drawing it is given
+// (config.drawing, MapBlockDrawing.ts): the map says what its objects are and where they lie, and
+// whoever shows it says how they look. Without a drawing a line is drawn plainly.
 //
 // The data it is given is the map as drawn (store.dataDrawn, MapBlockResolve.ts): blocks and
 // groups only. A block drawn by a transform says so (drawn): in the edit mode a click on it selects
@@ -151,6 +157,10 @@ export type MapBlockRenderConfig = {
   editRelatedIds?: Set<string>
   editTransform?: MapBlockTransform | null
   isBindPicking?: boolean
+  // how the objects of the map are drawn, given by whoever shows it; absent, plainly
+  drawing?: MapBlockDrawing | null
+  // the line being made with the tool Line: its points so far, and the point under the pointer
+  editLineDraw?: { pointList: GridPoint[]; pointerPoint: GridPoint | null }
 }
 
 type MapBlockRenderProps = {
@@ -165,6 +175,8 @@ type MapBlockRenderProps = {
   onVertexContextMenu?: (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => void
   // a right click on a note in the edit mode
   onNoteContextMenu?: (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => void
+  // a right click on a key point of the selected line in the edit mode
+  onLinePointContextMenu?: (line: MapBlockLine, index: number, event: ReactMouseEvent<HTMLElement>) => void
 }
 
 const groupColorByIndex = ['teal', 'yellow', 'coral', 'pink', 'violet', 'indigo'] as const
@@ -175,7 +187,7 @@ const selectMoveEmpty = {
   isDropValid: true,
 }
 
-export const MapBlockRender = observer(({ data, config, onEvent, onComponentContextMenu, onComponentDoubleClick, onMapContextMenu, onVertexContextMenu, onNoteContextMenu }: MapBlockRenderProps) => {
+export const MapBlockRender = observer(({ data, config, onEvent, onComponentContextMenu, onComponentDoubleClick, onMapContextMenu, onVertexContextMenu, onNoteContextMenu, onLinePointContextMenu }: MapBlockRenderProps) => {
   const mapRef = useRef<HTMLDivElement | null>(null)
   const suppressNextMapClickRef = useRef(false)
   const suppressMapClickUntilRef = useRef(0)
@@ -191,6 +203,8 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     ? data.compList.find((component) => component.id === config.editSelectedComponentId) ?? null
     : null
   const [transformDrag, setTransformDrag] = useState<{ transformId: string; at?: number; center?: GridPoint } | null>(null)
+  // a line being moved, or one of its key points being moved or put in: where it would go
+  const [lineDrag, setLineDrag] = useState<{ lineId: string; rowDelta?: number; colDelta?: number; index?: number; isInsert?: boolean; point?: GridPoint } | null>(null)
   const groupIdByBlockId = useMemo(() => buildGroupIdByBlockId(groups), [groups])
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
   const colorClassByGroupId = useMemo(() => buildColorClassByGroupId(groups), [groups])
@@ -214,7 +228,10 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   const labelSize = Number(config.labelSize) > 0 ? Number(config.labelSize) : data.view.labelSize
   // lengths in cells are drawn in units of the map's own width (MapBlock.css: --map-block-cell),
   // which needs the map to be a container: only a map that has such lengths is made one
-  const isCellScaled = Boolean(labelSize) || styleList.length > 0 || noteList.length > 0
+  // the lines of the map, ready to draw: their strokes, the marks and the names of their named points
+  const lineList = data.compList.filter((component): component is MapBlockLine => component.kind === 'line')
+  const lineDraw = lineList.length > 0 ? mapBlockLineDrawBuild(data, config.drawing) : null
+  const isCellScaled = Boolean(labelSize) || styleList.length > 0 || noteList.length > 0 || lineList.length > 0 || Boolean(config.drawing)
   const editNote = config.editNote
   const legendStyleList = config.isLegendHidden !== true && data.view.isLegendShown === true ? styleList.filter((style) => style.label) : []
 
@@ -554,6 +571,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     event.stopPropagation()
     if (editTool === 'rect') onEvent('beginRectCreateDrag', pointerGridPoint)
     if (editTool === 'polygon') onEvent('addPolygonDrawPoint', { ...pointerGridPoint, isAxisLocked: event.shiftKey })
+    if (editTool === 'line') onEvent('addLineDrawPoint', pointerGridPoint)
     if (editTool === 'note') {
       suppressNextComponentClick()
       suppressNextMapClick()
@@ -724,13 +742,16 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   }
 
   const handleMapPointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!isEditMode || editTool !== 'polygon') return
+    if (!isEditMode || (editTool !== 'polygon' && editTool !== 'line')) return
     const pointerGridPoint = getGridPointFromPointer(event)
-    if (pointerGridPoint) onEvent('movePolygonDrawPointer', { ...pointerGridPoint, isAxisLocked: event.shiftKey })
+    if (!pointerGridPoint) return
+    if (editTool === 'line') onEvent('moveLineDrawPointer', pointerGridPoint)
+    else onEvent('movePolygonDrawPointer', { ...pointerGridPoint, isAxisLocked: event.shiftKey })
   }
 
   const handleMapDoubleClick = () => {
     if (isEditMode && editTool === 'polygon') onEvent('commitPolygonDraw', {})
+    if (isEditMode && editTool === 'line') onEvent('commitLineDraw', {})
   }
 
   const handleMapContextMenu = (event: ReactMouseEvent<HTMLDivElement>) => {
@@ -970,6 +991,232 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     return <div className="map-block-rect-create-ghost" style={{ top: `${top}%`, left: `${left}%`, width: `${width}%`, height: `${height}%` }} aria-hidden />
   }
 
+  // ---------- lines (doc/map-block-line.md) ----------
+
+  const svgViewBox = `${data.grid.colStart} ${data.grid.rowStart} ${colCount} ${rowCount}`
+  const cellLength = (cells: number) => `calc(var(--map-block-cell) * ${cells})`
+
+  // the lines as their drawing draws them: strokes one over the other, a mark on every named
+  // point, its name beside it. read or selected in, a line takes no pointer
+  const renderLineLayer = () => {
+    if (!lineDraw) return null
+    return (
+      <div className="map-block-line-layer" aria-hidden>
+        <svg className="map-block-line-svg" viewBox={svgViewBox} preserveAspectRatio="none">
+          {lineDraw.strokeList.map((stroke, index) => (
+            <path
+              key={`${stroke.lineId}:${index}`}
+              d={`M${stroke.pointList.map(([row, col]) => `${col} ${row}`).join('L')}${stroke.isClosed ? 'Z' : ''}`}
+              fill="none"
+              stroke={stroke.color}
+              strokeLinecap={stroke.cap}
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+              style={{ strokeWidth: `max(1px, ${cellLength(stroke.width)})`, strokeDasharray: stroke.dash ? stroke.dash.map(cellLength).join(' ') : undefined }}
+            />
+          ))}
+        </svg>
+        {lineDraw.markList.map((mark) => {
+          const { top, left } = getPointPosition(mark.at)
+          return (
+            <span
+              key={mark.key}
+              className={`map-block-line-mark is-${mark.shape}`}
+              style={{ top: `${top}%`, left: `${left}%`, width: cellLength(mark.size), height: cellLength(mark.size), backgroundColor: mark.fill, borderColor: mark.stroke, borderWidth: `max(1px, ${cellLength(mark.strokeWidth)})` }}
+            />
+          )
+        })}
+        {lineDraw.textList.map((text) => {
+          const { top, left } = getPointPosition(text.at)
+          const style = { top: `${top}%`, left: `${left}%`, color: text.color, '--map-block-note-size': text.size, '--map-block-note-symbol-size': text.gap * 2, ...(text.halo ? { '--map-block-line-halo': text.halo } : {}) } as CSSProperties
+          return (
+            <div key={text.key} className={`map-block-note has-symbol map-block-line-name is-place-${text.place} ${text.isBold ? 'is-bold' : ''} ${text.isDown ? 'is-down' : ''} ${text.halo ? 'has-halo' : ''}`} style={style}>
+              <span className="map-block-note-text">{text.text}</span>
+            </div>
+          )
+        })}
+      </div>
+    )
+  }
+
+  // a gesture on a line or on one of its key points: where it would go follows the pointer, and
+  // the change is sent once, when it is let go
+  const lineGestureRun = (event: ReactPointerEvent<Element>, track: (point: { pointerGridRow: number; pointerGridCol: number }, start: { pointerGridRow: number; pointerGridCol: number }) => NonNullable<typeof lineDrag>, commit: (value: NonNullable<typeof lineDrag>) => void) => {
+    const start = getGridPointFromPointer(event)
+    if (!start) return
+    const pointerId = event.pointerId
+    const startClientX = event.clientX
+    const startClientY = event.clientY
+    let valueLast: NonNullable<typeof lineDrag> | null = null
+    const cleanup = () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerCancel)
+      setLineDrag(null)
+    }
+    function handlePointerMove(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      if (!valueLast && Math.hypot(pointerEvent.clientX - startClientX, pointerEvent.clientY - startClientY) < selectGestureDragThresholdPx) return
+      pointerEvent.preventDefault()
+      const point = getGridPointFromPointer(pointerEvent)
+      if (!point) return
+      valueLast = track(point, start!)
+      setLineDrag(valueLast)
+    }
+    function handlePointerUp(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId !== pointerId) return
+      if (valueLast) {
+        suppressNextMapClick()
+        commit(valueLast)
+      }
+      cleanup()
+    }
+    function handlePointerCancel(pointerEvent: PointerEvent) {
+      if (pointerEvent.pointerId === pointerId) cleanup()
+    }
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerCancel)
+  }
+
+  // a press on a line in the edit mode: it is selected, and moved as a whole once the pointer moves
+  const beginLinePointer = (line: MapBlockLine, event: ReactPointerEvent<Element>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    onEvent('selectEditComponent', { componentId: line.id, operation: getSelectionOperationFromEvent(event) })
+    if (config.isBindPicking || event.shiftKey || event.ctrlKey || event.metaKey) return
+    lineGestureRun(
+      event,
+      (point, start) => ({ lineId: line.id, rowDelta: Math.round(point.pointerGridRow - start.pointerGridRow), colDelta: Math.round(point.pointerGridCol - start.pointerGridCol) }),
+      (value) => onEvent('moveLine', { componentId: line.id, rowDelta: value.rowDelta, colDelta: value.colDelta }),
+    )
+  }
+
+  // a press on a key point of the selected line (moved), or on the middle of a segment (a new key point there)
+  const beginLinePointDrag = (line: MapBlockLine, index: number, isInsert: boolean, event: ReactPointerEvent<Element>) => {
+    if (event.button !== 0) return
+    event.preventDefault()
+    event.stopPropagation()
+    lineGestureRun(
+      event,
+      (point) => ({ lineId: line.id, index, isInsert, point: [Math.round(point.pointerGridRow), Math.round(point.pointerGridCol)] }),
+      (value) => onEvent(isInsert ? 'insertLinePoint' : 'setLinePoint', { componentId: line.id, index, pointerGridRow: value.point![0], pointerGridCol: value.point![1] }),
+    )
+  }
+
+  // the points of a line as the gesture in progress would leave them
+  const linePointListShown = (line: MapBlockLine): GridPoint[] => {
+    const pointList = line.pointList.map((point) => [point[0], point[1]] as GridPoint)
+    if (lineDrag?.lineId !== line.id) return pointList
+    if (lineDrag.point && lineDrag.index !== undefined) {
+      if (lineDrag.isInsert) pointList.splice(lineDrag.index, 0, lineDrag.point)
+      else pointList[lineDrag.index] = lineDrag.point
+      return pointList
+    }
+    return pointList.map(([row, col]) => [row + (lineDrag.rowDelta ?? 0), col + (lineDrag.colDelta ?? 0)])
+  }
+
+  // the edit mode: every line is taken by a band along it, wider than it is drawn; the selected
+  // one shows its key points (a named one filled), each dragged to another point of the grid, and
+  // between two of them the handle that puts a new one in
+  const renderLineEditLayer = () => {
+    if (!isEditMode || !isEditToolSelect || lineList.length === 0) return null
+    const lineSelected = selectedEditComp?.kind === 'line' ? selectedEditComp : null
+    const pointListSelected = lineSelected ? linePointListShown(lineSelected) : []
+    const isDragged = lineSelected !== null && lineDrag?.lineId === lineSelected.id
+    return (
+      <div className="map-block-line-edit">
+        <svg className="map-block-line-svg" viewBox={svgViewBox} preserveAspectRatio="none">
+          {lineList.map((line) => {
+            const Shape = line.isClosed ? 'polygon' : 'polyline'
+            return (
+              <Shape
+                key={line.id}
+                className="map-block-line-hit"
+                points={svgPointsText(line.pointList.map((point) => [point[0], point[1]] as GridPoint))}
+                vectorEffect="non-scaling-stroke"
+                onPointerDown={(event) => beginLinePointer(line, event)}
+                onClick={(event) => event.stopPropagation()}
+                onDoubleClick={(event) => {
+                  event.stopPropagation()
+                  onComponentDoubleClick(line, event as unknown as ReactMouseEvent<HTMLButtonElement>)
+                }}
+                onContextMenu={(event) => onComponentContextMenu(line, event as unknown as ReactMouseEvent<HTMLButtonElement>)}
+              >
+                <title>{line.label}</title>
+              </Shape>
+            )
+          })}
+          {lineSelected ? (() => {
+            const Shape = lineSelected.isClosed ? 'polygon' : 'polyline'
+            return <Shape className={`map-block-line-selected ${isDragged ? 'is-dragged' : ''}`} points={svgPointsText(pointListSelected)} vectorEffect="non-scaling-stroke" />
+          })() : null}
+        </svg>
+        {lineSelected && !isDragged ? lineSelected.pointList.slice(0, lineSelected.isClosed ? undefined : -1).map((point, index) => {
+          const pointNext = lineSelected.pointList[(index + 1) % lineSelected.pointList.length]
+          const { top, left } = getPointPosition([(point[0] + pointNext[0]) / 2, (point[1] + pointNext[1]) / 2])
+          return (
+            <span
+              key={`middle-${index}`}
+              className="map-block-polygon-midpoint-handle"
+              style={{ top: `${top}%`, left: `${left}%` }}
+              title={mapBlockWord('Drag to put a key point here')}
+              onPointerDown={(event) => beginLinePointDrag(lineSelected, index + 1, true, event)}
+            />
+          )
+        }) : null}
+        {lineSelected ? lineSelected.pointList.map((point, index) => {
+          const isThisDragged = isDragged && lineDrag?.index === index && !lineDrag.isInsert
+          const { top, left } = getPointPosition(isThisDragged && lineDrag?.point ? lineDrag.point : isDragged && lineDrag?.rowDelta !== undefined ? [point[0] + lineDrag.rowDelta, point[1] + (lineDrag.colDelta ?? 0)] : [point[0], point[1]])
+          return (
+            <span
+              key={`point-${index}`}
+              className={`map-block-polygon-vertex-handle map-block-line-point-handle ${point[2] ? 'is-named' : ''} ${isThisDragged ? 'is-dragged' : ''}`}
+              style={{ top: `${top}%`, left: `${left}%` }}
+              title={point[2] ? mapBlockWord('{name}: drag to move, right-click for its name', { name: point[2] }) : mapBlockWord('Drag to move the key point; right-click to name it; double-click to remove it')}
+              onPointerDown={(event) => beginLinePointDrag(lineSelected, index, false, event)}
+              onClick={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => {
+                event.preventDefault()
+                event.stopPropagation()
+                onEvent('removeLinePoint', { componentId: lineSelected.id, index })
+              }}
+              onContextMenu={(event) => {
+                if (!onLinePointContextMenu) return
+                event.preventDefault()
+                event.stopPropagation()
+                onLinePointContextMenu(lineSelected, index, event)
+              }}
+            />
+          )
+        }) : null}
+      </div>
+    )
+  }
+
+  // the line being made (tool line): its points so far, and the segment following the pointer
+  const renderLineDraw = () => {
+    const draw = config.editLineDraw
+    if (!isEditMode || editTool !== 'line' || !draw) return null
+    const pointListShown = draw.pointerPoint && draw.pointList.length > 0 ? [...draw.pointList, draw.pointerPoint] : draw.pointList
+    return (
+      <div className="map-block-polygon-draw" aria-hidden>
+        <svg className="map-block-polygon-edit-svg" viewBox={svgViewBox} preserveAspectRatio="none">
+          <polyline className="map-block-polygon-draw-line" points={svgPointsText(pointListShown)} vectorEffect="non-scaling-stroke" />
+        </svg>
+        {draw.pointList.map((point, index) => {
+          const { top, left } = getPointPosition(point)
+          return <span key={index} className={`map-block-polygon-draw-point ${index === 0 ? 'is-first' : ''}`} style={{ top: `${top}%`, left: `${left}%` }} />
+        })}
+        {draw.pointerPoint ? (() => {
+          const { top, left } = getPointPosition(draw.pointerPoint)
+          return <span className="map-block-polygon-draw-pointer" style={{ top: `${top}%`, left: `${left}%` }} />
+        })() : null}
+      </div>
+    )
+  }
+
   // the transform selected in the edit mode: the line of a mirror, the point of a turn, each
   // dragged to another grid line or point (by halves of a cell). while it is dragged only the
   // line or the point follows the pointer; the copies follow when it is let go
@@ -1115,10 +1362,10 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     contextMenu: (component, event) => itemHandlerLatestRef.current.onComponentContextMenu(component, event),
     doubleClick: (component, event) => {
       const latest = itemHandlerLatestRef.current
-      if (latest.isEditMode && latest.editTool === 'polygon') {
+      if (latest.isEditMode && (latest.editTool === 'polygon' || latest.editTool === 'line')) {
         event.preventDefault()
         event.stopPropagation()
-        latest.onEvent('commitPolygonDraw', {})
+        latest.onEvent(latest.editTool === 'line' ? 'commitLineDraw' : 'commitPolygonDraw', {})
         return
       }
       if (latest.isEditMode && latest.editTool !== 'select') return
@@ -1167,7 +1414,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
                 grid={gridFrame}
                 colorClassName={groupId ? colorClassByGroupId.get(groupId) ?? '' : ''}
                 colorValue={typeof group?.color === 'string' ? group.color : undefined}
-                blockStyle={component.kind === 'block' && component.styleId ? styleById.get(component.styleId) ?? null : null}
+                blockStyle={component.kind === 'block' ? drawingBlockStyleGet(config.drawing, component, component.styleId ? styleById.get(component.styleId) ?? null : null) : null}
                 isSelectedDirect={component.kind === 'block' && config.selectedBlockIds.has(component.id)}
                 isSelectedFinal={component.kind === 'block' ? config.selectedBlockIdsFinal.has(component.id) : config.selectedGroupIds.has(component.id)}
                 isDisabled={config.disabledComponentIds?.has(component.id) === true}
@@ -1180,7 +1427,9 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
               />
             )
           })}
+          {renderLineLayer()}
           {renderNoteLayer()}
+          {renderLineEditLayer()}
           {renderMoveGhost()}
           {renderMultiMoveBoundingBox()}
           {renderMultiSelectionRectangle()}
@@ -1189,6 +1438,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
           {renderTransformOverlay()}
           {renderDragIndicator()}
           {renderPolygonDraw()}
+          {renderLineDraw()}
         </div>
       </div>
       {renderLegend()}

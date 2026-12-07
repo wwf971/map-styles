@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { makeAutoObservable } from 'mobx';
 import { observer } from 'mobx-react-lite';
 import { MapBlockSelect } from './MapBlockSelect.jsx';
-import { mapBlockAssetListGet, mapBlockAssetRead } from './MapBlockObject.js';
+import { mapBlockAssetListGet, mapBlockAssetRead, mapBlockDrawingRead } from './MapBlockObject.js';
 import { mapBlockDataDrawnGet } from './MapBlockResolve';
 
 // The mode "view" of a frontend object holding block maps: one map in the flow of the document,
@@ -35,6 +35,8 @@ export const MapBlockObjectView = observer(function MapBlockObjectView({ data = 
 	if (read.status === 'error') return <p className="doc-error">{`The map ${mapAsset.name || mapAsset.key} cannot be read: ${read.message}`}</p>;
 	if (read.status !== 'done') return <p className="map-block-map-bar-note">Reading the map…</p>;
 	const isSelect = param.interaction !== 'display';
+	// how the objects of the map are drawn: a drawing of the object, named by the document placing the map
+	const drawing = mapBlockDrawingRead(service, param.drawing).data;
 	// the blocks as drawn: a block selected may be a copy drawn by a transform (MapBlockResolve.ts)
 	const blockById = new Map(mapBlockDataDrawnGet(read.data).compList.map((component) => [component.id, component]));
 	const labelList = store.blockSelectedIdList.map((blockId) => blockById.get(blockId)?.label).filter(Boolean);
@@ -42,7 +44,7 @@ export const MapBlockObjectView = observer(function MapBlockObjectView({ data = 
 		<div className="map-block-object-view not-prose">
 			<MapBlockSelect
 				data={{ mapData: read.data, blockSelectedIdList: store.blockSelectedIdList }}
-				config={{ mode: isSelect ? 'select' : 'display', mapWidthMax: read.data.view.mapWidthMax }}
+				config={{ mode: isSelect ? 'select' : 'display', mapWidthMax: read.data.view.mapWidthMax, drawing }}
 				onEvent={(eventType, eventData) => {
 					if (eventType === 'blockIdListSet') store.blockSelectedIdListSet(eventData.blockIdList);
 				}}

@@ -107,6 +107,23 @@ import {
   type TreeDrop,
 } from './MapBlockStoreTree'
 import {
+  compClassListSet as compClassListSetAction,
+  lineClosedSet as lineClosedSetAction,
+  lineDensityIsHalvable,
+  lineDensityScale,
+  lineDrawCancel as lineDrawCancelAction,
+  lineDrawCommit as lineDrawCommitAction,
+  lineDrawPointAdd as lineDrawPointAddAction,
+  lineDrawPointRemoveLast as lineDrawPointRemoveLastAction,
+  lineDrawPointerMove as lineDrawPointerMoveAction,
+  lineMove as lineMoveAction,
+  linePointInsert as linePointInsertAction,
+  linePointNameSet as linePointNameSetAction,
+  linePointPlaceSet as linePointPlaceSetAction,
+  linePointRemove as linePointRemoveAction,
+  linePointSet as linePointSetAction,
+} from './MapBlockStoreLine'
+import {
   mapBlockResolve,
   treeAncestorIdListGet,
   treeBindProblemGet,
@@ -174,7 +191,7 @@ export type EditSelectionMode = 'single' | 'multi'
 export type EditMultiSelectIncludeMode = 'partial' | 'full'
 export type RectEdge = 'left' | 'right' | 'top' | 'bottom'
 export type EditDragType = 'resize' | 'move' | 'vertex' | 'segment'
-export type EditTool = 'select' | 'rect' | 'polygon' | 'note'
+export type EditTool = 'select' | 'rect' | 'polygon' | 'line' | 'note'
 export type SelectionOperation = 'replace' | 'add' | 'toggle'
 export type SelectionSpatialIndexMode = 'linear' | 'rbush'
 export type GridDisplayRangeKey = 'rowStart' | 'rowEnd' | 'colStart' | 'colEnd'
@@ -265,6 +282,15 @@ export type MapBlockEventType =
   | 'cancelNoteTextEdit'
   | 'setTransformValue'
   | 'bindPickTake'
+  | 'addLineDrawPoint'
+  | 'moveLineDrawPointer'
+  | 'removeLineDrawPointLast'
+  | 'commitLineDraw'
+  | 'cancelLineDraw'
+  | 'setLinePoint'
+  | 'insertLinePoint'
+  | 'removeLinePoint'
+  | 'moveLine'
 
 export type MapBlockEventData = Record<string, unknown>
 
@@ -350,6 +376,11 @@ export class MapBlockStore {
           pointList: [] as GridPoint[],
           pointerPoint: null as GridPoint | null,
           problem: '',
+        },
+        // a new line, its key points clicked one by one (tool line, MapBlockStoreLine.ts)
+        lineDraw: {
+          pointList: [] as GridPoint[],
+          pointerPoint: null as GridPoint | null,
         },
         // the notes of the map (MapBlockStoreLook.ts): the one selected, the one whose words are
         // being typed in place, the one being dragged
@@ -628,6 +659,7 @@ export class MapBlockStore {
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
     const titleText = !component ? mapBlockWord('Block Properties')
       : component.kind === 'group' ? mapBlockWord('{name} · Group', { name: component.label })
+        : component.kind === 'line' ? mapBlockWord('{name} · Line', { name: component.label })
         : component.kind === 'transform' ? mapBlockWord('{name} · {type}', { name: component.label, type: mapBlockWord(transformTypeLabelById[component.type]) })
           : mapBlockWord('{name} · Properties', { name: component.label })
     return {
@@ -650,6 +682,25 @@ export class MapBlockStore {
     return {
       levelTopSelectedId: 'basic',
       levelTopList: [{ id: 'basic', label: mapBlockWord('Basic'), children: ['label', 'color', 'isDrawn', 'isShown'].map((id) => ({ id, type: 'property' })) }],
+      propertyById,
+    }
+  }
+
+  // the properties of a line: its name, what it is (the classes a drawing goes by), whether it
+  // is a loop. how it is drawn is no property of it
+  get linePropEditorData() {
+    const line = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
+    if (line?.kind !== 'line') return null
+    const propertyById: Record<string, Record<string, unknown>> = {
+      label: { id: 'label', label: mapBlockWord('Label'), valueType: 'text', value: line.label },
+      classList: { id: 'classList', label: mapBlockWord('Classes'), valueType: 'text', value: (line.classList ?? []).join(' ') },
+      isClosed: { id: 'isClosed', label: mapBlockWord('A loop'), valueType: 'bool', value: line.isClosed === true },
+      isShown: { id: 'isShown', label: mapBlockWord('Shown'), valueType: 'bool', value: line.isHidden !== true },
+      pointCount: { id: 'pointCount', label: mapBlockWord('Key points'), valueType: 'text', value: mapBlockWord('{count}, {named} of them named', { count: line.pointList.length, named: line.pointList.filter((point) => point[2]).length }), isReadOnly: true },
+    }
+    return {
+      levelTopSelectedId: 'basic',
+      levelTopList: [{ id: 'basic', label: mapBlockWord('Basic'), children: ['label', 'classList', 'isClosed', 'pointCount', 'isShown'].map((id) => ({ id, type: 'property' })) }],
       propertyById,
     }
   }
@@ -763,6 +814,7 @@ export class MapBlockStore {
     const component = this.editPropEditorState.componentId ? this.componentById.get(this.editPropEditorState.componentId) : null
     if (component?.kind === 'group') return this.groupPropEditorData
     if (component?.kind === 'transform') return this.transformPropEditorData
+    if (component?.kind === 'line') return this.linePropEditorData
     if (!component || component.kind !== 'block') return null
 
     const groupOfBlock = this.componentById.get(this.tree.parentIdById.get(component.id) ?? '')
@@ -793,6 +845,8 @@ export class MapBlockStore {
           ...this.styleList.map((style) => ({ id: style.id, label: style.label || style.id })),
         ],
       },
+      // what the block is, in words a drawing goes by (MapBlockDrawing.ts)
+      classList: { id: 'classList', label: mapBlockWord('Classes'), valueType: 'text', value: (component.classList ?? []).join(' ') },
       labelDirection: {
         id: 'labelDirection',
         label: mapBlockWord('Written'),
@@ -833,6 +887,7 @@ export class MapBlockStore {
             { id: 'color', type: 'property' },
             { id: 'group', type: 'property' },
             ...(this.styleList.length > 0 ? [{ id: 'style', type: 'property' as const }] : []),
+            { id: 'classList', type: 'property' },
           ],
         },
         {
@@ -1095,6 +1150,7 @@ export class MapBlockStore {
     cancelPolygonDrawAction(this)
     cancelRectCreateDragAction(this)
     cancelPolygonPointDragAction(this)
+    lineDrawCancelAction(this)
     noteDragClearAction(this)
     noteTextEditCancelAction(this)
     this.treeState.bindPick = null
@@ -1318,6 +1374,10 @@ export class MapBlockStore {
           transformDensityScale(component, 2)
           continue
         }
+        if (component.kind === 'line') {
+          lineDensityScale(component, 2)
+          continue
+        }
         // a group that only holds has no shape
         if (!component.shape) continue
         component.shape = shapeDensityDouble(component.shape)
@@ -1331,6 +1391,7 @@ export class MapBlockStore {
   // the shapes that halving would change, since they do not lie on the coarser lines
   get densityHalveChangedComponents() {
     return this.data.compList.filter((component) => {
+      if (component.kind === 'line') return !lineDensityIsHalvable(component)
       const shape = compShapeGet(component)
       return shape !== null && !shapeDensityIsHalvable(shape)
     })
@@ -1365,6 +1426,10 @@ export class MapBlockStore {
       for (const component of this.data.compList) {
         if (component.kind === 'transform') {
           transformDensityScale(component, 0.5)
+          continue
+        }
+        if (component.kind === 'line') {
+          lineDensityScale(component, 0.5)
           continue
         }
         if (!component.shape) continue
@@ -1820,6 +1885,8 @@ export class MapBlockStore {
   setComponentPropEditorValue(componentId: string, propertyPath: string, valueNext: unknown) {
     if (propertyPath === 'label') return this.renameComponent(componentId, String(valueNext))
     if (propertyPath === 'isShown') return this.setComponentHidden(componentId, !valueNext)
+    if (propertyPath === 'classList') return compClassListSetAction(this, componentId, String(valueNext ?? ''))
+    if (propertyPath === 'isClosed') return lineClosedSetAction(this, componentId, Boolean(valueNext))
     if (propertyPath === 'isDrawn') return groupDrawnSetAction(this, componentId, Boolean(valueNext))
     if (this.componentById.get(componentId)?.kind === 'transform') return this.setTransformValue(componentId, propertyPath, valueNext)
     if (propertyPath === 'color') return this.setComponentColor(componentId, String(valueNext))
@@ -1959,6 +2026,60 @@ export class MapBlockStore {
       this.selectEditComponent(pick.transformId)
     }
     return result
+  }
+
+  // ---------- lines (MapBlockStoreLine.ts, doc/map-block-line.md) ----------
+
+  addLineDrawPoint(pointerGridRow: number, pointerGridCol: number) {
+    return lineDrawPointAddAction(this, pointerGridRow, pointerGridCol)
+  }
+
+  moveLineDrawPointer(pointerGridRow: number, pointerGridCol: number) {
+    lineDrawPointerMoveAction(this, pointerGridRow, pointerGridCol)
+  }
+
+  removeLineDrawPointLast() {
+    lineDrawPointRemoveLastAction(this)
+  }
+
+  commitLineDraw() {
+    const result = lineDrawCommitAction(this)
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    return result
+  }
+
+  cancelLineDraw() {
+    lineDrawCancelAction(this)
+  }
+
+  // a change of a line asked for on the map or in a menu; why it was refused is said under the map
+  private lineChange(result: { code: number; message?: string }) {
+    this.editState.message = result.code === 0 ? '' : result.message ?? ''
+    return result
+  }
+
+  setLinePoint(lineId: string, index: number, pointerGridRow: number, pointerGridCol: number) {
+    return this.lineChange(linePointSetAction(this, lineId, index, pointerGridRow, pointerGridCol))
+  }
+
+  insertLinePoint(lineId: string, index: number, pointerGridRow: number, pointerGridCol: number) {
+    return this.lineChange(linePointInsertAction(this, lineId, index, pointerGridRow, pointerGridCol))
+  }
+
+  removeLinePoint(lineId: string, index: number) {
+    return this.lineChange(linePointRemoveAction(this, lineId, index))
+  }
+
+  setLinePointName(lineId: string, index: number, name: string) {
+    return this.lineChange(linePointNameSetAction(this, lineId, index, name))
+  }
+
+  setLinePointPlace(lineId: string, index: number, place: string) {
+    return this.lineChange(linePointPlaceSetAction(this, lineId, index, place))
+  }
+
+  moveLine(lineId: string, rowDelta: number, colDelta: number) {
+    return this.lineChange(lineMoveAction(this, lineId, rowDelta, colDelta))
   }
 
   // the range of the grid grown to hold every block drawn

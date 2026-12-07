@@ -22,6 +22,7 @@ import './MapSingle.css';
 //
 //   store     a MapSingleStore: the kind and the flavor chosen, what is selected in the preview
 //   mapData   the map (MapBlockData.ts); mapKey: what the file is named after
+//   drawing   how its objects are drawn (MapBlockDrawing.ts), compiled into the file; absent: plainly
 
 export class MapSingleStore {
 	kind = 'select';
@@ -56,17 +57,17 @@ export class MapSingleStore {
 }
 
 // the map made ready to draw, and the stores of the previews over a store: one per map
-function usePreview(mapData) {
+function usePreview(mapData, drawing) {
 	return useMemo(() => {
-		const map = mapSingleCompile(mapData);
+		const map = mapSingleCompile(mapData, { drawing });
 		return { map, selectStore: new TileMapSelectStore([], map), viewStore: new TileMapStore([]) };
-	}, [mapData]);
+	}, [mapData, drawing]);
 }
 
 // The component running, as the file gives it: of the kind and the flavor asked for. A selector
 // reports its selection (onSelect); the map shown marks what it is told to (highlightedIdList).
-export const MapSinglePreview = observer(function MapSinglePreview({ mapData, kind = 'select', flavor = 'react', selectedIdList, onSelect, className = '' }) {
-	const preview = usePreview(mapData);
+export const MapSinglePreview = observer(function MapSinglePreview({ mapData, drawing = null, kind = 'select', flavor = 'react', selectedIdList, onSelect, className = '' }) {
+	const preview = usePreview(mapData, drawing);
 	const [selectedOwn, selectedOwnSet] = useState([]);
 	const idList = selectedIdList ?? selectedOwn;
 	const select = (idListNext) => {
@@ -90,10 +91,10 @@ const MapSingleSelectMobxPreview = observer(function MapSingleSelectMobxPreview(
 	return <TileMapSelectMobx store={store} map={preview.map} className={className} />;
 });
 
-export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData, mapKey = 'map' }) {
+export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData, mapKey = 'map', drawing = null }) {
 	const built = useMemo(
-		() => mapSingleFileBuild({ mapData, mapKey, kind: store.kind, flavor: store.flavor, sourceByName: MAP_SINGLE_SOURCE_BY_NAME }),
-		[mapData, mapKey, store.kind, store.flavor],
+		() => mapSingleFileBuild({ mapData, mapKey, kind: store.kind, flavor: store.flavor, sourceByName: MAP_SINGLE_SOURCE_BY_NAME, drawing }),
+		[mapData, mapKey, store.kind, store.flavor, drawing],
 	);
 	const isSelect = store.kind === 'select';
 	const labelById = useMemo(() => new Map((mapData ? mapBlockDataDrawnGet(mapData).compList : []).map((component) => [component.id, component.label])), [mapData]);
@@ -131,7 +132,7 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 		<div className="map-single-panel" style={{ '--map-single-aspect': aspect }}>
 			<div className="map-single-stage">
 				<div className="map-single-preview">
-					<MapSinglePreview mapData={mapData} kind={store.kind} flavor={store.flavor} selectedIdList={store.flavor === 'react' ? store.selectedIdList : undefined} onSelect={store.selectedIdListSet} />
+					<MapSinglePreview mapData={mapData} drawing={drawing} kind={store.kind} flavor={store.flavor} selectedIdList={store.flavor === 'react' ? store.selectedIdList : undefined} onSelect={store.selectedIdListSet} />
 				</div>
 				{isSelect ? (
 					<div className="map-single-readout" aria-live="polite">

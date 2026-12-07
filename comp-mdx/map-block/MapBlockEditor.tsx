@@ -12,7 +12,8 @@ import {
   type MapBlockStore,
   type MapObjDataFormat,
 } from './MapBlockStore'
-import { compShapeGet, shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockNote, type MapBlockTransformType } from './MapBlockData'
+import { MAP_BLOCK_NOTE_PLACE_LIST, compShapeGet, shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockLine, type MapBlockNote, type MapBlockTransformType } from './MapBlockData'
+import type { MapBlockDrawing } from './MapBlockDrawing'
 import { mapBlockWord } from './map-block-word'
 import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockStageView } from './MapBlockStageView'
 import './MapBlock.css'
@@ -54,10 +55,13 @@ type MapBlockEditorProps = {
   textById?: Partial<MapBlockEditorText>
   toolbarTrailing?: ReactNode
   isFilled?: boolean
+  // how the objects of the map are drawn (MapBlockDrawing.ts): given by whoever shows the map,
+  // never part of it; absent, lines are drawn plainly
+  drawing?: MapBlockDrawing | null
 }
 
 type ComponentMenuState = {
-  kind: 'component' | 'map' | 'vertex' | 'note' | 'tree'
+  kind: 'component' | 'map' | 'vertex' | 'note' | 'tree' | 'linePoint'
   noteId?: string | null
   componentId: string | null
   label: string
@@ -67,9 +71,11 @@ type ComponentMenuState = {
   y: number
 }
 
+// a name typed in the dialog: of a component, or (pointIndex) of a key point of a line
 type RenameState = {
   componentId: string
   labelDraft: string
+  pointIndex?: number
 }
 
 const modeOptionList = [
@@ -81,6 +87,7 @@ const toolOptionList = [
   { value: 'select', label: 'Select' },
   { value: 'rect', label: 'Rectangle' },
   { value: 'polygon', label: 'Polygon' },
+  { value: 'line', label: 'Line' },
   { value: 'note', label: 'Note' },
 ]
 const mapObjDataFormatOptions = [
@@ -92,8 +99,11 @@ const toolHintById: Record<EditTool, string> = {
   select: 'Drag empty grid: select (down: touching, up: inside whole) · drag a block: move · double-click: properties · right-click: menu',
   rect: 'Drag over cells: a new rectangular block',
   polygon: 'Click grid points: corners (Shift: straight) · click the first point, double-click or Enter: close · Backspace: last point back · Esc: stop',
+  line: 'Click grid points: the key points of a line · double-click or Enter: done · Backspace: last point back · Esc: stop · then right-click a key point to name it',
   note: 'Click the map: a note there, its words typed at once · then drag it, double-click its words, right-click for its mark and look',
 }
+// where the name of a key point may stand, as the menu of the point says it
+const linePlaceLabelById: Record<string, string> = { right: 'Right of the point', left: 'Left of it', above: 'Above it', below: 'Below it', 'upper-right': 'Upper right', 'lower-right': 'Lower right', 'upper-left': 'Upper left', 'lower-left': 'Lower left', center: 'On it' }
 const textDefault: MapBlockEditorText = {
   clear: 'Clear',
   groupSelected: 'Selected groups',
@@ -104,7 +114,7 @@ const transformTypeByMenuId: Record<string, MapBlockTransformType> = { transform
 const densityHalveLabelCountMax = 8
 const MapBlockPropEditorPopupTyped = MapBlockPropEditorPopup as ComponentType<{ store: MapBlockStore }>
 
-const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing, isFilled = false }: MapBlockEditorProps) => {
+const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing, isFilled = false, drawing = null }: MapBlockEditorProps) => {
   const localStore = useMemo(() => createMapBlockStore(), [])
   const store = storeProp ?? localStore
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -187,6 +197,11 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     setComponentMenu({ kind: 'vertex', componentId: component.id, label: component.label, vertexIndex: index, pointerGridPoint: null, x: event.clientX, y: event.clientY })
   }, [])
 
+  // the menu of a key point of the selected line: its name, where the name stands, its removal
+  const openLinePointMenu = useCallback((line: MapBlockLine, index: number, event: ReactMouseEvent<HTMLElement>) => {
+    setComponentMenu({ kind: 'linePoint', componentId: line.id, label: line.pointList[index]?.[2] ?? '', vertexIndex: index, pointerGridPoint: null, x: event.clientX, y: event.clientY })
+  }, [])
+
   const toggleBlockPropEditor = useCallback((component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => {
     if (store.config.mode !== 'edit') return
     event.preventDefault()
@@ -206,7 +221,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     }, editorBoundaryRectGet())
   }, [store, editorBoundaryRectGet])
 
-  const mapHandler = useMemo(() => ({ openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps }), [openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps])
+  const mapHandler = useMemo(() => ({ openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, openLinePointMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps }), [openComponentMenu, openMapMenu, openNoteMenu, openVertexMenu, openLinePointMenu, toggleBlockPropEditor, openTreeItemMenu, openTreeEmptyMenu, openCompProps])
   const jsonOpen = useCallback(() => setIsJsonDialogOpen(true), [])
 
   const componentMenuItemList = () => {
@@ -227,6 +242,17 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     }
     if (componentMenu.kind === 'vertex') return [{ id: 'vertexDelete', label: mapBlockWord('Remove corner') }]
     if (componentMenu.kind === 'tree') return [{ id: 'groupNew', label: mapBlockWord('New group') }]
+    if (componentMenu.kind === 'linePoint') {
+      const isNamed = Boolean(componentMenu.label)
+      return [
+        { id: 'pointName', label: mapBlockWord(isNamed ? 'Rename the point…' : 'Name the point…') },
+        ...(isNamed ? [
+          { id: 'pointPlace', label: mapBlockWord('Its name stands'), children: MAP_BLOCK_NOTE_PLACE_LIST.map((place) => ({ id: `pointPlace:${place}`, label: mapBlockWord(linePlaceLabelById[place]) })) },
+          { id: 'pointNameRemove', label: mapBlockWord('Take its name away') },
+        ] : []),
+        { id: 'pointRemove', label: mapBlockWord('Remove the point') },
+      ]
+    }
     // the menu of a component, the same on the map and on its row of the tree: what it is given
     // (a name, properties, a shape), where it is in the tree (shown, in a group), what is drawn of
     // it again (a transform), its end
@@ -244,15 +270,18 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     itemList.push({ id: component.isHidden ? 'show' : 'hide', label: mapBlockWord(component.isHidden ? 'Show' : 'Hide') })
     itemList.push({ id: 'group', label: selectedCount > 1 ? mapBlockWord('Put the {count} selected into a new group', { count: selectedCount }) : mapBlockWord('Put into a new group') })
     if (component.kind === 'group') itemList.push({ id: 'ungroup', label: mapBlockWord('Ungroup') })
-    itemList.push({
-      id: 'transform',
-      label: mapBlockWord('Draw it again'),
-      children: [
-        { id: 'transformArray', label: mapBlockWord('Array') },
-        { id: 'transformMirror', label: mapBlockWord('Mirror') },
-        { id: 'transformRotate', label: mapBlockWord('Rotate') },
-      ],
-    })
+    // a line lies where it is: a transform draws blocks again
+    if (component.kind !== 'line') {
+      itemList.push({
+        id: 'transform',
+        label: mapBlockWord('Draw it again'),
+        children: [
+          { id: 'transformArray', label: mapBlockWord('Array') },
+          { id: 'transformMirror', label: mapBlockWord('Mirror') },
+          { id: 'transformRotate', label: mapBlockWord('Rotate') },
+        ],
+      })
+    }
     itemList.push({ id: 'delete', label: mapBlockWord('Delete') })
     if (component.kind === 'group' && (store.tree.childIdListById.get(component.id)?.length ?? 0) > 0) itemList.push({ id: 'deleteWithContent', label: mapBlockWord('Delete with what it holds') })
     return itemList
@@ -282,6 +311,13 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       return
     }
     if (!menu.componentId) return
+    if (menu.kind === 'linePoint' && menu.vertexIndex !== null) {
+      if (itemId === 'pointName') return void setRenameState({ componentId: menu.componentId, labelDraft: menu.label, pointIndex: menu.vertexIndex })
+      if (itemId === 'pointNameRemove') return void store.setLinePointName(menu.componentId, menu.vertexIndex, '')
+      if (itemId === 'pointRemove') return void store.removeLinePoint(menu.componentId, menu.vertexIndex)
+      if (typeof itemId === 'string' && itemId.startsWith('pointPlace:')) return void store.setLinePointPlace(menu.componentId, menu.vertexIndex, itemId.slice('pointPlace:'.length))
+      return
+    }
     if (itemId === 'vertexDelete' && menu.vertexIndex !== null) return void store.handleEvent('deletePolygonVertex', { componentId: menu.componentId, index: menu.vertexIndex })
     if (itemId === 'rename') return void setRenameState({ componentId: menu.componentId, labelDraft: menu.label })
     if (itemId === 'toPolygon') return void store.convertComponentShape(menu.componentId, 'polygon')
@@ -301,7 +337,9 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
 
   const handleRenameConfirm = () => {
     if (!renameState) return
-    const result = store.renameComponent(renameState.componentId, renameState.labelDraft)
+    const result = renameState.pointIndex !== undefined
+      ? store.setLinePointName(renameState.componentId, renameState.pointIndex, renameState.labelDraft)
+      : store.renameComponent(renameState.componentId, renameState.labelDraft)
     if (result.code === 0) setRenameState(null)
   }
 
@@ -340,6 +378,22 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       event.preventDefault()
       if (!event.shiftKey) store.createGroupOf(componentIdList)
       else componentIdList.filter((componentId) => store.componentById.get(componentId)?.kind === 'group').forEach((componentId) => store.dissolveGroup(componentId))
+      return
+    }
+    // the tool Line: Enter ends the line, Backspace takes its last point back, Esc stops
+    if (editState.tool === 'line') {
+      const isDrawing = editState.lineDraw.pointList.length > 0
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        if (isDrawing) store.handleEvent('cancelLineDraw', {})
+        else store.handleEvent('setEditTool', { tool: 'select' })
+      } else if (event.key === 'Enter' && isDrawing) {
+        event.preventDefault()
+        store.handleEvent('commitLineDraw', {})
+      } else if (event.key === 'Backspace' && isDrawing) {
+        event.preventDefault()
+        store.handleEvent('removeLineDrawPointLast', {})
+      }
       return
     }
     if (editState.tool === 'polygon') {
@@ -401,7 +455,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
 
       {isEditMode ? <MapBlockEditorAsk store={store} /> : null}
 
-      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} isFilled={isFilled} textById={textById} mapHandler={mapHandler} />
+      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} isFilled={isFilled} textById={textById} mapHandler={mapHandler} drawing={drawing} />
 
       {isEditMode ? <MapBlockPropEditorPopupTyped store={store} /> : null}
 
@@ -416,7 +470,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       {renameState ? (
         <div className="map-block-dialog-backdrop" role="presentation">
           <div className="map-block-dialog" role="dialog" aria-modal="true" aria-labelledby="map-block-rename-title">
-            <h2 id="map-block-rename-title">{mapBlockWord('Rename')}</h2>
+            <h2 id="map-block-rename-title">{renameState.pointIndex !== undefined ? mapBlockWord('The name of the point') : mapBlockWord('Rename')}</h2>
             <input
               className="map-block-dialog-input"
               value={renameState.labelDraft}
@@ -482,6 +536,7 @@ type MapHandler = {
   openMapMenu: (pointerGridPoint: { pointerGridRow: number; pointerGridCol: number }, event: ReactMouseEvent<HTMLDivElement>) => void
   openNoteMenu: (note: MapBlockNote, event: ReactMouseEvent<HTMLElement>) => void
   openVertexMenu: (component: MapBlockComp, index: number, event: ReactMouseEvent<HTMLElement>) => void
+  openLinePointMenu: (line: MapBlockLine, index: number, event: ReactMouseEvent<HTMLElement>) => void
   toggleBlockPropEditor: (component: MapBlockComp, event: ReactMouseEvent<HTMLButtonElement>) => void
   openTreeItemMenu: (componentId: string, event: ReactMouseEvent<HTMLElement>) => void
   openTreeEmptyMenu: (event: ReactMouseEvent<HTMLElement>) => void
@@ -571,7 +626,7 @@ const MapBlockEditorAsk = observer(({ store }: { store: MapBlockStore }) => {
 // the stage with the map, the status under it and the map config beside it: what changes with the
 // mode only. the stage knows the map's proportion, so a filled editor fits the whole map into it;
 // the reader zooms and moves the map in it (MapBlockStageView.ts)
-const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, textById, mapHandler }: { store: MapBlockStore; isEditAllowed: boolean; isFilled: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler }) => {
+const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, textById, mapHandler, drawing }: { store: MapBlockStore; isEditAllowed: boolean; isFilled: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler; drawing: MapBlockDrawing | null }) => {
   const grid = store.data.grid
   const colCount = grid.colEnd - grid.colStart + 1
   const rowCount = grid.rowEnd - grid.rowStart + 1
@@ -594,7 +649,7 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
       <div className="map-block-preview-panel">
         <div className="map-block-stage" ref={stageRef}>
           <div className="map-block-stage-view" ref={viewRef}>
-            <MapBlockEditorMap store={store} mapHandler={mapHandler} />
+            <MapBlockEditorMap store={store} mapHandler={mapHandler} drawing={drawing} />
           </div>
           <MapBlockStageZoom stageView={stageView} isFilled={isFilled} />
         </div>
@@ -608,7 +663,7 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
 const selectionEmpty = new Set<string>()
 
 // the map: the part a click, a drag or a key changes
-const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStore; mapHandler: MapHandler }) => {
+const MapBlockEditorMap = observer(({ store, mapHandler, drawing }: { store: MapBlockStore; mapHandler: MapHandler; drawing: MapBlockDrawing | null }) => {
   const isDisplayMode = store.config.mode === 'display'
   const editState = store.editState
   const mapViewConfig = store.mapViewConfig
@@ -638,6 +693,8 @@ const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStor
         editRelatedIds: store.editRelatedIdSet,
         editTransform: store.selectedEditTransform,
         isBindPicking: editState.tree.bindPick !== null,
+        drawing,
+        editLineDraw: editState.lineDraw,
       }}
       onEvent={store.handleEvent}
       onComponentContextMenu={mapHandler.openComponentMenu}
@@ -645,6 +702,7 @@ const MapBlockEditorMap = observer(({ store, mapHandler }: { store: MapBlockStor
       onMapContextMenu={mapHandler.openMapMenu}
       onVertexContextMenu={mapHandler.openVertexMenu}
       onNoteContextMenu={mapHandler.openNoteMenu}
+      onLinePointContextMenu={mapHandler.openLinePointMenu}
     />
   )
 })

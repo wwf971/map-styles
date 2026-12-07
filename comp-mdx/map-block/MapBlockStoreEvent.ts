@@ -58,6 +58,33 @@ export function handleMapBlockEvent(
 		return store.bindPickTake(eventData.componentId)
 	}
 
+	// lines (MapBlockStoreLine.ts): the tool Line, and the key points of a line
+	if (eventType === 'addLineDrawPoint' || eventType === 'moveLineDrawPointer') {
+		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
+		if (eventType === 'addLineDrawPoint') return store.addLineDrawPoint(pointerGridRow, pointerGridCol)
+		store.moveLineDrawPointer(pointerGridRow, pointerGridCol)
+		return { code: 0 }
+	}
+	if (eventType === 'removeLineDrawPointLast') {
+		store.removeLineDrawPointLast()
+		return { code: 0 }
+	}
+	if (eventType === 'commitLineDraw') return store.commitLineDraw()
+	if (eventType === 'cancelLineDraw') {
+		store.cancelLineDraw()
+		return { code: 0 }
+	}
+	if (eventType === 'setLinePoint' || eventType === 'insertLinePoint' || eventType === 'removeLinePoint' || eventType === 'moveLine') {
+		const lineId = eventData.componentId
+		const index = eventData.index as number
+		if (typeof lineId !== 'string') return { code: -1, message: 'componentId is required' }
+		if (eventType === 'moveLine') return store.moveLine(lineId, Number(eventData.rowDelta), Number(eventData.colDelta))
+		if (!Number.isInteger(index)) return { code: -1, message: 'index is required' }
+		if (eventType === 'removeLinePoint') return store.removeLinePoint(lineId, index)
+		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
+		return eventType === 'setLinePoint' ? store.setLinePoint(lineId, index, pointerGridRow, pointerGridCol) : store.insertLinePoint(lineId, index, pointerGridRow, pointerGridCol)
+	}
+
 	if (eventType === 'refreshMapObjData') {
 		store.updateMapObjData()
 		return { code: 0 }
@@ -104,7 +131,7 @@ export function handleMapBlockEvent(
 
 	if (eventType === 'setEditTool') {
 		const tool = eventData.tool
-		if (tool !== 'select' && tool !== 'rect' && tool !== 'polygon' && tool !== 'note') return { code: -1, message: 'Invalid tool' }
+		if (tool !== 'select' && tool !== 'rect' && tool !== 'polygon' && tool !== 'line' && tool !== 'note') return { code: -1, message: 'Invalid tool' }
 		store.setEditTool(tool as EditTool)
 		return { code: 0 }
 	}

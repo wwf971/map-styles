@@ -25,6 +25,8 @@
 //               label: Squares      # on the switch
 //               text: …             # what this way of drawing it is
 //           interaction: select     # kind map: select (default) | display
+//           drawing: tokyo-rail-color  # the drawing the map is shown with (of a variant too): an asset of
+//                                   # the object providing the portal; absent, drawingByMap of the page
 //           component: select       # kind component: select (default) | view
 //           state: react            # kind component: react (default) | mobx
 //           mode: selector          # kind mode: a mode of the object; param: its parameters
@@ -100,6 +102,8 @@ export function showcasePlanRead(param) {
 		...byLanguageRead(param),
 		topicList,
 		linkList,
+		// the drawing each map is shown with, by the key of the map: said once for the whole page
+		drawingByMap: Object.fromEntries(Object.entries(param?.drawingByMap && typeof param.drawingByMap === 'object' ? param.drawingByMap : {}).map(([map, drawing]) => [map, textGet(drawing)]).filter(([, drawing]) => drawing)),
 		problemList,
 	};
 }
@@ -116,6 +120,8 @@ function demoRead(demoRaw) {
 		return { demo };
 	}
 	demo.map = textGet(demoRaw.map);
+	// the drawing it is shown with (an asset of the object providing the portal); absent: the page's for the map
+	if (textGet(demoRaw.drawing)) demo.drawing = textGet(demoRaw.drawing);
 	if (kind === 'map' && Array.isArray(demoRaw.variantList)) {
 		const read = variantListRead(demoRaw.variantList);
 		if (read.problem) return { demo, problem: read.problem };
@@ -142,7 +148,8 @@ function variantListRead(variantListRaw) {
 		if (variantList.some((one) => one.id === id)) return { problem: `variant ${id}: its id is used twice` };
 		const map = textGet(raw.map);
 		if (!map) return { problem: `variant ${id}: it names no map` };
-		variantList.push({ id, map, object: textGet(raw.object), label: textGet(raw.label) || id, text: textGet(raw.text), ...byLanguageRead(raw) });
+		// a variant may be the same map under another drawing
+		variantList.push({ id, map, object: textGet(raw.object), ...(textGet(raw.drawing) ? { drawing: textGet(raw.drawing) } : {}), label: textGet(raw.label) || id, text: textGet(raw.text), ...byLanguageRead(raw) });
 	}
 	return { variantList };
 }
@@ -156,7 +163,7 @@ export function showcaseVariantGet(demo, variantId = '') {
 // what a demonstration shows in a variant: its map, and the object holding it
 export function showcaseDemoOfVariant(demo, variant) {
 	if (!variant) return demo;
-	return { ...demo, map: variant.map, object: variant.object || demo.object };
+	return { ...demo, map: variant.map, object: variant.object || demo.object, ...(variant.drawing || demo.drawing ? { drawing: variant.drawing || demo.drawing } : {}) };
 }
 
 // the words of something of the plan in other languages: byLanguage.{code}.{key}, texts only
@@ -216,11 +223,16 @@ export function showcaseMapFactListGet(mapData, word = wordFill) {
 	const groupCount = mapData.compList.filter((component) => component.kind === 'group').length;
 	const transformCount = mapData.compList.filter((component) => component.kind === 'transform').length;
 	const polygonCount = drawnList.filter((component) => component.shape?.type === 'polygon').length;
+	// lines, and the named points of them (the stations of a railway): a point several lines name counts once
+	const lineList = drawnList.filter((component) => component.kind === 'line');
+	const namedPointCount = new Set(lineList.flatMap((line) => line.pointList.filter((point) => point[2]).map((point) => `${point[0]}:${point[1]}`))).size;
 	const rowCount = mapData.grid.rowEnd - mapData.grid.rowStart + 1;
 	const colCount = mapData.grid.colEnd - mapData.grid.colStart + 1;
 	const count = (number, one, many) => word(number === 1 ? `{count} ${one}` : `{count} ${many}`, { count: number });
 	return [
-		count(blockCount, 'block', 'blocks'),
+		...(blockCount || lineList.length === 0 ? [count(blockCount, 'block', 'blocks')] : []),
+		...(lineList.length ? [count(lineList.length, 'line', 'lines')] : []),
+		...(namedPointCount ? [count(namedPointCount, 'named point', 'named points')] : []),
 		...(groupCount ? [count(groupCount, 'group', 'groups')] : []),
 		...(transformCount ? [count(transformCount, 'transform', 'transforms')] : []),
 		word('{colCount} × {rowCount} cells', { colCount, rowCount }),

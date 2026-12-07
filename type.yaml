@@ -62,7 +62,7 @@ typeList:
                   colEnd: { type: integer }
               # the components, a tree (doc/map-block-tree.md): a block has a shape, a group may have
               # one (the block carrying its name) and holds blocks, groups and transforms, a transform
-              # has none and names what it is bound to
+              # has none and names what it is bound to, a line has key points and no shape
               compList:
                 type: array
                 items:
@@ -71,13 +71,47 @@ typeList:
                   properties:
                     id: { type: string }
                     label: { type: string }
-                    kind: { enum: [block, group, transform] }
+                    kind: { enum: [block, group, transform, line] }
                     shape: { type: object, required: [type], properties: { type: { enum: [rect, polygon] } } }
                     childIdList: { type: array, items: { type: string } }
                     isHidden: { type: boolean }
                     type: { enum: [array, mirror, rotate] }
                     bind: { type: object }
+                    # a line: its key points, each a point of the grid, [row, col] with or without a name
+                    pointList: { type: array, items: { type: array } }
+                    isClosed: { type: boolean }
+                    classList: { type: array, items: { type: string } }
         groupPath: map
+      # a drawing (MapBlockDrawing.ts, doc/map-block-line.md#drawings): how the objects of a map are
+      # drawn, by rules about a class or an id. never a part of a map: whoever shows a map (a
+      # document, a portal) names the drawing it is shown with, so one map has as many pictures
+      # as there are drawings
+      - id: drawing
+        label: Drawing
+        description: how the objects of a map are drawn, by class or by id; given to a map by whoever shows it
+        content:
+          form: data
+          langList: [json]
+          schema:
+            type: object
+            required: [ruleList]
+            properties:
+              label: { type: string }
+              description: { type: string }
+              bundle: { enum: [beside] }
+              ruleList:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    class: { type: string }
+                    id: { type: string }
+                    color: { type: string }
+                    strokeList: { type: array, items: { type: object, required: [width] } }
+                    point: { type: object }
+                    text: { type: object }
+                    block: { type: object }
+        groupPath: drawing
     # where the maps lie (doc/map-block.md#partitions): the maps of the package and its
     # demonstrations, tracked; what is tried out, kept out of git with its item list
     # the portal Showcase, the home page of the package, is no portal of the type: one object
@@ -110,6 +144,7 @@ typeList:
     # inherited whole, so the maps of block maps are held here again
     kindList:
       - { id: map, kind: map-block.map-set.map, groupPath: map }
+      - { id: drawing, kind: map-block.map-set.drawing, groupPath: drawing }
       # the list of municipalities the selector starts from; the top-most enabled one is the basis
       - id: basis
         label: Basis

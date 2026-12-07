@@ -1,6 +1,7 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
 import { polygonLabelPointGet } from '../MapBlockGeom';
 import { mapBlockDataDrawnGet } from '../MapBlockResolve';
+import { drawingBlockStyleGet, mapBlockDrawingNormalize, mapBlockLineDrawBuild } from '../MapBlockDrawing';
 
 // A block map as an image (doc/map-block-image.md): a standalone SVG document built from the data
 // of the map, every block a rect or a path, every label a text, every pattern an SVG pattern, so
@@ -38,6 +39,7 @@ const LEGEND_TEXT_COLOR = '#364152';
 const FONT_FAMILY = `system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP","Yu Gothic",Meiryo,sans-serif`;
 // where the baseline of a line of text is from its middle, in em (a CJK font: ascent .88, descent .12)
 const BASELINE_FROM_MIDDLE_EM = 0.36;
+const DOWN_LETTER_BY_LETTER = { 'ー': '｜', '〈': '︿', '〉': '﹀', '（': '︵', '）': '︶', '・': '・' };
 const LABEL_LINE_HEIGHT = 1.15;
 const NOTE_LINE_HEIGHT = 1.2;
 const VERTICAL_ADVANCE_EM = 1.04;
@@ -157,7 +159,7 @@ function markDraw(symbol, x, y, sizePx, color) {
 }
 
 // the words of a note, placed from its point as the component places them (TILE_MAP_CSS: .tile-map-note.is-…)
-function noteWordsDraw(note, x, y, cellPx, color) {
+function noteWordsDraw(note, x, y, cellPx, color, attributeMore = {}) {
 	const size = (note.size ?? MAP_BLOCK_NOTE_SIZE_DEFAULT) * cellPx;
 	const markPx = note.symbol ? (note.symbolSize ?? MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT) * cellPx : 0;
 	const gap = note.symbol ? markPx * 0.5 + cellPx * 0.08 : 0;
@@ -179,7 +181,7 @@ function noteWordsDraw(note, x, y, cellPx, color) {
 	if (place === 'lower-left') { anchor = 'end'; left = x - gap; top = y + nudge; }
 	if (place === 'upper-left') { anchor = 'end'; left = x - gap; top = y - nudge - height; }
 	const spanList = lineList.map((line, index) => el('tspan', { x: left, y: top + lineHeight * (index + 0.5) + BASELINE_FROM_MIDDLE_EM * size }, xmlEscape(line)));
-	return el('text', { 'font-size': size, 'font-weight': note.isBold ? 800 : 500, fill: color, 'text-anchor': anchor, 'xml:space': 'preserve' }, spanList.join(''));
+	return el('text', { 'font-size': size, 'font-weight': note.isBold ? 800 : 500, fill: color, 'text-anchor': anchor, 'xml:space': 'preserve', ...attributeMore }, spanList.join(''));
 }
 
 export function mapBlockSvgBuild(mapDataRaw, option = {}) {
@@ -205,6 +207,8 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 	const isLegendShown = option.isLegendShown ?? view.isLegendShown === true;
 	const labelSize = view.labelSize ?? LABEL_SIZE_DEFAULT;
 	const idPrefix = option.idPrefix || 'mb';
+	// how the objects of the map are drawn, given by whoever asks for the image (MapBlockDrawing.ts)
+	const drawing = option.drawing ? mapBlockDrawingNormalize(option.drawing) : null;
 
 	const xGet = (col) => inset + (col - grid.colStart) * cellPx;
 	const yGet = (row) => inset + (row - grid.rowStart) * cellHeightPx;
@@ -249,7 +253,8 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 		if (!range) return { shape: '', label: '' };
 		const isGroup = component.kind === 'group';
 		const isPolygon = shapeIsPolygon(component.shape);
-		const style = !isGroup && component.styleId ? styleById.get(component.styleId) ?? null : null;
+		// the style it names in the map, and over it what the drawing says of it
+		const style = isGroup ? null : drawingBlockStyleGet(drawing, component, component.styleId ? styleById.get(component.styleId) ?? null : null);
 		const group = isGroup ? null : groupByBlockId.get(component.id) ?? null;
 		const fill = isGroup ? groupFillGet(component) : style?.fill ?? (group ? groupFillGet(group) : FILL_DEFAULT);
 		const patternId = patternIdGet(style);
@@ -322,6 +327,46 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 	};
 
 	const drawnList = data.compList.map(shapeDraw);
+
+	// the lines (MapBlockDrawing.ts): strokes one over the other, a mark on every named point, its
+	// name beside it, as the drawing given says; over the blocks, under the notes
+	const lineDraw = mapBlockLineDrawBuild(data, drawing);
+	const haloGet = (text) => (text.halo ? { stroke: text.halo, 'stroke-width': text.size * cellPx * 0.24, 'stroke-linejoin': 'round', 'paint-order': 'stroke fill' } : {});
+	const lineNameDraw = (text) => {
+		const x = xGet(text.at[1]);
+		const y = yGet(text.at[0]);
+		if (!text.isDown) return noteWordsDraw({ text: text.text, size: text.size, symbol: 'dot', symbolSize: text.gap * 2, place: text.place, isBold: text.isBold }, x, y, cellPx, text.color, haloGet(text));
+		// written downward, a letter under a letter, above or below its point
+		const size = text.size * cellPx;
+		// the letters that turn when written downward, as a browser turns them: a long vowel, brackets
+		const letterList = Array.from(text.text).map((letter) => DOWN_LETTER_BY_LETTER[letter] ?? letter);
+		const gap = text.gap * cellPx + cellPx * 0.08;
+		const top = text.place === 'above' ? y - gap - letterList.length * size : y + gap;
+		const spanList = letterList.map((letter, index) => el('tspan', { x, y: top + size * (index + 0.5) + BASELINE_FROM_MIDDLE_EM * size }, xmlEscape(letter)));
+		return el('text', { 'font-size': size, 'font-weight': text.isBold ? 800 : 500, fill: text.color, 'text-anchor': 'middle', ...haloGet(text) }, spanList.join(''));
+	};
+	const lineText = [
+		...lineDraw.strokeList.map((stroke) => el('path', {
+			'data-line-id': stroke.lineId,
+			d: `M${stroke.pointList.map(([row, col]) => `${round(xGet(col))} ${round(yGet(row))}`).join('L')}${stroke.isClosed ? 'Z' : ''}`,
+			fill: 'none',
+			stroke: stroke.color,
+			'stroke-width': Math.max(1, stroke.width * cellPx),
+			'stroke-linecap': stroke.cap,
+			'stroke-linejoin': 'round',
+			'stroke-dasharray': stroke.dash ? stroke.dash.map((one) => round(one * cellPx)).join(' ') : undefined,
+		})),
+		...lineDraw.markList.map((mark) => {
+			const size = mark.size * cellPx;
+			const strokeWidth = Math.max(1, mark.strokeWidth * cellPx);
+			const x = xGet(mark.at[1]);
+			const y = yGet(mark.at[0]);
+			return mark.shape === 'square'
+				? el('rect', { x: x - size / 2 + strokeWidth / 2, y: y - size / 2 + strokeWidth / 2, width: size - strokeWidth, height: size - strokeWidth, fill: mark.fill, stroke: mark.stroke, 'stroke-width': strokeWidth })
+				: el('circle', { cx: x, cy: y, r: Math.max(0.5, (size - strokeWidth) / 2), fill: mark.fill, stroke: mark.stroke, 'stroke-width': strokeWidth });
+		}),
+		...lineDraw.textList.map(lineNameDraw),
+	].join('');
 	// the selected above the others, the labels above every shape, the notes above all (as the component's z-index)
 	const shapeText = [...drawnList.filter((one) => !one.selected), ...drawnList.filter((one) => one.selected)].map((one) => one.shape).join('');
 	const labelText = drawnList.map((one) => one.label).join('');
@@ -396,7 +441,7 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 		title ? el('title', {}, xmlEscape(title)) : '',
 		el('defs', {}, defList.join('')),
 		isGround ? el('rect', { x: 0.5, y: 0.5, width: boardOuterWidth - 1, height: boardHeight + inset * 2 - 1, rx: 6, fill: background, stroke: BOARD_BORDER, 'stroke-width': 1 }) : '',
-		el('g', { 'clip-path': `url(#${boardClipId})` }, shapeText + labelText + noteText),
+		el('g', { 'clip-path': `url(#${boardClipId})` }, shapeText + labelText + lineText + noteText),
 		legendText,
 		'</svg>\n',
 	].join('');

@@ -1149,8 +1149,10 @@
 
 .map-block-map.is-tool-rect,
 .map-block-map.is-tool-polygon,
+.map-block-map.is-tool-line,
 .map-block-map.is-tool-rect .map-block-map-component,
-.map-block-map.is-tool-polygon .map-block-map-component {
+.map-block-map.is-tool-polygon .map-block-map-component,
+.map-block-map.is-tool-line .map-block-map-component {
   cursor: crosshair;
 }
 
@@ -2288,4 +2290,104 @@
 /* its label would show beside the copy lying over it: said only once it is selected */
 .map-block-map.is-edit-mode .map-block-map-component.is-source-only:not(.is-edit-selected) > span {
   visibility: hidden;
+}
+
+/* ---------- lines (MapBlockRender.tsx, doc/map-block-line.md): strokes through points of the
+   grid, a mark on every named point, its name beside it. How each looks comes from the drawing
+   the map is shown with, as values of the elements: nothing of a look is said here ---------- */
+
+.map-block-line-layer,
+.map-block-line-edit {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.map-block-line-layer {
+  z-index: 19;
+}
+
+.map-block-line-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.map-block-line-mark {
+  position: absolute;
+  box-sizing: border-box;
+  border-style: solid;
+  transform: translate(-50%, -50%);
+}
+
+.map-block-line-mark.is-circle {
+  border-radius: 999px;
+}
+
+/* the name of a named point: placed as the words of a note are, about its mark */
+.map-block-line-name {
+  font-weight: 500;
+  line-height: 1.12;
+}
+
+.map-block-line-name.is-down > .map-block-note-text {
+  writing-mode: vertical-rl;
+  text-orientation: mixed;
+  line-height: 1;
+}
+
+/* a color drawn around the letters, so that they read over a line */
+.map-block-line-name.has-halo > .map-block-note-text {
+  paint-order: stroke fill;
+  -webkit-text-stroke: calc(var(--map-block-cell) * var(--map-block-note-size) * 0.24) var(--map-block-line-halo);
+}
+
+/* the edit mode: a line is taken by a band along it, the selected one shows its key points */
+.map-block-line-edit {
+  z-index: 44;
+}
+
+.map-block-line-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 12px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  cursor: pointer;
+  pointer-events: stroke;
+}
+
+.map-block-line-hit:hover {
+  stroke: rgb(29 78 216 / 14%);
+}
+
+.map-block-line-selected {
+  fill: none;
+  stroke: #1d4ed8;
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 3;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+.map-block-line-selected.is-dragged {
+  stroke-width: 2px;
+}
+
+.map-block-line-edit .map-block-polygon-vertex-handle,
+.map-block-line-edit .map-block-polygon-midpoint-handle {
+  position: absolute;
+  transform: translate(-50%, -50%);
+}
+
+/* a key point with a name: a station of the line */
+.map-block-line-point-handle {
+  border-radius: 999px;
+}
+
+.map-block-line-point-handle.is-named {
+  border-color: #1d4ed8;
+  background: #bfdbfe;
 }

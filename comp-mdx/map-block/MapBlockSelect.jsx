@@ -123,6 +123,8 @@ function MapBlockSelect({ data = {}, config = {}, onEvent }) {
         renderComponentLabel: config.renderComponentLabel,
         labelSize: config.labelSize,
         isLegendHidden: config.isLegendHidden,
+        // how the objects of the map are drawn, given by whoever shows it (MapBlockDrawing.ts)
+        drawing: config.drawing,
         selectRectDrag: store.selectState.rectDrag,
         selectMove: selectMoveEmpty,
         isSelectMoveEnabled: false,

@@ -1,0 +1,12 @@
+{
+  "label": "By operator",
+  "description": "The same lines in four colors, one an operator: JR East, Tokyo Metro, Toei, the private railways.",
+  "bundle": "beside",
+  "ruleList": [
+    {"class":"rail","strokeList":[{"color":"own","width":0.3}],"point":{"shape":"circle","size":0.5,"fill":"#FFFFFF","stroke":"own","strokeWidth":0.09,"strokeShared":"#1F2937"},"text":{"size":0.62,"color":"#1F2937","isBoldShared":true,"isDownAboveBelow":true,"halo":"#FBFAF6"}},
+    {"class":"jr","color":"#3F8F3A","strokeList":[{"color":"own","width":0.34,"cap":"butt"},{"color":"#FFFFFF","width":0.1,"dash":[0.5,0.5],"cap":"butt"}]},
+    {"class":"metro","color":"#1E73BE"},
+    {"class":"toei","color":"#C2267A"},
+    {"class":"private","color":"#8A6D4B","strokeList":[{"color":"own","width":0.22}]}
+  ]
+}

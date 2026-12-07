@@ -36,12 +36,12 @@ export function mapSinglePlanGet(kind, flavor) {
 	return PLAN_BY_ID[`${kind}.${flavor}`] ?? null;
 }
 
-export function mapSingleFileBuild({ mapData, mapKey = 'map', kind = 'select', flavor = 'react', sourceByName = {} }) {
+export function mapSingleFileBuild({ mapData, mapKey = 'map', kind = 'select', flavor = 'react', sourceByName = {}, drawing = null }) {
 	const plan = mapSinglePlanGet(kind, flavor);
 	if (!plan) return { code: -1, message: `no component of kind ${kind} and flavor ${flavor}` };
 	const partMissing = plan.partList.find((name) => typeof sourceByName[name] !== 'string');
 	if (partMissing) return { code: -1, message: `the source of ${partMissing} is not given` };
-	const map = mapSingleCompile(mapData);
+	const map = mapSingleCompile(mapData, { drawing });
 	const partList = plan.partList.map((name) => partRead(sourceByName[name]));
 	const importList = importListMerge(partList.flatMap((part) => part.importList));
 	const fileName = `${fileNameSegment(mapKey)}.${kind === 'select' ? 'select' : 'map'}${flavor === 'mobx' ? '.mobx' : ''}.jsx`;

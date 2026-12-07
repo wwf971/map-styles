@@ -221,8 +221,8 @@ export function shapeMapBy(shape: MapBlockShape, pointMap: PointMap): MapBlockSh
 // ---------- the map as drawn ----------
 
 export type MapBlockResolved = {
-  // the map as drawn: its compList holds blocks and groups only, each group naming every block
-  // drawn under it. a map that needs no resolving is this very object
+  // the map as drawn: its compList holds blocks, lines and groups only, each group naming every
+  // block drawn under it. a map that needs no resolving is this very object
   data: MapBlockData
   isPlain: boolean
   tree: MapBlockTree
@@ -268,6 +268,8 @@ function instanceReaderBuild(data: MapBlockData, tree: MapBlockTree, problemById
       for (const id of pathIdList) if (compById.get(id)?.kind === 'transform') problemById.set(id, 'It is bound to something that is drawn from it: nothing is drawn')
       return []
     }
+    // a line is not drawn again by a transform: it lies where it is
+    if (comp.kind === 'line') return []
     let instanceList: Instance[] = []
     if (comp.kind === 'block') {
       instanceList = [{ block: comp, shape: comp.shape, labelAt: comp.labelAt ?? null, valueByName: {}, path: '', byList: [] }]
@@ -379,6 +381,11 @@ export function mapBlockResolve(data: MapBlockData, option: { isSourceShown?: bo
     // the block carrying a group's name is the group's own: drawn where it is, never copied
     if (comp.kind === 'group') {
       compList.push(groupDrawnGet(comp))
+      continue
+    }
+    // a line lies where it is, whatever is done to the group holding it
+    if (comp.kind === 'line') {
+      compList.push(comp)
       continue
     }
     if (isDrawnThrough(comp.id)) continue

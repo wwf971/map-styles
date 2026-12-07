@@ -7,12 +7,32 @@ description: The store, the render, the editor of block maps, and the frontend o
 
 A block map is one piece of data ([the format](map-block-data.md)), drawn by one render and changed through one store. Around them sit the editor, which adds the controls of the edit mode, and the modes of a frontend object, which read a map from its asset and write it back. Everything in `comp-mdx/map-block/` is general: a map of Japanese prefectures is one map among others, and nothing in this folder knows it.
 
+## A map is geometry, its look is given
+
+**The first rule of the package.** A map holds the plainest description of its objects: what each is (its kind, its id, its name, the classes its user gives it) and where it lies (cells, corners and key points on the grid). **How an object is drawn is not in the map.** It is given by whoever shows the map, the application layer: a document placing it, a portal, a demonstration, a program using the components.
+
+<!--renderComp=DiagramText-->
+```text
+ the map                          what an object is, where it lies            kept as data, the same for everyone
+ the drawing                      how the objects of a class look             given by whoever shows the map
+ the render, the image, the file  draw what the two say together              know a vocabulary, no look of their own
+```
+
+- **One map, many pictures.** The railways of Tokyo are one map of lines and stations; in the colors of the lines, by operator, as a subway map, or plain, they are four drawings of it ([Lines and drawings](map-block-line.md)). A map need not be changed to be drawn otherwise, and a drawing serves any map whose objects have its classes.
+- **The link is a name, never a look**: an object says what it is by `classList` (`jr`, `metro-ginza`) and by its id, and a drawing has rules about classes and ids. A map says nothing a drawing must agree with but those words.
+- **The code that draws has a vocabulary, not a style**: strokes laid one over the other, a mark, words, a fill, a border, each a length in cells. It knows no railway, no province, no seat: what a JR line looks like is written in the drawing of a demonstration (`script-data/tokyo_rail.ts`), not in `MapBlockRender`. A new kind of object is added as geometry and a vocabulary to draw it with; its looks come from outside.
+- **A map alone is still seen**: where no drawing is given, or none of its rules is about an object, the object is drawn plainly. Plain is the absence of a look, not a default one to rely on.
+- **Where the map still says a look.** The styles of blocks (`styleList`, a block's `styleId`) and the color of a group were made before this rule and are kept: the maps holding them draw as they did. A drawing's rule about a class of blocks goes over them, and nothing new is added to a map that says how it looks. A new need for a look is met by a drawing.
+
+Whoever adds to the package checks a change against this: does it put a look into the map, or a meaning of one application into the code that draws? Then it belongs in a drawing, or in the application.
+
 ## The layers
 
 <!--renderComp=DiagramText-->
 ```text
  frontend object  (react-doc: config.objectFrontend, the api of a mode)
    │  assets of kind map, each the json of one map, in a partition
+   │  assets of kind drawing: how the objects of a map are drawn, named by whoever shows it
    ▼
  the modes       MapBlockObjectEditor  "editor"   the maps of a partition, one loaded
                  MapBlockObjectView    "view"     one map, selected in, never written
@@ -70,6 +90,7 @@ The files of the store, by subject:
 | `MapBlockStorePolygon.ts` | the tools rect and polygon, and the corners and segments of a polygon |
 | `map-block-word.ts` | the words of block maps, through a function set from outside ([Languages](map-styles-language.md)) |
 | `MapBlockStoreLook.ts` | the styles and the notes of the map, the style and the label of a block ([Styles and notes](map-block-style.md)) |
+| `MapBlockStoreLine.ts` | lines: the tool Line, the key points of a line, its move, its classes ([Lines and drawings](map-block-line.md)) |
 | `MapBlockStoreTree.ts` | the tree: an item hidden, groups made and let go, an item moved, transforms made, bound and given their values ([The tree and transforms](map-block-tree.md)) |
 | `MapBlockResolve.ts` | no part of the store, used by it: the tree of a map and the map as drawn |
 
@@ -131,6 +152,7 @@ Maps are kept as assets of a react-doc frontend object (react-doc: `main/doc_pag
     - { id: view, comp: MapBlockView, pathParam: map }
 ```
 
+- **A drawing is an asset too**, of kind `drawing`, beside the maps and never inside one: a mode is told which drawing to show a map with (`param.drawing`), and the editor's bar offers the drawings of the object (**Drawn with**).
 - **The schema of the kind** asks of a component its `id` and its `kind` (block, group, transform), and knows what each kind may have: a shape, a `childIdList`, a `type` and `bind`. It is checked on every write.
 - **One map, one asset**, of kind `map`, language `json`, its text the map in the tight form ([The text](map-block-data.md#the-text)). Its key and its path come from its name (`/playground/map/map-1`), its path starting with its partition.
 - **The asset's name** is how the map is listed (the chips of the editor); **the map's label** is what the map says of itself (its title, the label of its box for a screen reader). Each is changed on its own.
@@ -160,8 +182,8 @@ The `.gitignore` of the repository keeps `**/.doc-page/object-frontend/*/item/pl
 
 | mode | component | what it shows | parameters |
 | --- | --- | --- | --- |
-| `editor` | `MapBlockObjectEditor.jsx` | the partitions, the maps of the one shown (chips), the map chosen in the editor | `partition`: shown first; `map`: an asset reference shown first |
-| `view` | `MapBlockObjectView.jsx` | one map in the flow of the document, select or display only, the reader's selection below | `map`: the map (else the first); `interaction`: `select` (default) or `display` |
+| `editor` | `MapBlockObjectEditor.jsx` | the partitions, the maps of the one shown (chips), the map chosen in the editor | `partition`: shown first; `map`: an asset reference shown first; `drawing`: the drawing the maps are shown with first |
+| `view` | `MapBlockObjectView.jsx` | one map in the flow of the document, select or display only, the reader's selection below | `map`: the map (else the first); `interaction`: `select` (default) or `display`; `drawing`: the drawing it is shown with |
 
 Both follow react-doc's reading and editing rule: in reading mode a mode shows its object without the controls that change it. The editor offers the map mode **edit**, **+ New map**, **Delete** and **Save** while the document is edited, enabled when the object can be written (`service.isEditable`); switching the map shown or the map mode is not a change of the object and works in both. The editor is a block-like box (`BlockPopupSurface`): it opens in react-doc's block popup without losing the map, its unsaved changes or its selection.
 
@@ -185,6 +207,7 @@ Measured on a production build of the portal, a click on a province in the edito
 | `MapBlockGeom.ts` | polygons: area, normalizing, validity, overlap with a box, a point inside for the label |
 | `MapBlockStore*.ts` | the store ([above](#the-store)) |
 | `MapBlockResolve.ts` | the tree of a map, and the map as drawn: hidden items left out, transforms drawn out |
+| `MapBlockDrawing.ts` | a drawing: how the objects of a map look, by class; the lines of a map ready to draw ([above](#a-map-is-geometry-its-look-is-given)) |
 | `MapBlockRender.tsx` | the render, and the legend of the styles (`MapBlockLegend`) |
 | `MapBlockEditor.tsx`, `MapBlockTreePanel.jsx`, `MapBlockPropEditorPopup.jsx` | the editor, the tree of the components, the property popup of a component |
 | `MapBlockSelect.jsx` | a map as a selector of a parent |

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { makeAutoObservable, runInAction } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { SegmentedControl } from '@wwf971/react-comp-misc';
 import { BlockPopupSurface, PanelPopup } from '@wwf971/react-doc';
 import { MapBlockEditor } from './MapBlockEditor';
 import { MapBlockMapBar } from './MapBlockMapBar.jsx';
@@ -12,6 +13,8 @@ import {
 	MAP_BLOCK_KIND_MAP,
 	mapBlockAssetListGet,
 	mapBlockAssetRead,
+	mapBlockDrawingListGet,
+	mapBlockDrawingRead,
 	mapBlockNewBuild,
 	mapBlockPartitionChosenGet,
 	mapBlockPartitionListGet,
@@ -26,6 +29,8 @@ import {
 //
 //   param.partition   the partition shown first (else the object's default one)
 //   param.map         the map shown first: an asset reference (key, path, name:…)
+//   param.drawing     the drawing the maps are shown with first (MapBlockDrawing.ts): an asset
+//                     reference; absent, lines are drawn plainly. The bar offers the others
 //
 // In reading mode the maps are shown and selected, never changed: the edit mode of the map,
 // a new map and Save are offered while the document is edited
@@ -46,6 +51,8 @@ class MapBlockObjectEditorStore {
 	// the dialog of the map as a component in one file (doc/map-block-single.md), and what is chosen in it
 	isComponentOpen = false;
 	single = new MapSingleStore();
+	// the drawing chosen in the bar: a key, '-' for none (plainly); '': the one the block names
+	drawingKeyChosen = '';
 
 	constructor() {
 		makeAutoObservable(this, { editorStore: false, single: false }, { autoBind: true });
@@ -53,6 +60,10 @@ class MapBlockObjectEditorStore {
 
 	componentOpenSet(isOpen) {
 		this.isComponentOpen = isOpen;
+	}
+
+	drawingSelect(drawingKey) {
+		this.drawingKeyChosen = drawingKey;
 	}
 
 	messageSet(message, isError = false) {
@@ -208,10 +219,10 @@ class MapBlockObjectEditorStore {
 
 // the map of the editor as it is now, as a map of its own: the file is made of what is seen,
 // and made again when the map changes
-const MapBlockComponentBody = observer(function MapBlockComponentBody({ editorStore, single, mapKey }) {
+const MapBlockComponentBody = observer(function MapBlockComponentBody({ editorStore, single, mapKey, drawing }) {
 	const text = editorStore.dataTextTight;
 	const mapData = useMemo(() => JSON.parse(text), [text]);
-	return <MapSinglePanel store={single} mapData={mapData} mapKey={mapKey} />;
+	return <MapSinglePanel store={single} mapData={mapData} mapKey={mapKey} drawing={drawing} />;
 });
 
 export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ data = {}, config = {} }) {
@@ -229,6 +240,14 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 	}, [store, mapAsset?.key, read?.status, read?.text]);
 
 	if (!service) return <p className="doc-error">MapBlockEditor is a mode of a frontend object (ObjectFrontend).</p>;
+
+	// how the maps are drawn: a drawing of the object, the one chosen in the bar, else the one the
+	// block names; the map itself says nothing of it
+	const drawingList = mapBlockDrawingListGet(service);
+	const drawingRef = store.drawingKeyChosen === '-' ? '' : store.drawingKeyChosen || param.drawing || '';
+	const drawingRead = mapBlockDrawingRead(service, drawingRef);
+	const drawing = drawingRead.data;
+	const drawingKeyShown = drawingRead.asset?.key ?? '-';
 
 	const isEditing = service.docState?.isEditing === true;
 	const isEditable = service.isEditable === true;
@@ -290,12 +309,27 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 							editUnavailableReason: service.editUnavailableReason,
 							// the map as an image, as it is in the editor now, unsaved changes included
 							actionTrailing: mapAsset && isLoaded ? (
-								<MapBlockImageButtons
-									mapDataGet={() => editorStore.data}
-									fileKey={mapAsset.key}
-									selectedIdListGet={() => (editorStore.config.mode === 'select' ? [...editorStore.selectedBlockIdsFinal] : [])}
-									label={mapBlockWord('Image')}
-								/>
+								<>
+									{drawingList.length > 0 ? (
+										<span className="map-block-drawing-choice" title={mapBlockWord('How the map is drawn here. The map itself only says what its objects are and where they lie')}>
+											<span className="map-block-image-label">{mapBlockWord('Drawn with')}</span>
+											<SegmentedControl
+												data={{ valueSelected: drawingKeyShown, options: [{ value: '-', label: mapBlockWord('Plain') }, ...drawingList.map((asset) => ({ value: asset.key, label: asset.name || asset.key }))] }}
+												config={{ color: '#2d579e', widthMode: 'auto' }}
+												onEvent={(_eventName, eventData) => {
+													if (eventData?.valueSelected) store.drawingSelect(eventData.valueSelected);
+												}}
+											/>
+										</span>
+									) : null}
+									<MapBlockImageButtons
+										mapDataGet={() => editorStore.data}
+										fileKey={mapAsset.key}
+										selectedIdListGet={() => (editorStore.config.mode === 'select' ? [...editorStore.selectedBlockIdsFinal] : [])}
+										drawing={drawing}
+										label={mapBlockWord('Image')}
+									/>
+								</>
 							) : null,
 						}}
 						onEvent={handleBarEvent}
@@ -312,11 +346,12 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 							isEditAllowed={isEditing}
 							editUnavailableReason="Switch the document to Edit to change the map"
 							toolbarTrailing={saveControls}
+							drawing={drawing}
 						/>
 					)}
 					{/* the map as it is in the editor now, unsaved changes included, as one file */}
 					<PanelPopup panelId="map-block-component" title={`${title} as a component`} isOpen={store.isComponentOpen && isLoaded} onClose={() => store.componentOpenSet(false)} className="map-block-component-dialog" bodyClassName="map-block-component-dialog-body">
-						{store.isComponentOpen && isLoaded ? <MapBlockComponentBody editorStore={editorStore} single={store.single} mapKey={mapAsset.key} /> : null}
+						{store.isComponentOpen && isLoaded ? <MapBlockComponentBody editorStore={editorStore} single={store.single} mapKey={mapAsset.key} drawing={drawing} /> : null}
 					</PanelPopup>
 				</div>
 			)}

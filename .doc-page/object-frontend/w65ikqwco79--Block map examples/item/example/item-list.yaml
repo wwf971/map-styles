@@ -43,3 +43,27 @@ assetList:
     name: Theatre seats (fan)
     pathList:
       - /example/map/seat-theatre
+  - key: tokyo-rail
+    kind: map
+    itemId: w7bm7kkysca
+    name: 東京の鉄道路線図
+    pathList:
+      - /example/map/tokyo-rail
+  - key: rail-line-color
+    kind: drawing
+    itemId: w7bm7kmo4bp
+    name: Each line in its own color
+    pathList:
+      - /example/drawing/rail-line-color
+  - key: rail-operator
+    kind: drawing
+    itemId: w7bm7koh9f7
+    name: By operator
+    pathList:
+      - /example/drawing/rail-operator
+  - key: rail-subway
+    kind: drawing
+    itemId: w7bm7kqb4h5
+    name: The subway, the rest faint
+    pathList:
+      - /example/drawing/rail-subway

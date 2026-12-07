@@ -37,6 +37,14 @@ export const TILE_MAP_CSS = `
 .tile-map-note.is-upper-right > .tile-map-note-text { bottom: calc(var(--tile-map-cell) * 0.06); left: var(--tile-map-gap); }
 .tile-map-note.is-lower-left > .tile-map-note-text { top: calc(var(--tile-map-cell) * 0.06); right: var(--tile-map-gap); }
 .tile-map-note.is-upper-left > .tile-map-note-text { bottom: calc(var(--tile-map-cell) * 0.06); right: var(--tile-map-gap); }
+.tile-map-line-layer { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.tile-map-line-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.tile-map-line-mark { position: absolute; box-sizing: border-box; border-style: solid; transform: translate(-50%, -50%); }
+.tile-map-line-mark.is-circle { border-radius: 999px; }
+.tile-map-note.is-name { line-height: 1.12; }
+.tile-map-note.is-above > .tile-map-note-text, .tile-map-note.is-below > .tile-map-note-text, .tile-map-note.is-center > .tile-map-note-text { text-align: center; }
+.tile-map-note.is-down > .tile-map-note-text { writing-mode: vertical-rl; text-orientation: mixed; line-height: 1; }
+.tile-map-note.is-name > .tile-map-note-text { paint-order: stroke fill; -webkit-text-stroke: calc(var(--tile-map-cell) * var(--tile-map-note) * 0.24) var(--tile-map-halo, transparent); }
 .tile-map-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: #364152; font-size: 12.5px; line-height: 1.3; }
 .tile-map-legend li { display: inline-flex; align-items: center; gap: 6px; }
 .tile-map-swatch { flex: 0 0 auto; box-sizing: border-box; width: 18px; height: 14px; border: 1.5px solid #9aa8b7; border-radius: 2px; background-color: #dfe6ee; }

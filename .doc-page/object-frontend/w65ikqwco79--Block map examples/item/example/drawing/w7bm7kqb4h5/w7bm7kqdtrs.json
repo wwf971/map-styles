@@ -1,0 +1,24 @@
+{
+  "label": "The subway, the rest faint",
+  "description": "The lines of Tokyo Metro and Toei in their colors over the JR and private lines in grey: the same map read as a subway map.",
+  "bundle": "beside",
+  "ruleList": [
+    {"class":"rail","color":"#C9CED6","strokeList":[{"color":"own","width":0.16}],"point":{"shape":"circle","size":0.34,"fill":"#FFFFFF","stroke":"own","strokeWidth":0.06,"strokeShared":"#1F2937"},"text":{"size":0.62,"color":"#1F2937","isBoldShared":true,"isDownAboveBelow":true,"halo":"#FBFAF6"}},
+    {"class":"metro","strokeList":[{"color":"own","width":0.32}],"point":{"size":0.5,"strokeWidth":0.09}},
+    {"class":"toei","strokeList":[{"color":"own","width":0.32}],"point":{"size":0.5,"strokeWidth":0.09}},
+    {"class":"metro-ginza","color":"#FF9500"},
+    {"class":"metro-marunouchi","color":"#F62E36"},
+    {"class":"metro-marunouchi-branch","color":"#F62E36"},
+    {"class":"metro-hibiya","color":"#B5B5AC"},
+    {"class":"metro-tozai","color":"#009BBF"},
+    {"class":"metro-chiyoda","color":"#00BB85"},
+    {"class":"metro-yurakucho","color":"#C1A470"},
+    {"class":"metro-fukutoshin","color":"#9C5E31"},
+    {"class":"metro-hanzomon","color":"#8F76D6"},
+    {"class":"metro-namboku","color":"#00AC9B"},
+    {"class":"toei-asakusa","color":"#E85298"},
+    {"class":"toei-mita","color":"#0079C2"},
+    {"class":"toei-shinjuku","color":"#6CBB5A"},
+    {"class":"toei-oedo","color":"#B6007A"}
+  ]
+}

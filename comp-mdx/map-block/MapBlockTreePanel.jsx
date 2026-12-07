@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { observer } from 'mobx-react-lite';
 import { TreeView } from '@wwf971/react-comp-misc';
-import { Eye, EyeOff, FlipHorizontal2, Folder, FolderOpen, FolderPlus, Grid3x3, Link2, Pentagon, RotateCw, Square, TriangleAlert } from 'lucide-react';
+import { Eye, EyeOff, FlipHorizontal2, Folder, FolderOpen, FolderPlus, Grid3x3, Link2, Pentagon, RotateCw, Spline, Square, TriangleAlert } from 'lucide-react';
 import { mapBlockWord } from './map-block-word';
 
 // The tree of the components of a map (doc/map-block-tree.md#the-tree-in-the-editor), the left side
@@ -44,7 +44,8 @@ const MapBlockTreeRow = observer(function MapBlockTreeRow({ itemData }) {
 	const isOpen = !store.treeState.closedById[component.id];
 	const Icon = component.kind === 'group' ? (isOpen ? FolderOpen : Folder)
 		: component.kind === 'transform' ? transformIconByType[component.type]
-			: component.shape.type === 'polygon' ? Pentagon : Square;
+			: component.kind === 'line' ? Spline
+				: component.shape.type === 'polygon' ? Pentagon : Square;
 	const problem = component.kind === 'transform' ? store.resolved.problemById.get(component.id) ?? '' : '';
 	const boundLabelList = component.kind === 'transform'
 		? Object.values(component.bind).filter(Boolean).map((boundId) => tree.compById.get(boundId)?.label || mapBlockWord('missing'))
@@ -57,6 +58,11 @@ const MapBlockTreeRow = observer(function MapBlockTreeRow({ itemData }) {
 			{component.kind === 'transform' ? (
 				<span className="map-block-tree-row-brief" title={mapBlockWord('{type} of {name}', { type: mapBlockWord(transformWordByType[component.type]), name: boundLabelList.join(', ') || mapBlockWord('nothing') })}>
 					{transformBriefGet(component)}{boundLabelList.length ? ` · ${boundLabelList.join(', ')}` : ''}
+				</span>
+			) : null}
+			{component.kind === 'line' ? (
+				<span className="map-block-tree-row-brief" title={mapBlockWord('{count} key points, {named} of them named', { count: component.pointList.length, named: component.pointList.filter((point) => point[2]).length })}>
+					{component.pointList.filter((point) => point[2]).length || component.pointList.length}
 				</span>
 			) : null}
 			{drawnByList.length > 0 ? (

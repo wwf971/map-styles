@@ -1,4 +1,5 @@
 import { mapBlockDataNewBuild, mapBlockDataTextBuild, mapBlockDataTextParse } from './MapBlockData';
+import { mapBlockDrawingTextParse } from './MapBlockDrawing';
 
 // Block maps kept as a frontend object (doc/map-block.md#maps-as-a-frontend-object): every map
 // is one asset of kind "map", its text the json of the map (MapBlockData.ts), lying in a
@@ -6,6 +7,34 @@ import { mapBlockDataNewBuild, mapBlockDataTextBuild, mapBlockDataTextParse } fr
 // modes share is here: which maps a partition holds, reading one, and the text of a new one.
 
 export const MAP_BLOCK_KIND_MAP = 'map';
+// a drawing: how the objects of a map are drawn (MapBlockDrawing.ts). An asset of its own, never a
+// part of a map: whoever shows a map names the drawing it is shown with
+export const MAP_BLOCK_KIND_DRAWING = 'drawing';
+
+// the drawings an object holds, in the order of its lists
+export function mapBlockDrawingListGet(service) {
+	return (service?.assetList(MAP_BLOCK_KIND_DRAWING) ?? []).filter((asset) => asset.status !== 'deleted');
+}
+
+// one drawing, by an asset reference (key, path, name:…): { status: loading | done | error | none,
+// data?, asset?, message }. no reference: none. the same text gives the same object back
+export function mapBlockDrawingRead(service, drawingRef) {
+	if (!service || !drawingRef) return { status: 'none', data: null, message: '' };
+	const asset = service.assetGet?.(drawingRef);
+	if (!asset) return { status: service.object?.status === 'done' ? 'error' : 'loading', data: null, message: `No drawing ${drawingRef}` };
+	const read = service.assetTextGet(asset.key);
+	if (read.status !== 'done') return { status: read.status, data: null, asset, message: read.message ?? '' };
+	let parsed = drawingByText.get(read.text);
+	if (!parsed) {
+		parsed = mapBlockDrawingTextParse(read.text);
+		drawingByText.set(read.text, parsed);
+		if (drawingByText.size > parsedCountMax) drawingByText.delete(drawingByText.keys().next().value);
+	}
+	if (parsed.code !== 0) return { status: 'error', data: null, asset, message: parsed.message };
+	return { status: 'done', data: parsed.data, asset, message: '' };
+}
+
+const drawingByText = new Map();
 
 // the partitions a mode offers: those the type declares, then any other holding a map
 export function mapBlockPartitionListGet(service) {

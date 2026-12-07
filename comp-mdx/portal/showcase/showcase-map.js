@@ -1,4 +1,4 @@
-import { mapBlockAssetRead } from '../../map-block/MapBlockObject.js';
+import { mapBlockAssetRead, mapBlockDrawingRead } from '../../map-block/MapBlockObject.js';
 import { t, tData } from '../../i18n/map-styles-i18n.js';
 
 // The maps of the portal Showcase as its parts read them (doc/map-styles-showcase.md): a map a
@@ -13,12 +13,24 @@ export function demoServiceGet(page, demo) {
 	return demo.object ? page.service.otherGet(demo.object) : page.service;
 }
 
-// the map of a demonstration: { status, data, asset, service, message }; a draft is read from the editor
+// how a map is drawn on the page (map-block/MapBlockDrawing.ts): the drawing the demonstration
+// names, else the one the page gives the map (plan.drawingByMap, by the key of the map). The
+// drawings are assets of the object providing the portal: the page is what shows the maps, so the
+// page says how. null: plainly (none named, "-", or not read yet)
+export function demoDrawingGet(page, drawingRef, mapKey) {
+	const ref = drawingRef || page.plan?.drawingByMap?.[mapKey] || '';
+	// "-": none on purpose (the map as it is by itself)
+	return ref && ref !== '-' ? mapBlockDrawingRead(page.service, ref).data : null;
+}
+
+// the map of a demonstration: { status, data, asset, service, drawing, message }; a draft is read from the editor
 export function demoMapRead(page, demo, mapRef = demo.map) {
 	if (demo.draft) {
 		const data = page.editor.dataGet(demo.draft);
 		if (!data) return { status: 'error', message: t('That map of yours was deleted'), service: null };
-		return { status: 'done', data, asset: { key: draftFileKeyGet(data, page.editor.draftGet(demo.draft)?.from) }, service: null, draftId: demo.draft };
+		const from = page.editor.draftGet(demo.draft)?.from;
+		// a copy of a map of the page is drawn as that map is
+		return { status: 'done', data, asset: { key: draftFileKeyGet(data, from) }, service: null, draftId: demo.draft, drawing: demoDrawingGet(page, demo.drawing, from?.map ?? '') };
 	}
 	const service = demoServiceGet(page, demo);
 	const asset = service?.assetGet?.(mapRef);
@@ -29,7 +41,7 @@ export function demoMapRead(page, demo, mapRef = demo.map) {
 		return { status: isObjectRead ? 'error' : 'loading', message: t('No map {map} in {object}', { map: mapRef, object: service?.object?.name || demo.object || t('the object') }), service };
 	}
 	const read = mapBlockAssetRead(service, asset.key);
-	return { ...read, asset, service };
+	return { ...read, asset, service, drawing: demoDrawingGet(page, demo.drawing, asset.key) };
 }
 
 // a map's name as a file name (of its data, its component, its image): the latin letters and digits

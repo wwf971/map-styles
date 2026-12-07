@@ -7,7 +7,7 @@ import { mapBlockDataTextBuild } from '../../map-block/MapBlockData';
 import { MapBlockSelect } from '../../map-block/MapBlockSelect.jsx';
 import { MapBlockImageButtons } from '../../map-block/image/MapBlockImageButtons.jsx';
 import { fileDownload } from '../../map-block/image/map-block-image-browser.js';
-import { demoMapChoiceListGet, demoMapRead, draftFileKeyGet, mapAspectGet } from './showcase-map.js';
+import { demoDrawingGet, demoMapChoiceListGet, demoMapRead, draftFileKeyGet, mapAspectGet } from './showcase-map.js';
 import { showcaseMapFactListGet } from './showcase-plan.js';
 import { t, tData } from '../../i18n/map-styles-i18n.js';
 
@@ -238,12 +238,12 @@ const ShowcaseEditorHome = observer(function ShowcaseEditorHome({ page }) {
 });
 
 // a map drawn small in a tile, as it is shown, without a frame of its own
-function TileMap({ mapData }) {
+function TileMap({ mapData, drawing = null }) {
 	return (
 		<span className="map-showcase-editor-tile-map">
 			<MapBlockSelect
 				data={{ mapData, blockSelectedIdList: [] }}
-				config={{ mode: 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true }}
+				config={{ mode: 'display', mapWidthMax: 980, backgroundColor: 'transparent', labelSize: mapData.view.labelSize ? undefined : LABEL_SIZE_FALLBACK, isLegendHidden: true, drawing }}
 			/>
 		</span>
 	);
@@ -261,7 +261,7 @@ const ShowcaseEditorTemplate = observer(function ShowcaseEditorTemplate({ page, 
 	return (
 		<ShowcaseEditorTile
 			pictureStyle={{ '--demo-ground': mapData.view.backgroundColor, '--fit-aspect': mapAspectGet(mapData) }}
-			picture={<TileMap mapData={mapData} />}
+			picture={<TileMap mapData={mapData} drawing={read.drawing} />}
 			name={template.name || mapData.label}
 			fact={factList.slice(0, 3).join(' · ')}
 			title={t('A copy of {name}, to change', { name: template.name || mapData.label })}
@@ -279,7 +279,7 @@ const ShowcaseEditorDraftTile = observer(function ShowcaseEditorDraftTile({ page
 	return (
 		<ShowcaseEditorTile
 			pictureStyle={{ '--demo-ground': mapData.view.backgroundColor, '--fit-aspect': mapAspectGet(mapData) }}
-			picture={<TileMap mapData={mapData} />}
+			picture={<TileMap mapData={mapData} drawing={demoDrawingGet(page, '', draft.from?.map ?? '')} />}
 			name={isDirty ? <>{name}<span className="map-showcase-dirty-dot" title={t('Unsaved changes')} aria-label={t('Unsaved changes')} /></> : name}
 			label={name}
 			fact={isDirty ? t('unsaved changes') : t('saved {time}', { time: timeTextDisplay(draft.timeChanged, { isYearShown: false }) })}
@@ -313,6 +313,8 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 	if (!editorStore) return null;
 	const mapData = editorStore.data;
 	const fileKey = draftFileKeyGet(mapData, draft.from);
+	// a copy of a map of the page is drawn as the page draws that map (showcase-map.js)
+	const drawing = demoDrawingGet(page, '', draft.from?.map ?? '');
 	const isDirty = editorStore.isDirty;
 	const save = () => editor.draftSave(draft.id);
 	// Ctrl/⌘+S anywhere in the map's part of the page saves it (not the browser's saving of the page)
@@ -345,6 +347,7 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 					<button type="button" className="map-showcase-button" title={t('Its data, which Open a file… reads back')} onClick={() => draftDataDownload(editor, draft.id)}>{t('Data')}</button>
 					<MapBlockImageButtons
 						mapDataGet={() => editorStore.data}
+						drawing={drawing}
 						fileKey={fileKey}
 						selectedIdListGet={() => (editorStore.config.mode === 'select' ? [...editorStore.selectedBlockIdsFinal] : [])}
 						buttonClassName="map-showcase-button"
@@ -353,7 +356,7 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 				</div>
 			</header>
 			<div className="map-showcase-editor-body">
-				<MapBlockEditor store={editorStore} isEditAllowed isFilled />
+				<MapBlockEditor store={editorStore} isEditAllowed isFilled drawing={drawing} />
 			</div>
 		</div>
 	);

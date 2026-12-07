@@ -13,6 +13,8 @@
 // The api bridge of the development server forwards a call to a page connected to it, so a
 // browser must have the page open (react-doc: main/doc_page_impl_api.md).
 import { mapBlockDataNormalize, mapBlockDataTextBuild, type MapBlockData } from '../comp-mdx/map-block/MapBlockData.ts'
+import { mapBlockDrawingNormalize, mapBlockDrawingTextBuild } from '../comp-mdx/map-block/MapBlockDrawing.ts'
+import { tokyoRailBuild, tokyoRailDrawingList } from './tokyo_rail.ts'
 
 const OBJECT_JAPAN = 'frontend:w65il1ops1t'
 const OBJECT_EXAMPLE = 'frontend:w65ikqwco79'
@@ -491,7 +493,14 @@ const SEED_LIST: MapSeed[] = [
 	{ object: OBJECT_EXAMPLE, key: 'jp-travel', name: '旅の記録（都道府県）', data: jpTravel },
 	{ object: OBJECT_EXAMPLE, key: 'seat-train', name: 'Train car seats (2+3)', data: seatTrain },
 	{ object: OBJECT_EXAMPLE, key: 'seat-theatre', name: 'Theatre seats (fan)', data: seatTheatre },
+	// a map of lines (tokyo_rail.ts): every railway a line, every station a named key point of it
+	{ object: OBJECT_EXAMPLE, key: 'tokyo-rail', name: '東京の鉄道路線図', data: tokyoRailBuild().data },
 ]
+
+// The drawings (MapBlockDrawing.ts): how the objects of a map are drawn, assets of their own, of
+// kind "drawing". A map names none of them: the document or the portal showing a map says which
+// drawing it is shown with (param.drawing, drawingByMap).
+const DRAWING_SEED_LIST: { object: string; key: string; name: string; data: Record<string, unknown> }[] = tokyoRailDrawingList.map((drawing) => ({ object: OBJECT_EXAMPLE, ...drawing }))
 
 function seedTextBuild(seed: MapSeed) {
 	const data = mapBlockDataNormalize({ formatVersion: 2, ...seed.data })
@@ -549,6 +558,24 @@ async function seedWrite(server: string, keyList: string[] = []) {
 		await apiCall(server, 'object/update', { ref: `asset:local/${asset.itemId}`, patch: { text } })
 		console.log(`updated  ${seed.key}`)
 	}
+	for (const seed of DRAWING_SEED_LIST.filter((one) => isWanted(one.key))) {
+		const text = mapBlockDrawingTextBuild(mapBlockDrawingNormalize(seed.data))
+		const asset = (await assetByKeyGet(seed.object)).get(seed.key)
+		if (!asset) {
+			await apiCall(server, 'object/create', {
+				memberOf: { ref: seed.object, key: seed.key, data: { kind: 'drawing', name: seed.name, pathList: [`/example/drawing/${seed.key}`], partition: 'example' } },
+				content: { text, lang: 'json', name: seed.name },
+			})
+			console.log(`made     ${seed.key}`)
+			continue
+		}
+		if (await assetTextRead(server, asset.itemId) === text) {
+			console.log(`same     ${seed.key}`)
+			continue
+		}
+		await apiCall(server, 'object/update', { ref: `asset:local/${asset.itemId}`, patch: { text } })
+		console.log(`updated  ${seed.key}`)
+	}
 	for (const one of SUBJECT_PATCH_LIST.filter((patch) => isWanted(patch.key))) {
 		const asset = (await assetByKeyGet(one.object)).get(one.key)
 		if (!asset) {
@@ -576,5 +603,6 @@ if (argList.includes('--print')) {
 	await seedWrite(argGet('--server').replace(/\/$/, ''), argGet('--only').split(',').map((key) => key.trim()).filter(Boolean))
 } else {
 	for (const seed of SEED_LIST) console.log(`${seed.key}: ${seedTextBuild(seed).length} characters`)
+	for (const seed of DRAWING_SEED_LIST) console.log(`${seed.key} (drawing): ${mapBlockDrawingTextBuild(mapBlockDrawingNormalize(seed.data)).length} characters`)
 	console.log('nothing written: --server <the address of the doc page> writes the maps, --print <key> prints one')
 }

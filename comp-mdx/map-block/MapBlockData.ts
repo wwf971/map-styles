@@ -1,6 +1,8 @@
 // The data of one block map (doc/map-block-data.md): a grid of cells, and the components
-// lying on it, blocks, the groups holding them (a tree: a group may hold groups) and the
-// transforms drawing them again (doc/map-block-tree.md). This file is the format: its types, how a
+// lying on it, blocks, lines through points of the grid (doc/map-block-line.md), the groups
+// holding them (a tree: a group may hold groups) and the transforms drawing them again
+// (doc/map-block-tree.md). A map says what its objects are and where they lie; how they are
+// drawn is given by whoever shows it (doc/map-block.md#a-map-is-geometry-its-look-is-given). This file is the format: its types, how a
 // map read from anywhere is made valid, how it is written as text, how the format of the first
 // version is read, and what a shape is (a rectangle of cells, or a polygon on the grid lines).
 import {
@@ -35,6 +37,9 @@ type MapBlockCompBase = {
   label: string
   // not drawn, and nothing it holds: the eye of its row in the tree (doc/map-block-tree.md#visibility)
   isHidden?: true
+  // what the object is, in words of whoever uses the map (jr, metro, ginza): what a drawing
+  // goes by to draw it (MapBlockDrawing.ts). The map itself reads nothing into them
+  classList?: string[]
   // free data of whoever uses the map (an application linking a block to its own items)
   metadata?: Record<string, unknown>
 }
@@ -131,7 +136,19 @@ export type MapBlockTransformRotate = MapBlockTransformBase & {
 }
 export type MapBlockTransform = MapBlockTransformArray | MapBlockTransformMirror | MapBlockTransformRotate
 
-export type MapBlockComp = MapBlockBlock | MapBlockGroup | MapBlockTransform
+// A line (doc/map-block-line.md): no shape, a run through key points, each a point of the grid
+// (a crossing of grid lines). A key point may have a name (a station of a railway), and say where
+// its name stands from it. The line says nothing of how it is drawn.
+//   [row, col]   [row, col, name]   [row, col, name, place]
+export type MapBlockLinePoint = [number, number] | [number, number, string] | [number, number, string, MapBlockNotePlace]
+export type MapBlockLine = MapBlockCompBase & {
+  kind: 'line'
+  pointList: MapBlockLinePoint[]
+  // its last point joined back to its first (a loop)
+  isClosed?: true
+}
+
+export type MapBlockComp = MapBlockBlock | MapBlockGroup | MapBlockTransform | MapBlockLine
 // a component that has a place on the map: a block, or a group drawn with its name
 export type MapBlockCompShaped = MapBlockBlock | (MapBlockGroup & { shape: MapBlockShape })
 
@@ -386,7 +403,14 @@ function compNormalize(compRaw: any, styleIdSet: ReadonlySet<string> = new Set()
   const label = String(compRaw.label ?? '')
   const hidden = compRaw.isHidden === true ? { isHidden: true as const } : {}
   const metadata = compRaw.metadata && typeof compRaw.metadata === 'object' && Object.keys(compRaw.metadata).length > 0 ? { metadata: { ...compRaw.metadata } } : {}
+  const classList = classListNormalize(compRaw.classList)
+  const classes = classList.length > 0 ? { classList } : {}
   if (compRaw.kind === 'transform') return transformNormalize(compRaw, { id, label, hidden, metadata })
+  if (compRaw.kind === 'line') {
+    const pointList = linePointListNormalize(compRaw.pointList)
+    if (pointList.length < 2) return null
+    return { id, kind: 'line', label, pointList, ...(compRaw.isClosed === true ? { isClosed: true as const } : {}), ...classes, ...hidden, ...metadata }
+  }
   const shape = shapeNormalize(compRaw.shape)
   // the keys in the order a line of the tight text reads well: what it is, then where
   if (compRaw.kind === 'group') {
@@ -412,9 +436,44 @@ function compNormalize(compRaw: any, styleIdSet: ReadonlySet<string> = new Set()
     ...(typeof compRaw.styleId === 'string' && styleIdSet.has(compRaw.styleId) ? { styleId: compRaw.styleId } : {}),
     ...(compRaw.labelDirection === 'vertical' ? { labelDirection: 'vertical' as const } : {}),
     ...(pointOptionalNormalize(compRaw.labelAt) ? { labelAt: pointOptionalNormalize(compRaw.labelAt)! } : {}),
+    ...classes,
     ...hidden,
     ...metadata,
   }
+}
+
+// the classes of an object: words of letters, digits, "-" and "_", each once
+export function classListNormalize(classListRaw: unknown): string[] {
+  const list = typeof classListRaw === 'string' ? classListRaw.split(/[\s,]+/) : Array.isArray(classListRaw) ? classListRaw.map(String) : []
+  return [...new Set(list.map((name) => name.trim()).filter((name) => /^[A-Za-z0-9_-]+$/.test(name)))]
+}
+
+// the key points of a line as they are kept: on the points of the grid (whole lines), a name
+// only where there is one, a place only where it is not the usual one (right of the point), and
+// no point twice in a row unless it is named
+export function linePointListNormalize(pointListRaw: unknown): MapBlockLinePoint[] {
+  const pointList: MapBlockLinePoint[] = []
+  for (const pointRaw of Array.isArray(pointListRaw) ? pointListRaw : []) {
+    if (!Array.isArray(pointRaw) || pointRaw.length < 2) continue
+    const row = Math.round(Number(pointRaw[0]))
+    const col = Math.round(Number(pointRaw[1]))
+    if (!Number.isFinite(row) || !Number.isFinite(col)) continue
+    const name = typeof pointRaw[2] === 'string' ? pointRaw[2].trim() : ''
+    const place = MAP_BLOCK_NOTE_PLACE_LIST.includes(pointRaw[3]) && pointRaw[3] !== 'right' ? pointRaw[3] as MapBlockNotePlace : null
+    const pointLast = pointList[pointList.length - 1]
+    if (pointLast && pointLast[0] === row && pointLast[1] === col && (!name || !pointLast[2])) {
+      // the same point again: one point, with the name either has
+      if (name) pointList[pointList.length - 1] = place ? [row, col, name, place] : [row, col, name]
+      continue
+    }
+    pointList.push(!name ? [row, col] : place ? [row, col, name, place] : [row, col, name])
+  }
+  return pointList
+}
+
+// a key point at another place, with the name and the place of its name kept
+export function linePointAtSet(point: MapBlockLinePoint, row: number, col: number): MapBlockLinePoint {
+  return point.length === 2 ? [row, col] : point.length === 3 ? [row, col, point[2]] : [row, col, point[2], point[3]]
 }
 
 function numberFinite(valueRaw: unknown, fallback: number) {
@@ -647,7 +706,7 @@ export function shapeClone(shape: MapBlockShape): MapBlockShape {
 
 // the shape of a component, or nothing: a group that only holds and a transform have none
 export function compShapeGet(component: MapBlockComp | undefined | null): MapBlockShape | null {
-  return component && component.kind !== 'transform' ? component.shape ?? null : null
+  return component && (component.kind === 'block' || component.kind === 'group') ? component.shape ?? null : null
 }
 
 // the point of a block's label moved with the block: after a move, after a change of density
