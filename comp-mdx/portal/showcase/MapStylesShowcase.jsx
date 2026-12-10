@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { SegmentedControl } from '@wwf971/react-comp-misc';
+import { GalleryHorizontal, LayoutGrid } from 'lucide-react';
 import { mapStylesLanguage, t, tData } from '../../i18n/map-styles-i18n.js';
 import { MapStylesLanguageSwitch } from '../../i18n/MapStylesLanguageSwitch.jsx';
 import { demoMapChoiceListGet, demoMapRead } from './showcase-map.js';
@@ -19,7 +20,7 @@ import './MapStylesShowcase.css';
 //   ┌──────────────────────────────────────────────────────────────────────────┐
 //   │ ▦ map-styles                                        Documents   GitHub ↗ │  the bar
 //   │              Maps drawn in styles of their own                           │  the head
-//   │              [ Maps | Components | Studio ]                              │  the topics
+//   │              [ Maps | Components | Studio ]          [ Ring | Grid ]     │  the topics, the view
 //   │              what the topic gives, in a sentence                         │
 //   │     ┌──────┐   ┌══════════════════┐   ┌──────┐                           │  the stage: the
 //   │     │      │   ║   the one in     ║   │      │                           │  demonstrations,
@@ -34,6 +35,9 @@ import './MapStylesShowcase.css';
 //   param.title, param.text   the head of the page (byLanguage: its words in another language)
 //   param.topicList           the topics and their demonstrations
 //   param.linkList            links of the bar leading elsewhere: [{ label, url }]
+//
+// The demonstrations of a topic stand on a ring, or, the reader's other choice, all at once in a grid
+// (the switch Ring | Grid at the right of the topics, ShowcaseStage.jsx); the choice is remembered.
 //
 // A topic of kind editor is no ring: it is the editor (ShowcaseEditor.jsx), where the reader makes
 // maps of their own, kept in the browser (ShowcaseEditorStore.js); the head of the page folds away
@@ -155,11 +159,14 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 				</section>
 				{plan.topicList.length > 0 ? (
 					<nav className="map-showcase-topic" aria-label={t('What the package gives')}>
-						<SegmentedControl
-							data={{ valueSelected: topic?.id, options: plan.topicList.map((one) => ({ value: one.id, label: tData(one, 'label') })) }}
-							config={{ color: '#1c2430', widthMode: 'equal', classNameTrack: 'map-showcase-topic-track' }}
-							onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) page.topicShow(eventData.valueSelected); }}
-						/>
+						<div className="map-showcase-topic-row">
+							<SegmentedControl
+								data={{ valueSelected: topic?.id, options: plan.topicList.map((one) => ({ value: one.id, label: tData(one, 'label') })) }}
+								config={{ color: '#1c2430', widthMode: 'equal', classNameTrack: 'map-showcase-topic-track' }}
+								onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) page.topicShow(eventData.valueSelected); }}
+							/>
+							{topic && !isEditorShown ? <ShowcaseViewSwitch store={store} /> : null}
+						</div>
 						{topic ? (
 							<p className="map-showcase-topic-line" key={topic.id}>
 								<strong>{tData(topic, 'title')}</strong>
@@ -174,6 +181,25 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 					<p className="map-showcase-problem" role="status">{t('Left out of the plan: {list}', { list: plan.problemList.join('; ') })}</p>
 				) : null}
 			</main>
+		</div>
+	);
+});
+
+// how the demonstrations are shown: on a ring, or all at once in a grid (a state, so a segmented
+// control: the view shown is the one marked). equal widths, so nothing is measured when the words
+// change with the language
+const ShowcaseViewSwitch = observer(function ShowcaseViewSwitch({ store }) {
+	const optionList = [
+		{ value: 'ring', label: <span className="map-showcase-view-label" title={t('One at a time, passing by')}><GalleryHorizontal size={15} strokeWidth={2.2} aria-hidden="true" />{t('Ring')}</span> },
+		{ value: 'grid', label: <span className="map-showcase-view-label" title={t('All at once')}><LayoutGrid size={15} strokeWidth={2.2} aria-hidden="true" />{t('Grid')}</span> },
+	];
+	return (
+		<div className="map-showcase-view" aria-label={t('How the demonstrations are shown')}>
+			<SegmentedControl
+				data={{ valueSelected: store.view, options: optionList }}
+				config={{ color: '#1c2430', widthMode: 'equal', classNameTrack: 'map-showcase-view-track' }}
+				onEvent={(_eventName, eventData) => { if (eventData?.valueSelected) store.viewSet(eventData.valueSelected); }}
+			/>
 		</div>
 	);
 });

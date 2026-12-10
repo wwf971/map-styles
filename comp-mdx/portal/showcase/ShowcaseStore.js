@@ -1,11 +1,27 @@
 import { makeAutoObservable } from 'mobx';
 import { showcaseIndexStep } from './showcase-plan.js';
 
-// What the portal Showcase keeps beside its place (doc/map-styles-showcase.md#the-state): which
-// demonstration stands in the middle of each topic, and whether the pointer rests on it, which
-// holds the passing by. The topic shown and the demonstration enlarged are the place of the
+// how the demonstrations of a topic are shown: on a ring, one in the middle at a time and turning,
+// or all at once in a grid. the reader's choice, for every topic, remembered in this browser
+export const SHOWCASE_VIEW_LIST = ['ring', 'grid'];
+const VIEW_STORAGE_KEY = 'map-styles.showcase.view';
+
+function viewRead() {
+	try {
+		const view = globalThis.localStorage?.getItem(VIEW_STORAGE_KEY);
+		return SHOWCASE_VIEW_LIST.includes(view) ? view : 'ring';
+	} catch {
+		return 'ring';
+	}
+}
+
+// What the portal Showcase keeps beside its place (doc/map-styles-showcase.md#the-state): how the
+// demonstrations are shown (a ring or a grid), which demonstration stands in the middle of each
+// topic, and whether the pointer rests on it, which holds the passing by. The topic shown and the demonstration enlarged are the place of the
 // portal, in the address; they are not kept here.
 export class ShowcaseStore {
+	// a ring or a grid (SHOWCASE_VIEW_LIST)
+	view = viewRead();
 	// the demonstration in the middle, by topic: a topic left and come back to is where it was
 	indexByTopicId = {};
 	// the pointer is on the demonstration in the middle, or on the controls under it
@@ -43,6 +59,17 @@ export class ShowcaseStore {
 	demoShow(topic, demoId) {
 		const index = topic?.demoList.findIndex((demo) => demo.id === demoId) ?? -1;
 		if (index >= 0) this.indexSet(topic, index);
+	}
+
+	viewSet(view) {
+		if (!SHOWCASE_VIEW_LIST.includes(view) || view === this.view) return;
+		this.view = view;
+		this.isHeld = false;
+		try {
+			globalThis.localStorage?.setItem(VIEW_STORAGE_KEY, view);
+		} catch {
+			// for this visit only
+		}
 	}
 
 	heldSet(isHeld) {

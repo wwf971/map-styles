@@ -1,12 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
 import { ShowcaseDemo } from './ShowcaseDemo.jsx';
-import { showcaseOffsetGet } from './showcase-plan.js';
+import { SHOWCASE_GRID, showcaseGridGet, showcaseOffsetGet } from './showcase-plan.js';
 import { t, tData } from '../../i18n/map-styles-i18n.js';
 
 // The stage of the portal Showcase (doc/map-styles-showcase.md#the-stage): the demonstrations of
 // the topic shown, as cards side by side on a ring. One stands in the middle, its neighbours
-// smaller beside it; every few seconds the ring turns by one, on its own.
+// smaller beside it; every few seconds the ring turns by one, on its own. Or, the reader's other
+// choice (the view Grid, ShowcaseStore.view), all of them at once in a grid that fits the stage
+// (showcaseGridGet), which does not turn: a press on any card enlarges it.
 //
 //   the reader turns it      a press on a card beside the middle, the arrows, the dots, ← and →,
 //                            a swipe (a drag sideways, the wheel sideways)
@@ -48,7 +50,42 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 	const count = demoList.length;
 	const indexActive = store.indexGet(topic);
 	const isFocused = Boolean(demoFocused);
-	const isTurning = count > 1 && !isFocused && !store.isHeld && isPageSeen && isMotionWanted;
+	const isGrid = store.view === 'grid';
+	const isTurning = !isGrid && count > 1 && !isFocused && !store.isHeld && isPageSeen && isMotionWanted;
+
+	// the grid: its columns and the size of a card, from the size of the stage, measured again when
+	// the stage is resized (the window), never while anything moves
+	const [gridSize, gridSizeSet] = useState(null);
+	useLayoutEffect(() => {
+		const stage = stageRef.current;
+		if (!isGrid || !stage) return undefined;
+		const measure = () => {
+			const style = getComputedStyle(stage);
+			const width = stage.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+			const height = stage.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+			gridSizeSet((sizePrev) => (sizePrev && sizePrev.width === width && sizePrev.height === height ? sizePrev : { width, height }));
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(stage);
+		return () => observer.disconnect();
+	}, [isGrid]);
+	const grid = isGrid && gridSize ? showcaseGridGet(gridSize.width, gridSize.height, count) : null;
+
+	// a card of the grid enlarged covers the stage where it is scrolled to the top; let go, the grid
+	// is where it was
+	const gridScrollTopRef = useRef(0);
+	useLayoutEffect(() => {
+		const stage = stageRef.current;
+		if (!isGrid || !stage) return;
+		if (isFocused) {
+			gridScrollTopRef.current = stage.scrollTop;
+			stage.scrollTop = 0;
+		} else if (gridScrollTopRef.current) {
+			stage.scrollTop = gridScrollTopRef.current;
+			gridScrollTopRef.current = 0;
+		}
+	}, [isGrid, isFocused]);
 
 	useEffect(() => {
 		const visibilityHandle = () => isPageSeenSet(document.visibilityState !== 'hidden');
@@ -114,7 +151,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 	});
 
 	const turn = (step) => {
-		if (isFocused || count < 2) return;
+		if (isFocused || isGrid || count < 2) return;
 		store.step(topic, step);
 	};
 
@@ -126,7 +163,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 		} else if (event.key === 'ArrowRight') {
 			event.preventDefault();
 			turn(1);
-		} else if (event.key === 'Enter' || event.key === ' ') {
+		} else if ((event.key === 'Enter' || event.key === ' ') && !isGrid) {
 			event.preventDefault();
 			page.demoFocus(demoList[indexActive]);
 		}
@@ -134,7 +171,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 
 	// a drag sideways over the cards turns the ring; the click ending it presses no card
 	const pointerDownHandle = (event) => {
-		if (isFocused || event.button !== 0) return;
+		if (isFocused || isGrid || event.button !== 0) return;
 		swipeRef.current = { pointerId: event.pointerId, clientX: event.clientX, clientY: event.clientY };
 	};
 	const pointerUpHandle = (event) => {
@@ -147,7 +184,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 		turn(moveX < 0 ? 1 : -1);
 	};
 	const wheelHandle = (event) => {
-		if (isFocused || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
+		if (isFocused || isGrid || Math.abs(event.deltaX) <= Math.abs(event.deltaY)) return;
 		const wheel = wheelRef.current;
 		const now = performance.now();
 		if (now < wheel.restUntil) return;
@@ -158,18 +195,25 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 		wheel.restUntil = now + WHEEL_REST_MS;
 	};
 
+	// a card of the ring: the one in the middle is enlarged, another comes to the middle; a card of
+	// the grid is enlarged, and stands in the middle of the ring if the reader goes back to it
 	const cardPress = (demo, index) => {
 		if (performance.now() < clickSwallowUntilRef.current) return;
-		if (index === indexActive) page.demoFocus(demo);
+		if (isGrid) {
+			store.indexSet(topic, index);
+			page.demoFocus(demo);
+		} else if (index === indexActive) page.demoFocus(demo);
 		else store.indexSet(topic, index);
 	};
+	const gridStyle = grid ? { '--grid-col-count': grid.colCount, '--grid-card-w': `${grid.cardWidth}px`, '--grid-card-h': `${grid.cardHeight}px`, '--grid-gap': `${SHOWCASE_GRID.gap}px` } : undefined;
 
 	return (
-		<section className={`map-showcase-stage-shell ${isFocused ? 'is-focused' : ''}`} aria-roledescription="carousel" aria-label={t('{label}: demonstrations', { label: tData(topic, 'label') })}>
+		<section className={`map-showcase-stage-shell ${isFocused ? 'is-focused' : ''}`} aria-roledescription={isGrid ? undefined : 'carousel'} aria-label={t('{label}: demonstrations', { label: tData(topic, 'label') })}>
 			<div
 				ref={stageRef}
-				className="map-showcase-stage"
-				tabIndex={isFocused ? -1 : 0}
+				className={`map-showcase-stage ${isGrid ? 'is-grid' : 'is-ring'} ${grid?.isScrolled ? 'is-scrolled' : ''}`}
+				style={gridStyle}
+				tabIndex={isFocused || isGrid ? -1 : 0}
 				onKeyDown={keyHandle}
 				onPointerDown={pointerDownHandle}
 				onPointerUp={pointerUpHandle}
@@ -186,11 +230,11 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 							key={demo.id}
 							className={`map-showcase-card is-kind-${demo.kind} ${isActive ? 'is-active' : ''} ${isThisFocused ? 'is-focused' : ''} ${isFocused && !isThisFocused ? 'is-away' : ''} ${jumpIdSet.has(demo.id) ? 'is-jump' : ''}`}
 							style={{ '--offset': offset, '--offset-abs': Math.abs(offset) }}
-							aria-roledescription="slide"
+							aria-roledescription={isGrid ? undefined : 'slide'}
 							aria-label={t('{index} of {count}: {title}', { index: index + 1, count, title: tData(demo, 'title') })}
-							aria-hidden={isFocused ? !isThisFocused : Math.abs(offset) > 1}
-							onPointerEnter={isActive && !isFocused ? () => store.heldSet(true) : undefined}
-							onPointerLeave={isActive && !isFocused ? () => store.heldSet(false) : undefined}
+							aria-hidden={isFocused ? !isThisFocused : !isGrid && Math.abs(offset) > 1}
+							onPointerEnter={isActive && !isFocused && !isGrid ? () => store.heldSet(true) : undefined}
+							onPointerLeave={isActive && !isFocused && !isGrid ? () => store.heldSet(false) : undefined}
 						>
 							<div className="map-showcase-card-lift" aria-hidden="true" />
 							<div className="map-showcase-card-face">
@@ -204,11 +248,11 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 								<button
 									type="button"
 									className="map-showcase-card-hit"
-									tabIndex={-1}
-									aria-label={t(isActive ? 'Enlarge: {title}' : 'Show: {title}', { title: tData(demo, 'title') })}
+									tabIndex={isGrid && !isFocused ? 0 : -1}
+									aria-label={t(isActive || isGrid ? 'Enlarge: {title}' : 'Show: {title}', { title: tData(demo, 'title') })}
 									onClick={() => cardPress(demo, index)}
 								>
-									{isActive ? <span className="map-showcase-card-open" aria-hidden="true">{t('Open')}<span className="map-showcase-card-open-mark">⤢</span></span> : null}
+									{isActive || isGrid ? <span className="map-showcase-card-open" aria-hidden="true">{t('Open')}<span className="map-showcase-card-open-mark">⤢</span></span> : null}
 								</button>
 							)}
 							</div>
@@ -216,7 +260,7 @@ export const ShowcaseStage = observer(function ShowcaseStage({ page }) {
 					);
 				})}
 			</div>
-			{count > 1 ? (
+			{count > 1 && !isGrid ? (
 				<div className="map-showcase-turn" onPointerEnter={() => store.heldSet(true)} onPointerLeave={() => store.heldSet(false)} aria-hidden={isFocused}>
 					<button type="button" className="map-showcase-turn-arrow" onClick={() => turn(-1)} aria-label={t('The demonstration before')} tabIndex={isFocused ? -1 : 0}>‹</button>
 					{/* a dot a demonstration, and a pill over the one in the middle: both are moved by
