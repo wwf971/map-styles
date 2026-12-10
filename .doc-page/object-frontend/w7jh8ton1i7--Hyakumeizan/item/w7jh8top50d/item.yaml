@@ -1,0 +1,28 @@
+itemId: w7jh8top50d
+name: ""
+lang: yaml
+contentType: text/yaml
+fileExt: yaml
+owner:
+  ref: frontend:w7jh8ton1i7
+  role: entry
+versionIdHead: w7jh8torbvk
+isDeleted: false
+isLocked: false
+timeCreated: 20261211_01245543+09
+versionList:
+  - versionId: w7jh8torbvk
+    versionIdPrevList: []
+    time: 20261211_01245543+09
+    note: the entry of the frontend object 日本百名山
+    size: 327
+    hash: 1c03242e9ff7bf8d55e155da568edccb18a73550
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261211_01245543+09
+    versionId: w7jh8torbvk
+  - eventType: updateInPlace
+    time: 20261211_01250221+09
+    versionId: w7jh8torbvk

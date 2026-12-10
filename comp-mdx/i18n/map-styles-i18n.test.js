@@ -10,8 +10,8 @@ import { mapBlockWord } from '../map-block/map-block-word.ts';
 import { MAP_BLOCK_NOTE_PLACE_LIST, MAP_BLOCK_NOTE_SYMBOL_LIST, MAP_BLOCK_STYLE_LINE_LIST, MAP_BLOCK_STYLE_PATTERN_LIST } from '../map-block/MapBlockData.ts';
 import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST } from '../map-block/single/map-single-build.js';
 
-// The languages of the package (doc/map-styles-language.md): every text the components give to t or
-// mapBlockWord has its other language, written in English it has Japanese, written in Japanese it has
+// The languages of the package (doc/map-styles-language.md): every text the components give to t,
+// mapBlockWord or iconMapWord (w in comp-mdx/icon-map/) has its other language, written in English it has Japanese, written in Japanese it has
 // English; so has every text they hand on indirectly (an option list, a hint, a refusal).
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -36,7 +36,7 @@ function literalList() {
 	const wordSet = new Set();
 	for (const path of sourceList()) {
 		const text = readFileSync(path, 'utf8').replace(/^\s*\/\/.*$/gm, '');
-		for (const match of text.matchAll(/\b(?:mapBlockWord|t)\(\s*([^()]*?)(?:,\s*\{|\))/g)) {
+		for (const match of text.matchAll(/\b(?:mapBlockWord|iconMapWord|w|t)\(\s*([^()]*?)(?:,\s*\{|\))/g)) {
 			for (const literal of match[1].matchAll(/'((?:[^'\\]|\\.)*)'/g)) wordSet.add(literal[1].replace(/\\'/g, "'"));
 		}
 	}

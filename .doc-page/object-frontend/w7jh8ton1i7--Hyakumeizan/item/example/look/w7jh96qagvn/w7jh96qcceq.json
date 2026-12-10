@@ -1,0 +1,129 @@
+{
+  "label": "山域",
+  "sea": "#e3f0fb",
+  "land": {
+    "fill": "#f6f1e4",
+    "stroke": "#c9bea3",
+    "strokeWidth": 0.1
+  },
+  "note": {
+    "color": "#7f9cb8",
+    "size": 1.2
+  },
+  "iconSize": 3.6,
+  "icon": {
+    "fill": "own",
+    "stroke": "#26303d",
+    "strokeWidth": 2.6,
+    "cap": "",
+    "capDepth": 0.26,
+    "plume": "#d5dbe3",
+    "tint": 0,
+    "mark": "",
+    "markColor": "#e0262f"
+  },
+  "name": {
+    "size": 0.8,
+    "color": "#1f2937",
+    "isBold": false
+  },
+  "ruleList": [
+    {
+      "group": "hokkaido",
+      "color": "#0ea5e9",
+      "label": "北海道"
+    },
+    {
+      "group": "tohoku",
+      "color": "#db2777",
+      "label": "東北"
+    },
+    {
+      "group": "kitakanto",
+      "color": "#f59e0b",
+      "label": "北関東・尾瀬・日光"
+    },
+    {
+      "group": "joshinetsu",
+      "color": "#9333ea",
+      "label": "上信越"
+    },
+    {
+      "group": "chichibu",
+      "color": "#ec4899",
+      "label": "秩父・多摩・南関東"
+    },
+    {
+      "group": "kita-alps",
+      "color": "#16a34a",
+      "label": "北アルプス"
+    },
+    {
+      "group": "chuo-alps",
+      "color": "#84a828",
+      "label": "美ヶ原・八ヶ岳・中央アルプス"
+    },
+    {
+      "group": "minami-alps",
+      "color": "#1d4ed8",
+      "label": "南アルプス"
+    },
+    {
+      "group": "kinki-shikoku",
+      "color": "#57606f",
+      "label": "北陸・近畿・中国・四国"
+    },
+    {
+      "group": "kyushu",
+      "color": "#dc2626",
+      "label": "九州"
+    },
+    {
+      "class": "height-3000",
+      "icon": {
+        "cap": "#ffffff",
+        "capDepth": 0.3
+      }
+    },
+    {
+      "class": "height-2500",
+      "icon": {
+        "cap": "#ffffff"
+      }
+    },
+    {
+      "class": "climbed",
+      "icon": {
+        "markColor": "#e0262f",
+        "mark": "flag"
+      },
+      "name": {
+        "isBold": true
+      }
+    },
+    {
+      "class": "not-climbed",
+      "icon": {
+        "stroke": "#8e99a8",
+        "cap": "",
+        "tint": 0.68
+      },
+      "name": {
+        "color": "#667085"
+      }
+    }
+  ],
+  "description": "Each area in a color of its own, as the map of camp-outdoor.com has them; snow on the summits of 2500 m and higher; an icon as large as its mountain is high.",
+  "iconScale": {
+    "fact": "height",
+    "domain": [
+      900,
+      3800
+    ],
+    "range": [
+      0.52,
+      1
+    ],
+    "power": 0.75
+  }
+}

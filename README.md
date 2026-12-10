@@ -1,6 +1,6 @@
 # map-styles
 
-A [react-doc](https://github.com/wwf971/react-doc) package of maps drawn in styles of their own: **block maps**, grids of cells with blocks on them (rectangles and polygons, in groups), shown, selected in and edited in place, and kept as frontend objects; and on them the **selection of Japanese areas** (regions, prefectures and municipalities).
+A [react-doc](https://github.com/wwf971/react-doc) package of maps drawn in styles of their own: **block maps**, grids of cells with blocks on them (rectangles and polygons, in groups), shown, selected in and edited in place, and kept as frontend objects; on them the **selection of Japanese areas** (regions, prefectures and municipalities); and **icon maps**, items with icons of their own on a map laid out to show them large and in a gallery, with a climbing log of the hundred famous mountains of Japan (日本百名山) built on them.
 
 [![The tile map of the Japanese prefectures, with prefectures of Kanto, Chubu and Kinki selected](doc/image/map-jp-prefecture.png)](https://wwf971.github.io/map-styles/)
 
@@ -16,6 +16,6 @@ The repository is the package: `doc-package.yaml` is its config, `doc/README.md`
 node <react-doc checkout>/main/frontend/cli/doc-cli.js dev <this folder> --port 45185
 ```
 
-`npm test` runs the tests of the block maps (node with tsx).
+`npm test` runs the tests of the package (node with tsx).
 
 `sh script-build/pages-deploy.sh` builds the page from what is committed and publishes it on the branch `gh-pages`.

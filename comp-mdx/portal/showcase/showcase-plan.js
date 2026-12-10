@@ -30,6 +30,8 @@
 //           component: select       # kind component: select (default) | view
 //           state: react            # kind component: react (default) | mobx
 //           mode: selector          # kind mode: a mode of the object; param: its parameters
+//           isFilled: true          # kind mode: enlarged, the mode fills the card (its own map zooms and
+//                                   # pans inside) instead of standing in a body that scrolls
 //       templateList:               # kind editor: the maps offered to start from, [{ object?, map }];
 //         - { map: us-state }       # absent: every map a demonstration of the page shows
 //
@@ -117,6 +119,7 @@ function demoRead(demoRaw) {
 	if (kind === 'mode') {
 		demo.mode = textGet(demoRaw.mode);
 		demo.param = demoRaw.param && typeof demoRaw.param === 'object' ? demoRaw.param : {};
+		if (demoRaw.isFilled === true) demo.isFilled = true;
 		return { demo };
 	}
 	demo.map = textGet(demoRaw.map);
@@ -210,6 +213,35 @@ export function showcaseOffsetGet(index, indexActive, count) {
 	// two cards: the other one always to the right
 	if (count === 2 && offset === -1) offset = 1;
 	return offset;
+}
+
+// the demonstrations of a topic as a grid (the view Grid): the number of columns that makes the cards
+// largest while every card is in the stage at once, a card neither much taller nor much wider than
+// a card of the ring (its width over its height between aspectMin and aspectMax). where the cards
+// would be too small to read (narrower than widthMin, lower than heightMin), as many columns of
+// cards widthScroll wide as fit, and the stage scrolls
+export const SHOWCASE_GRID = { gap: 16, aspectMin: 0.85, aspectMax: 1.6, aspectScroll: 1.15, widthMin: 240, heightMin: 200, widthScroll: 300 };
+
+export function showcaseGridGet(width, height, count, grid = SHOWCASE_GRID) {
+	const { gap, aspectMin, aspectMax, aspectScroll, widthMin, heightMin, widthScroll } = grid;
+	if (count <= 0 || width <= 0 || height <= 0) return { colCount: 1, cardWidth: 0, cardHeight: 0, isScrolled: false };
+	let best = null;
+	for (let colCount = 1; colCount <= count; colCount += 1) {
+		const rowCount = Math.ceil(count / colCount);
+		const cellWidth = (width - gap * (colCount - 1)) / colCount;
+		const cellHeight = (height - gap * (rowCount - 1)) / rowCount;
+		const cardWidth = Math.min(cellWidth, cellHeight * aspectMax);
+		const cardHeight = Math.min(cellHeight, cellWidth / aspectMin);
+		if (cardWidth <= 0 || cardHeight <= 0) continue;
+		// the larger cards win; of two as large, the one with fewer rows (the stage is wider than tall)
+		if (!best || cardWidth * cardHeight > best.cardWidth * best.cardHeight * 1.001) best = { colCount, cardWidth, cardHeight };
+	}
+	if (best && best.cardWidth >= Math.min(widthMin, width) && best.cardHeight >= heightMin) {
+		return { colCount: best.colCount, cardWidth: Math.floor(best.cardWidth), cardHeight: Math.floor(best.cardHeight), isScrolled: false };
+	}
+	const colCount = Math.max(1, Math.min(count, Math.floor((width + gap) / (widthScroll + gap))));
+	const cardWidth = Math.floor((width - gap * (colCount - 1)) / colCount);
+	return { colCount, cardWidth, cardHeight: Math.floor(cardWidth / aspectScroll), isScrolled: true };
 }
 
 // what a map is, in numbers a card shows: its blocks, its groups, its grid, and what it has more;

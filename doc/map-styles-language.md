@@ -33,11 +33,13 @@ tData(topic, 'title')                // a word of the plan: byLanguage.{code}.ti
 
 `comp-mdx/map-block/` is general and holds no Japanese. Its words go through `mapBlockWord` (`map-block-word.ts`), which writes them as they are, in English. The package's language module sets it to `t` when it is read (`mapBlockWordSet`), so the editor, the render, the properties of the store and the single-file panel speak the language shown. Another application using block maps sets its own function, or none.
 
+`comp-mdx/icon-map/` is the same: its words go through `iconMapWord` (`icon-map-word.ts`, written `w` in its files), set to `t` when this module is read. The climbing log (`comp-mdx/climb-log/`) is an application of the package and uses `t` itself. The names of the items (the mountains) are data and stay in their language.
+
 ## Files
 
 ```text
 comp-mdx/i18n/
-├── map-styles-i18n.js             the language (chosen, the browser's), t, tData; sets mapBlockWord
+├── map-styles-i18n.js             the language (chosen, the browser's), t, tData; sets mapBlockWord and iconMapWord
 ├── map-styles-i18n-ja.js          Japanese, from English
 ├── map-styles-i18n-en.js          English, from the Japanese of the selector
 ├── MapStylesLanguageSwitch.jsx    the switch (the page's segmented control)

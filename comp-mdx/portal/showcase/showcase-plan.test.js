@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { showcaseAtBuild, showcaseAtRead, showcaseDemoOfVariant, showcaseIndexStep, showcaseMapFactListGet, showcaseOffsetGet, showcasePlanRead, showcaseVariantGet } from './showcase-plan.js';
+import { SHOWCASE_GRID, showcaseAtBuild, showcaseAtRead, showcaseDemoOfVariant, showcaseGridGet, showcaseIndexStep, showcaseMapFactListGet, showcaseOffsetGet, showcasePlanRead, showcaseVariantGet } from './showcase-plan.js';
 
 const param = {
 	title: 'Maps',
@@ -108,6 +108,26 @@ test('the demonstrations go around', () => {
 	assert.deepEqual([0, 1, 2, 3, 4].map((index) => showcaseOffsetGet(index, 0, 5)), [0, 1, 2, -2, -1]);
 	assert.deepEqual([0, 1].map((index) => showcaseOffsetGet(index, 1, 2)), [1, 0]);
 	assert.deepEqual([0, 1, 2, 3].map((index) => showcaseOffsetGet(index, 0, 4)), [0, 1, 2, -1]);
+});
+
+test('the grid: the cards as large as fits the stage, all at once, else a column of them scrolled', () => {
+	// a desktop: four as two by two, seven as two rows of four, every card in the stage
+	const four = showcaseGridGet(1400, 600, 4);
+	assert.deepEqual([four.colCount, four.isScrolled], [2, false]);
+	const seven = showcaseGridGet(1400, 600, 7);
+	assert.deepEqual([seven.colCount, seven.isScrolled], [4, false]);
+	for (const [grid, count] of [[four, 4], [seven, 7]]) {
+		const rowCount = Math.ceil(count / grid.colCount);
+		assert.ok(grid.colCount * grid.cardWidth + (grid.colCount - 1) * SHOWCASE_GRID.gap <= 1400);
+		assert.ok(rowCount * grid.cardHeight + (rowCount - 1) * SHOWCASE_GRID.gap <= 600);
+		const aspect = grid.cardWidth / grid.cardHeight;
+		assert.ok(aspect >= SHOWCASE_GRID.aspectMin - 0.01 && aspect <= SHOWCASE_GRID.aspectMax + 0.01, `aspect ${aspect}`);
+	}
+	// a phone: one column, the stage scrolls
+	assert.deepEqual(showcaseGridGet(360, 500, 4), { colCount: 1, cardWidth: 360, cardHeight: 313, isScrolled: true });
+	// nothing to lay out
+	assert.equal(showcaseGridGet(0, 500, 4).colCount, 1);
+	assert.equal(showcaseGridGet(1000, 500, 0).cardWidth, 0);
 });
 
 test('a map told in numbers', () => {

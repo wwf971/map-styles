@@ -1,0 +1,24 @@
+itemId: w7jh96xbnfq
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w7jh8ton1i7
+versionIdHead: w7jh96xb0hr
+isDeleted: false
+isLocked: false
+timeCreated: 20261211_01250764+09
+versionList:
+  - versionId: w7jh96xb0hr
+    versionIdPrevList: []
+    time: 20261211_01250764+09
+    note: look of the frontend object Hyakumeizan 日本百名山
+    size: 2215
+    hash: c211f44cdf4ebfa8cbfcc20894d14bcdf55ebab6
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261211_01250764+09
+    versionId: w7jh96xb0hr

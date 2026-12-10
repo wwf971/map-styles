@@ -1,0 +1,24 @@
+itemId: w7jh96jmgrc
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w7jh8ton1i7
+versionIdHead: w7jh96jn27l
+isDeleted: false
+isLocked: false
+timeCreated: 20261211_01250729+09
+versionList:
+  - versionId: w7jh96jn27l
+    versionIdPrevList: []
+    time: 20261211_01250729+09
+    note: map of the frontend object Hyakumeizan 日本百名山
+    size: 4812
+    hash: 307cef7695f5248c6b032e8d1f1eb59ce1c05fc0
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261211_01250729+09
+    versionId: w7jh96jn27l

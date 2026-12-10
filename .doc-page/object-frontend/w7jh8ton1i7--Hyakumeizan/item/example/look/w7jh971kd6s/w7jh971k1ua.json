@@ -1,0 +1,119 @@
+{
+  "label": "岩石の年代",
+  "sea": "#e3f0fb",
+  "land": {
+    "fill": "#f6f1e4",
+    "stroke": "#c9bea3",
+    "strokeWidth": 0.1
+  },
+  "note": {
+    "color": "#7f9cb8",
+    "size": 1.2
+  },
+  "iconSize": 3.6,
+  "icon": {
+    "fill": "own",
+    "stroke": "#26303d",
+    "strokeWidth": 2.6,
+    "cap": "",
+    "capDepth": 0.26,
+    "plume": "#d5dbe3",
+    "tint": 0,
+    "mark": "",
+    "markColor": "#e0262f"
+  },
+  "name": {
+    "size": 0.8,
+    "color": "#1f2937",
+    "isBold": false
+  },
+  "ruleList": [
+    {
+      "class": "age-holocene",
+      "color": "#ffd166",
+      "label": "完新世（1.2万年前〜）"
+    },
+    {
+      "class": "age-late-pleistocene",
+      "color": "#f8961e",
+      "label": "後期更新世（13万〜1.2万年前）"
+    },
+    {
+      "class": "age-pleistocene",
+      "color": "#f3722c",
+      "label": "前期・中期更新世（258万〜13万年前）"
+    },
+    {
+      "class": "age-neogene",
+      "color": "#c9184a",
+      "label": "新第三紀（2300万〜258万年前）"
+    },
+    {
+      "class": "age-paleogene",
+      "color": "#9d4edd",
+      "label": "古第三紀（6600万〜2300万年前）"
+    },
+    {
+      "class": "age-cretaceous",
+      "color": "#4361ee",
+      "label": "白亜紀（1億4500万〜6600万年前）"
+    },
+    {
+      "class": "age-jurassic-triassic",
+      "color": "#1b4965",
+      "label": "三畳紀・ジュラ紀（2億5200万〜1億4500万年前）"
+    },
+    {
+      "class": "age-paleozoic",
+      "color": "#14213d",
+      "label": "古生代（〜2億5200万年前）"
+    },
+    {
+      "class": "height-3000",
+      "icon": {
+        "cap": "#ffffff",
+        "capDepth": 0.3
+      }
+    },
+    {
+      "class": "height-2500",
+      "icon": {
+        "cap": "#ffffff"
+      }
+    },
+    {
+      "class": "climbed",
+      "icon": {
+        "markColor": "#e0262f",
+        "mark": "flag"
+      },
+      "name": {
+        "isBold": true
+      }
+    },
+    {
+      "class": "not-climbed",
+      "icon": {
+        "stroke": "#8e99a8",
+        "cap": "",
+        "tint": 0.68
+      },
+      "name": {
+        "color": "#667085"
+      }
+    }
+  ],
+  "description": "By the age of the rock at the summit (the older end of what the seamless geological map gives it), young in warm colors, old in dark ones.",
+  "iconScale": {
+    "fact": "height",
+    "domain": [
+      900,
+      3800
+    ],
+    "range": [
+      0.52,
+      1
+    ],
+    "power": 0.75
+  }
+}

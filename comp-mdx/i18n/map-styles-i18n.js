@@ -13,15 +13,17 @@
 // written: a new text never breaks a language, and mapStylesTextMissingList() (window.mapStylesTextMissing()
 // in a page) says which were drawn without one.
 //
-// Block maps (comp-mdx/map-block/) know no language: their words go through mapBlockWord, which is t
-// once this module is read. The data of a map (its labels, the names of prefectures and
-// municipalities) is not translated: a map is written in one language.
+// Block maps (comp-mdx/map-block/) and icon maps (comp-mdx/icon-map/) know no language: their words go
+// through mapBlockWord and iconMapWord, which are t once this module is read. The data of a map (its
+// labels, the names of prefectures, municipalities and mountains) is not translated: a map is written
+// in one language.
 //
 // The language is the reader's choice (the switch of the portal), remembered in the browser; until
 // one is chosen, the language of the browser (Japanese when the browser asks for it first, else
 // English). It is the package's: the portal and every component of it follow the same choice.
 import { makeAutoObservable } from 'mobx';
 import { mapBlockWordSet } from '../map-block/map-block-word';
+import { iconMapWordSet } from '../icon-map/icon-map-word';
 import { MAP_STYLES_EN } from './map-styles-i18n-en.js';
 import { MAP_STYLES_JA } from './map-styles-i18n-ja.js';
 
@@ -109,3 +111,5 @@ export function tData(entity, key) {
 
 // the words of block maps, in the language shown
 mapBlockWordSet(t);
+// the words of icon maps
+iconMapWordSet(t);

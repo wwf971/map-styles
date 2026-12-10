@@ -295,7 +295,7 @@ const ShowcaseDemoMode = observer(function ShowcaseDemoMode({ page, demo, isFocu
 	if (!isFocused) {
 		return (
 			<>
-				<div className="map-showcase-demo-main is-mode">{mode}</div>
+				<div className={`map-showcase-demo-main is-mode ${demo.isFilled ? 'is-fill' : ''}`}>{mode}</div>
 				<ShowcaseCaption kicker={t('A mode of a frontend object')} title={tData(demo, 'title')} text={tData(demo, 'text')} />
 			</>
 		);
@@ -308,7 +308,7 @@ const ShowcaseDemoMode = observer(function ShowcaseDemoMode({ page, demo, isFocu
 					{demo.text ? <p className="map-showcase-side-text">{tData(demo, 'text')}</p> : null}
 				</div>
 			</header>
-			<div className="map-showcase-wide-body is-scroll is-mode">{mode}</div>
+			<div className={`map-showcase-wide-body is-mode ${demo.isFilled ? 'is-fill' : 'is-scroll'}`}>{mode}</div>
 		</div>
 	);
 });

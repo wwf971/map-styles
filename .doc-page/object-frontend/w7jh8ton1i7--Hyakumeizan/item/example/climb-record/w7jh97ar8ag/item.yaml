@@ -1,0 +1,24 @@
+itemId: w7jh97ar8ag
+name: ""
+lang: json
+contentType: application/json
+fileExt: json
+owner:
+  ref: frontend:w7jh8ton1i7
+versionIdHead: w7jh97arigr
+isDeleted: false
+isLocked: false
+timeCreated: 20261211_01250799+09
+versionList:
+  - versionId: w7jh97arigr
+    versionIdPrevList: []
+    time: 20261211_01250799+09
+    note: climb-record of the frontend object Hyakumeizan 日本百名山
+    size: 3135
+    hash: 21540c622a0927fc6cb108f93c9b5b4b53ff670d
+    isLocked: false
+    dependencyList: []
+eventList:
+  - eventType: create
+    time: 20261211_01250799+09
+    versionId: w7jh97arigr

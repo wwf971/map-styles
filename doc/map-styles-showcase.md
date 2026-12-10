@@ -1,6 +1,6 @@
 ---
 title: The portal Showcase
-description: The home page of the package, three topics each with demonstrations passing by on a ring, one enlarged at a time, and an editor for maps of the reader's own, all of it data of the portal
+description: The home page of the package, three topics each with demonstrations passing by on a ring or all at once in a grid, one enlarged at a time, and an editor for maps of the reader's own, all of it data of the portal
 ---
 
 # The portal Showcase
@@ -10,11 +10,11 @@ The package has a home page, as a product has one: the **portal Showcase** ([por
 | topic | what the package gives | its demonstrations |
 | --- | --- | --- |
 | **Maps** | ready-made maps, as data: areas at more than one unit, a unit in more than one drawing ([the maps](map-block-atlas.md)) | Japan by prefecture (one demonstration, three variants: outline, squares, more sea), by region, Kanto as polygons, Tokyo by ward |
-| **Components** | what works at once: any map as a React component in one file ([a map as one file](map-block-single.md)), and the selector of Japanese areas | a selector in React, the same over a MobX store, a styled map shown, the area selector |
-| **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, a thematic map, any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the railways of Tokyo as one map of lines under four drawings, the way into the editor (the United States) |
+| **Components** | what works at once: any map as a React component in one file ([a map as one file](map-block-single.md)), the selector of Japanese areas, and a climbing log on an icon map ([the climbing log](climb-log.md)) | a selector in React, the same over a MobX store, a styled map shown, the area selector, the hundred famous mountains with the reader's own record |
+| **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, China: where 240-hour visa-free transit reaches (a thematic map), any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the railways of Tokyo as one map of lines under four drawings, the way into the editor (the United States) |
 | **Editor** | maps of the reader's own, started blank or from a copy of any map here, kept in the browser ([the editor](#the-editor)) | none: the topic is the editor itself |
 
-Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an image](map-block-image.md)): a map enlarged, a component enlarged (its map, with what is selected in it), and the editor. The demonstration of a mode (the selector of Japanese areas) has none: what it shows is controls, not a map.
+Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an image](map-block-image.md)): a map enlarged, a component enlarged (its map, with what is selected in it), and the editor. The demonstrations of a mode (the selector of Japanese areas, the hundred famous mountains) have none: what they show is controls, or a map with a record of its own.
 
 ## The page
 
@@ -23,7 +23,7 @@ Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an 
 ┌──────────────────────────────────────────────────────────────────────────┐
 │ ▦ map-styles                          EN|日本語   Documents   GitHub ↗ │  the bar
 │              Maps drawn in styles of their own                           │  the head
-│              [ Maps | Components | Studio | Editor ]                     │  the topics
+│              [ Maps | Components | Studio | Editor ]    [ Ring | Grid ]  │  the topics, the view
 │              what the topic gives, in a sentence                         │
 │     ┌──────┐   ┌══════════════════┐   ┌──────┐                           │  the stage: a ring
 │     │      │   ║   the one in     ║   │      │                           │  of demonstrations
@@ -34,7 +34,7 @@ Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an 
 ```
 
 - **One window high on a desktop.** Nothing is scrolled to: the stage takes the height the head leaves. A low window (a small laptop) has a shorter head; a narrow one (a phone) shows one card at a time and scrolls inside an enlarged demonstration.
-- **The topics are the page's segmented control** (`SegmentedControl` of react-comp-misc), larger; under it one line says what the topic gives.
+- **The topics are the page's segmented control** (`SegmentedControl` of react-comp-misc), larger; under it one line says what the topic gives. At the right end of their row, **the view**: Ring or Grid ([below](#the-view-grid)); where the row has no room beside the topics, it comes after them.
 - **A look of its own**, the same in the light and the dark theme of the page: paper ruled in squares, ink, the colors of the tiles.
 - **English and Japanese**: the switch in the bar; the words of the plan come from its `byLanguage` ([Languages](map-styles-language.md)).
 
@@ -61,6 +61,20 @@ The demonstrations of the topic stand side by side **on a ring**: one in the mid
 - **A thing fits its place by the browser**: a map is as wide as its card, or as high, by a container query over the place (`.map-showcase-fit`), so it grows with the card while the card grows.
 - **On a card, the card is pressed as a whole**: the map on it takes no press of its own until it is enlarged, but for the switch of variants of the card in the middle. Enlarged, it is what it is in a document: selected in, edited, downloaded.
 
+### The view Grid
+
+The reader may see the demonstrations of a topic **all at once, in a grid**, instead of on the ring: the switch **Ring | Grid** beside the topics (a state, so a segmented control: the view shown is the one marked). The choice holds for every topic and is remembered in this browser (`localStorage`, `map-styles.showcase.view`); the ring is the first view.
+
+| | |
+| --- | --- |
+| **The grid fits the stage** | as many columns as make the cards largest while every card is in the stage at once, a card neither much taller nor much wider than a card of the ring (`showcaseGridGet`: 4 cards on a desktop as 2 × 2 or 4 × 1, 7 as two rows of 4). Measured from the size of the stage, again when the window is resized, never while anything moves |
+| **Too small to read** | a card narrower than 240 px or lower than 200 px (a phone): a column or two of cards 300 px wide, and the stage scrolls inside itself; the page stays one window high |
+| **Nothing turns** | no arrows, no dots, no turning on its own |
+| **A press on any card enlarges it** | as on the ring (Enter on a card focused by Tab too); closed, the grid is where it was scrolled to. The card enlarged becomes the one in the middle of the ring, should the reader go back to it |
+| **On a card** | the same card as on the ring, standing still: its **Open** shows while the pointer is on it, the chips of its variants are pressed on every card (smaller, on one line), its words under it say less (one line) |
+
+The cards are the ring's, drawn once and kept: switching the view moves them, it draws nothing again.
+
 ## The demonstrations
 
 | kind | on its card | enlarged |
@@ -68,7 +82,7 @@ The demonstrations of the topic stand side by side **on a ring**: one in the mid
 | `map` | the map, on the ground of its own background; the switch of its variants at the top left | selected in (unless `interaction: display`); beside it what it is: its name, its variants (*Drawn as*), what it is a map of, what it holds, its styles, what is selected, and the ways on: **Get it as a component**, **Open it in the editor**, **Image PNG SVG** |
 | `component` | the single-file component running | the component to try, what it reports (`onChange`, or the store), the choices (the map: of the page or one of the reader's, made as, state in), the file with its name and size, **Download the file** and **Copy**, **Image PNG SVG** |
 | `editor` | the map | not enlarged: a press opens the topic of kind editor with a copy of the map ([the editor](#the-editor)) |
-| `mode` | the top of a mode of a frontend object | the mode as a document places it (`ObjectFrontendMode`) |
+| `mode` | the top of a mode of a frontend object | the mode as a document places it (`ObjectFrontendMode`); with `isFilled: true` the mode is given the whole card instead of a body that scrolls (the climbing log: its wheel zooms its map) |
 
 **Get it as a component** enlarges the first demonstration of kind component in any topic, with the map the reader was looking at; **Open it in the editor** opens the editor with a copy of it.
 
@@ -180,6 +194,7 @@ So a topic, an enlarged demonstration and its variant are links, a reload keeps 
 | the topic shown, the demonstration enlarged | the address |
 | the variant shown while enlarged | the address |
 | the card in the middle of each topic; whether the pointer holds the ring; a map chosen in a demonstration; the variant each shows; whether the editor shows its Home | `ShowcaseStore`, while the page is open |
+| the view (Ring or Grid) | the reader's choice, in the browser (`ShowcaseStore.view`) |
 | the reader's maps (drafts) and the one shown | the browser (`ShowcaseEditorStore`); the editor's store of each, with its undo, while the page is open |
 | the language | the reader's choice, in the browser ([Languages](map-styles-language.md)) |
 | what is selected, edited, chosen inside a demonstration | the demonstration (a store of its own; the editor's copy) |
@@ -192,13 +207,13 @@ comp-mdx/portal/
 ├── comp.yaml, map-styles-portal-comp.js      the component of the portal, its icon
 └── showcase/
     ├── MapStylesShowcase.jsx                 the page: bar, head, topics, the stage
-    ├── ShowcaseStage.jsx                     the ring: turning, holding, enlarging, the controls
+    ├── ShowcaseStage.jsx                     the ring: turning, holding, enlarging, the controls; the grid
     ├── ShowcaseDemo.jsx                      a demonstration by its kind, on a card and enlarged
     ├── ShowcaseEditor.jsx                    the topic of kind editor: Home (templates, your maps), the editor
     ├── ShowcaseEditorStore.js                the reader's maps, kept in the browser
     ├── ShowcaseStore.js                      what is kept beside the address
     ├── showcase-map.js                       the maps as the parts read them: of an object, or a draft
-    ├── showcase-plan.js, .test.js            the plan read; the address; the ring's arithmetic
+    ├── showcase-plan.js, .test.js            the plan read; the address; the ring's and the grid's arithmetic
     └── MapStylesShowcase.css                 every class starting map-showcase-
 .doc-page/object-frontend/{id}--Block map examples/portal.yaml     the portal and its plan
 .doc-page/entry.yaml                          PortalDefault

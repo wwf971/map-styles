@@ -1,0 +1,45 @@
+# the assets of the frontend object lying in this folder and below, down to a folder with an
+# item-list.yaml of its own: written by the page (doc_page_impl_obj_frontend.md#the-item-lists)
+assetList:
+  - key: hyakumeizan
+    kind: icon-set
+    itemId: w7jh96bj23d
+    name: 日本百名山
+    pathList:
+      - /example/icon-set/hyakumeizan
+  - key: jp-hyakumeizan-land
+    kind: map
+    itemId: w7jh96jmgrc
+    name: 日本百名山の絵地図（陸）
+    pathList:
+      - /example/map/jp-hyakumeizan-land
+  - key: hyakumeizan-area-color
+    kind: look
+    itemId: w7jh96qagvn
+    name: 山域の色
+    pathList:
+      - /example/look/hyakumeizan-area-color
+  - key: hyakumeizan-kind-color
+    kind: look
+    itemId: w7jh96xbnfq
+    name: 山の種類の色
+    pathList:
+      - /example/look/hyakumeizan-kind-color
+  - key: hyakumeizan-age-color
+    kind: look
+    itemId: w7jh971kd6s
+    name: 岩石の年代の色
+    pathList:
+      - /example/look/hyakumeizan-age-color
+  - key: record-climber
+    kind: climb-record
+    itemId: w7jh97ar8ag
+    name: ある登山者の記録
+    pathList:
+      - /example/climb-record/record-climber
+  - key: record-tryout
+    kind: climb-record
+    itemId: w7jh97jatvf
+    name: お試しの記録
+    pathList:
+      - /example/climb-record/record-tryout

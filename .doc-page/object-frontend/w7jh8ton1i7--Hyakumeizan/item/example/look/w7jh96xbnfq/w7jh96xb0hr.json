@@ -1,0 +1,114 @@
+{
+  "label": "山の種類",
+  "sea": "#e3f0fb",
+  "land": {
+    "fill": "#f6f1e4",
+    "stroke": "#c9bea3",
+    "strokeWidth": 0.1
+  },
+  "note": {
+    "color": "#7f9cb8",
+    "size": 1.2
+  },
+  "iconSize": 3.6,
+  "icon": {
+    "fill": "own",
+    "stroke": "#26303d",
+    "strokeWidth": 2.6,
+    "cap": "",
+    "capDepth": 0.26,
+    "plume": "#d5dbe3",
+    "tint": 0,
+    "mark": "",
+    "markColor": "#e0262f"
+  },
+  "name": {
+    "size": 0.8,
+    "color": "#1f2937",
+    "isBold": false
+  },
+  "ruleList": [
+    {
+      "class": "kind-active-volcano",
+      "color": "#d62828",
+      "label": "活火山"
+    },
+    {
+      "class": "kind-volcano",
+      "color": "#f4845f",
+      "label": "第四紀の火山・火山岩"
+    },
+    {
+      "class": "kind-old-volcanic",
+      "color": "#9d4edd",
+      "label": "古い火山岩・カルデラ"
+    },
+    {
+      "class": "kind-plutonic",
+      "color": "#e5989b",
+      "label": "花崗岩などの深成岩"
+    },
+    {
+      "class": "kind-ultramafic",
+      "color": "#2a9d8f",
+      "label": "蛇紋岩・かんらん岩"
+    },
+    {
+      "class": "kind-accretionary",
+      "color": "#3a6ea5",
+      "label": "付加体・堆積岩"
+    },
+    {
+      "class": "kind-metamorphic",
+      "color": "#6c757d",
+      "label": "変成岩"
+    },
+    {
+      "class": "height-3000",
+      "icon": {
+        "cap": "#ffffff",
+        "capDepth": 0.3
+      }
+    },
+    {
+      "class": "height-2500",
+      "icon": {
+        "cap": "#ffffff"
+      }
+    },
+    {
+      "class": "climbed",
+      "icon": {
+        "markColor": "#e0262f",
+        "mark": "flag"
+      },
+      "name": {
+        "isBold": true
+      }
+    },
+    {
+      "class": "not-climbed",
+      "icon": {
+        "stroke": "#8e99a8",
+        "cap": "",
+        "tint": 0.68
+      },
+      "name": {
+        "color": "#667085"
+      }
+    }
+  ],
+  "description": "By what the mountain is: an active volcano of the Japan Meteorological Agency, else the rock of its summit on the seamless geological map of the Geological Survey of Japan.",
+  "iconScale": {
+    "fact": "height",
+    "domain": [
+      900,
+      3800
+    ],
+    "range": [
+      0.52,
+      1
+    ],
+    "power": 0.75
+  }
+}

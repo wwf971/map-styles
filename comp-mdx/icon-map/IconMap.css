@@ -1,0 +1,675 @@
+/* The map and the gallery of an icon set (doc/icon-map.md#the-layout): a head (the caller's, and what
+   is shown), the legend, the map and the gallery, and the card of an item over the page. One face for
+   every value (tabular numbers). */
+
+.icon-map {
+	/* in a document, the most the map is tall: as wide as its column and as tall as that makes it, up
+	   to this, so that the whole map is seen at once */
+	--icon-map-height: min(80vh, 1000px);
+	--icon-map-line: #dfe3ea;
+	--icon-map-ink: #1f2937;
+	--icon-map-soft: #667085;
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
+	min-width: 0;
+	color: var(--icon-map-ink);
+	font-variant-numeric: tabular-nums;
+	container-type: inline-size;
+}
+
+.icon-map-head > :last-child {
+	flex: none;
+}
+
+.icon-map-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px 20px;
+	flex-wrap: wrap;
+}
+
+.icon-map-title {
+	display: flex;
+	align-items: center;
+	gap: 8px 18px;
+	flex-wrap: wrap;
+	min-width: 0;
+}
+
+.icon-map-title > strong {
+	font-size: 1.05rem;
+}
+
+/* ---------- the body: the map, the gallery, or both side by side ---------- */
+
+.icon-map-body {
+	min-width: 0;
+}
+
+.icon-map-body.is-both {
+	display: grid;
+	/* the map as wide as its height allows (its aspect), the gallery the rest, at least a column of three */
+	grid-template-columns: minmax(0, min(calc(var(--icon-map-height) * var(--icon-map-aspect, 1)), 66%)) minmax(280px, 1fr);
+	gap: 12px;
+}
+
+.icon-map-body.is-both .icon-gallery-grid {
+	grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+}
+
+@container (max-width: 760px) {
+	.icon-map-body.is-both {
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.icon-map-body.is-both .icon-gallery.is-scrolled-inside {
+		height: min(var(--icon-map-height), 80vh);
+	}
+}
+
+/* ---------- the map ---------- */
+
+.icon-map-stage {
+	position: relative;
+	min-width: 0;
+}
+
+.icon-map-frame {
+	/* in a document: as tall as the map at the width of its column, at most a panel high. The frame
+	   keeps its size whatever the zoom: a zoom or a pan changes what the svg shows, never scrolls */
+	aspect-ratio: var(--icon-map-aspect, 1);
+	max-height: var(--icon-map-height);
+	width: 100%;
+	position: relative;
+	overflow: hidden;
+	border: 1px solid var(--icon-map-line);
+	border-radius: 10px;
+	cursor: grab;
+	touch-action: pan-y;
+}
+
+.icon-map-frame.is-panning {
+	cursor: grabbing;
+	user-select: none;
+}
+
+.icon-map-svg {
+	display: block;
+	font-family: inherit;
+}
+
+/* a wheel that scrolled the page past the map says how to zoom */
+.icon-map-hint {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: rgba(15, 23, 42, 0.42);
+	color: #ffffff;
+	font-size: 0.95rem;
+	font-weight: 600;
+	text-align: center;
+	pointer-events: none;
+}
+
+/* ---------- filling its place (a portal, a panel): nothing scrolls but the gallery ---------- */
+
+/* in a document the head and the colors stand above the map, as if the column were not there */
+.icon-map-layout,
+.icon-map-side {
+	display: contents;
+}
+
+/* filling its place, they are a column beside the map, which takes the whole height: a map of Japan
+   is taller than wide, so the room beside it costs the map nothing */
+.icon-map.is-filled {
+	height: 100%;
+	min-height: 0;
+}
+
+.icon-map.is-filled .icon-map-layout {
+	display: grid;
+	grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	gap: 16px;
+	flex: 1 1 0;
+	min-height: 0;
+}
+
+.icon-map.is-filled .icon-map-side {
+	display: flex;
+	flex-direction: column;
+	gap: 18px;
+	min-height: 0;
+	overflow: hidden auto;
+	overscroll-behavior-y: contain;
+}
+
+.icon-map.is-filled .icon-map-head,
+.icon-map.is-filled .icon-map-title,
+.icon-map.is-filled .icon-legend {
+	flex-direction: column;
+	align-items: stretch;
+	justify-content: flex-start;
+	gap: 10px;
+}
+
+.icon-map.is-filled .icon-map-view-track,
+.icon-map.is-filled .icon-legend-track {
+	width: 100%;
+}
+
+.icon-map.is-filled .icon-legend-list {
+	flex-direction: column;
+	gap: 6px;
+}
+
+.icon-map.is-filled .icon-legend-list li {
+	display: grid;
+	grid-template-columns: 11px minmax(0, 1fr) auto;
+	gap: 8px;
+}
+
+.icon-map.is-filled .icon-map-body {
+	min-height: 0;
+	height: 100%;
+}
+
+/* a narrow place: the head and the colors above, the map below */
+@container (max-width: 720px) {
+	.icon-map.is-filled .icon-map-layout {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, auto) minmax(0, 1fr);
+	}
+	/* the head in a line or two, the colors without their legend: the map keeps the room */
+	.icon-map.is-filled .icon-map-side,
+	.icon-map.is-filled .icon-map-head,
+	.icon-map.is-filled .icon-map-title,
+	.icon-map.is-filled .icon-legend {
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 12px;
+	}
+	.icon-map.is-filled .icon-legend-list,
+	.icon-map.is-filled .icon-legend-word {
+		display: none;
+	}
+	.icon-map.is-filled .icon-map-view-track {
+		width: 210px;
+	}
+	.icon-map.is-filled .icon-legend-track {
+		width: auto;
+	}
+}
+
+.icon-map.is-filled .icon-map-body.is-both {
+	grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+	grid-template-rows: minmax(0, 1fr);
+	height: 100%;
+}
+
+.icon-map.is-filled .icon-map-stage,
+.icon-map.is-filled .icon-gallery {
+	height: 100%;
+}
+
+.icon-map.is-filled .icon-map-frame {
+	aspect-ratio: auto;
+	max-height: none;
+	height: 100%;
+	touch-action: none;
+}
+
+.icon-map-note {
+	font-weight: 600;
+	letter-spacing: 0.08em;
+	pointer-events: none;
+}
+
+.icon-map-item {
+	cursor: pointer;
+	outline: none;
+}
+
+.icon-map-item-hit {
+	fill: transparent;
+	stroke: none;
+}
+
+/* the item the pointer is on, here or in the gallery (IconHoverStyle sets --icon-hover on both) */
+.icon-map-item:hover,
+.icon-gallery-item:hover {
+	--icon-hover: 1;
+}
+
+.icon-map-item .icon-map-item-hit {
+	fill: rgba(28, 36, 48, calc(var(--icon-hover, 0) * 0.08));
+	stroke: rgba(28, 36, 48, calc(var(--icon-hover, 0) * 0.45));
+	stroke-width: 0.12;
+}
+
+.icon-map-item:focus-visible .icon-map-item-hit {
+	stroke: #2563eb;
+	stroke-width: 0.18;
+}
+
+.icon-map-item-name {
+	paint-order: stroke;
+	stroke: rgba(255, 255, 255, 0.85);
+	stroke-width: 0.22;
+	stroke-linejoin: round;
+	pointer-events: none;
+}
+
+.icon-map-zoom {
+	position: absolute;
+	right: 10px;
+	bottom: 10px;
+	display: flex;
+	flex-direction: column;
+	border: 1px solid var(--icon-map-line);
+	border-radius: 8px;
+	background: #ffffff;
+	overflow: hidden;
+	box-shadow: 0 1px 3px rgba(15, 23, 42, 0.12);
+}
+
+.icon-map-zoom-button {
+	display: grid;
+	place-items: center;
+	width: 32px;
+	height: 32px;
+	border: 0;
+	background: transparent;
+	color: var(--icon-map-ink);
+	cursor: pointer;
+}
+
+.icon-map-zoom-button + .icon-map-zoom-button {
+	border-top: 1px solid var(--icon-map-line);
+}
+
+.icon-map-zoom-button:disabled {
+	color: #b6bdc8;
+	cursor: default;
+}
+
+.icon-map-zoom-button svg,
+.icon-button svg {
+	width: 16px;
+	height: 16px;
+}
+
+/* ---------- the gallery ---------- */
+
+.icon-gallery {
+	position: relative;
+	min-width: 0;
+}
+
+.icon-gallery.is-scrolled-inside {
+	border: 1px solid var(--icon-map-line);
+	border-radius: 10px;
+}
+
+/* beside the map the gallery is as tall as the map, its inside scrolling */
+.icon-gallery.is-scrolled-inside .icon-gallery-scroll {
+	position: absolute;
+	inset: 0;
+	overflow: auto;
+	overscroll-behavior-y: contain;
+	padding: 4px 12px 12px;
+}
+
+.icon-gallery-group + .icon-gallery-group {
+	margin-top: 14px;
+}
+
+.icon-gallery-head {
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 6px;
+	padding: 6px 0;
+	background: #ffffff;
+	font-size: 0.85rem;
+	font-weight: 600;
+	border-bottom: 1px solid var(--icon-map-line);
+}
+
+.icon-gallery-group:not(.is-colored) .icon-gallery-swatch {
+	display: none;
+}
+
+.icon-gallery-swatch {
+	width: 10px;
+	height: 10px;
+	border-radius: 50%;
+	background: var(--icon-group-color);
+}
+
+.icon-gallery-count {
+	margin-left: auto;
+	color: var(--icon-map-soft);
+	font-weight: 500;
+}
+
+.icon-gallery-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+	gap: 6px;
+}
+
+.icon-gallery-item {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 1px;
+	padding: 6px 4px 7px;
+	border: 1px solid transparent;
+	border-radius: 8px;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+	min-width: 0;
+}
+
+.icon-gallery-item {
+	background: rgba(28, 36, 48, calc(var(--icon-hover, 0) * 0.05));
+	border-color: rgba(28, 36, 48, calc(var(--icon-hover, 0) * 0.22));
+}
+
+.icon-gallery-item:focus-visible {
+	outline: 2px solid #2563eb;
+	outline-offset: 1px;
+}
+
+.icon-gallery-picture {
+	position: relative;
+	width: 100%;
+	max-width: 84px;
+	aspect-ratio: 1;
+}
+
+.icon-gallery-picture .icon-outline {
+	width: 100%;
+	height: 100%;
+	/* smaller by a fact of its item (a lower mountain), standing on the same base line */
+	transform: scale(var(--icon-scale, 1));
+	transform-origin: 50% 96%;
+}
+
+
+.icon-gallery-name {
+	max-width: 100%;
+	font-size: 0.85rem;
+	font-weight: 600;
+	line-height: 1.25;
+	text-align: center;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.icon-gallery-fact {
+	font-size: 0.75rem;
+	color: var(--icon-map-soft);
+}
+
+/* ---------- the card of an item ---------- */
+
+.icon-card-scrim {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: grid;
+	place-items: center;
+	padding: 24px;
+	background: rgba(15, 23, 42, 0.28);
+	font-variant-numeric: tabular-nums;
+}
+
+.icon-card {
+	width: min(440px, 100%);
+	max-height: calc(100vh - 48px);
+	overflow: auto;
+	overscroll-behavior: contain;
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	padding: 18px 20px 20px;
+	border-radius: 14px;
+	background: #ffffff;
+	color: #1f2937;
+	box-shadow: 0 18px 48px rgba(15, 23, 42, 0.25);
+	border-top: 4px solid var(--icon-group-color);
+}
+
+.icon-card-head {
+	display: grid;
+	grid-template-columns: 84px minmax(0, 1fr) auto;
+	gap: 14px;
+	align-items: start;
+}
+
+.icon-card-icon {
+	width: 84px;
+	height: 84px;
+}
+
+.icon-card-title {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+	padding-top: 6px;
+}
+
+.icon-card-title strong {
+	font-size: 1.35rem;
+	line-height: 1.2;
+}
+
+.icon-card-group {
+	align-self: flex-start;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--icon-group-color);
+}
+
+.icon-card-sub-label {
+	font-size: 0.85rem;
+	color: #667085;
+}
+
+.icon-card-nav {
+	display: flex;
+	align-items: center;
+	gap: 2px;
+}
+
+.icon-card-index {
+	min-width: 52px;
+	text-align: center;
+	font-size: 0.8rem;
+	color: #667085;
+}
+
+.icon-button {
+	display: grid;
+	place-items: center;
+	width: 28px;
+	height: 28px;
+	padding: 0;
+	border: 0;
+	border-radius: 6px;
+	background: transparent;
+	color: #1f2937;
+	cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+	background: #eef1f5;
+}
+
+.icon-button:disabled {
+	color: #c0c6d0;
+	cursor: default;
+}
+
+.icon-button.is-small {
+	width: 22px;
+	height: 22px;
+}
+
+.icon-button.is-small svg {
+	width: 12px;
+	height: 12px;
+}
+
+.icon-card-fact-list {
+	margin: 0;
+	display: flex;
+	flex-direction: column;
+	border-top: 1px solid #eceff3;
+}
+
+.icon-card-fact {
+	display: flex;
+	justify-content: space-between;
+	gap: 16px;
+	padding: 6px 0;
+	border-bottom: 1px solid #eceff3;
+	font-size: 0.9rem;
+}
+
+.icon-card-fact dt {
+	color: #667085;
+}
+
+.icon-card-fact dd {
+	margin: 0;
+	text-align: right;
+	font-weight: 500;
+}
+
+/* what is shown: three segments of one width, so nothing is measured when the words change */
+.icon-map .icon-map-view-track {
+	width: 264px;
+	height: 32px;
+	padding: 3px;
+	border: 1px solid var(--icon-map-line);
+	border-radius: 999px;
+	background-color: #ffffff;
+}
+
+.icon-map .icon-map-view-track .segmented-control-segment {
+	height: 100%;
+	border-radius: 999px;
+	font-size: 13px;
+	font-weight: 600;
+}
+
+.icon-map .icon-map-view-track .segmented-control-highlight {
+	top: 3px;
+	bottom: 3px;
+	left: 3px;
+	width: calc((100% - 6px) / var(--segment-control-segment-count, 1));
+	border-radius: 999px;
+}
+
+/* ---------- the colors: which look, and what its colors mean ---------- */
+
+.icon-legend {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 8px 14px;
+}
+
+.icon-legend-word {
+	font-size: 0.8rem;
+	font-weight: 600;
+	color: var(--icon-map-soft);
+}
+
+.icon-map .icon-legend-track {
+	height: 30px;
+	padding: 3px;
+	border: 1px solid var(--icon-map-line);
+	border-radius: 999px;
+	background-color: #ffffff;
+}
+
+.icon-map .icon-legend-track .segmented-control-segment {
+	height: 100%;
+	padding: 0 12px;
+	border-radius: 999px;
+	font-size: 12.5px;
+	font-weight: 600;
+}
+
+.icon-map .icon-legend-track .segmented-control-highlight {
+	top: 3px;
+	bottom: 3px;
+	border-radius: 999px;
+}
+
+.icon-legend-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	font-size: 0.8rem;
+}
+
+.icon-legend-list li {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+}
+
+.icon-legend-list li.is-empty {
+	opacity: 0.45;
+}
+
+.icon-legend-swatch {
+	width: 11px;
+	height: 11px;
+	border-radius: 3px;
+}
+
+.icon-legend-count {
+	color: var(--icon-map-soft);
+}
+
+/* ---------- a mode: the view filling its place, or in the flow ---------- */
+
+.icon-map-object {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.icon-map-object.is-filled {
+	height: 100%;
+	min-height: 0;
+}
+
+.icon-map-object.is-filled > .icon-map {
+	flex: 1 1 0;
+}
+
+.icon-map-wait {
+	color: #667085;
+	font-size: 0.9rem;
+}

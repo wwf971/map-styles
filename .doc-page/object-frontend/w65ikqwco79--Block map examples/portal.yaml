@@ -159,6 +159,26 @@ portalList:
                 ja:
                   title: 日本の地域セレクター
                   text: 地方・都道府県・1917 の市区町村をまとめて選択。ドキュメントに置いたときと同じものです。
+            # a climbing log (doc/climb-log.md): the hundred famous mountains with a record to try out:
+            # it starts from record-tryout and what this browser kept, and is never saved
+            - id: hyakumeizan
+              kind: mode
+              object: frontend:w7jh8ton1i7
+              mode: log
+              # enlarged, it fills the card: the wheel zooms its map, nothing scrolls but its gallery
+              isFilled: true
+              param:
+                record: session
+                # what the try-out begins with: 富士山, 谷川岳, 筑波山, 燧ヶ岳 marked climbed
+                recordFrom: record-tryout
+                view: map
+                layout: fill
+              title: The hundred famous mountains, and your climbs
+              text: Each mountain with an icon of its own, as large as it is high, on a map that magnifies the crowded middle of Honshu and in a gallery, from the north to the south; colored by area, by kind or by the age of its rock. Mark the ones you have climbed to try it out; nothing is saved.
+              byLanguage:
+                ja:
+                  title: 日本百名山と、あなたの登頂記録
+                  text: 山ごとに形を描き、高さに応じた大きさのアイコンを、混み合う本州の中央を拡大した地図とギャラリーに、北から南へ。山域・山の種類・岩石の年代で色分けできます。登った山を記録してお試しいただけます（保存はされません）。
         # the environment: what a map may hold, and the editor that draws it
         - id: studio
           label: Studio
@@ -183,12 +203,12 @@ portalList:
               kind: map
               map: cn-transit
               interaction: display
-              title: A thematic map
-              text: Drawn after a hand-made slide. A style for each meaning, notes for the exceptions, marks on the border crossings, and one block in a look of its own.
+              title: "China: where 240-hour visa-free transit reaches"
+              text: A thematic map, drawn after a hand-made slide. A style for each meaning, notes for the exceptions, marks on the border crossings, and one block in a look of its own.
               byLanguage:
                 ja:
-                  title: 主題図
-                  text: 手作りのスライドをもとに描きました。意味ごとのスタイル、例外の注記、国境の口岸の記号、そして 1 つだけ見た目の違うブロック。
+                  title: 中国：240 時間トランジットビザ免除で行ける地域
+                  text: 手作りのスライドをもとに描いた主題図。意味ごとのスタイル、例外の注記、国境の口岸の記号、そして 1 つだけ見た目の違うブロック。
             - id: shape
               kind: map
               map: shapes

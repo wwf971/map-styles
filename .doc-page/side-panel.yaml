@@ -27,6 +27,13 @@ sidePanelById:
             defaultOpen: true
             children:
               - doc: ~map-styles/doc/shikuchoson.md
+          - id: climb-log
+            text: Climbing log
+            doc: ~map-styles/comp-mdx/climb-log/comp-climb-log.md
+            defaultOpen: true
+            children:
+              - doc: ~map-styles/doc/icon-map.md
+              - doc: ~map-styles/doc/climb-log.md
           - doc: ~map-styles/doc/map-styles-showcase.md
           - doc: ~map-styles/doc/map-styles-language.md
           # the playground: a document git ignores, made from .doc-page/playground/map-block.md; its

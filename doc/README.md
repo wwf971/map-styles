@@ -46,6 +46,7 @@ A map holds the plainest description of its objects, what each is and where it l
 - A map is kept as an **asset** (a data item) of a **frontend object** of the type `map-block.map-set`, one asset per map. The items of the object lie in **partitions**: `example` (tracked by git) and `playground` (kept out of git, to try things in).
 - A **mode** of the object (react-doc's word, not to be mixed with the map modes) is a way to place it in a document: **editor** (the maps of a partition and one of them in the editor) or **view** (one map in the flow of the text).
 - The **Japanese area selector** is an object of the type `shikuchoson.jp`, which extends `map-block.map-set`: its map of the prefectures is one of its maps, edited by the same editor, and its own mode **selector** draws the three selectors. What the selector knows is data of the object too, in **parts**: the list of municipalities (the **basis**) and **plugins** over it (other names, special filters), each with instances stacked by partition and order; its mode **contents** walks them by paths ([Parts and plugins](shikuchoson.md#parts-and-plugins)).
+- An **icon map** shows a set of items, each with an **icon** of its own (its outline seen from the side), large on a map of their own (a **base map**, a block map of the land) and in a **gallery**, in the order of the set, colored by looks the reader chooses between. Its views know no meaning: an application gives its items classes for the while, and its looks draw them. It is an object of the type `icon-map.icon-set`, which extends `map-block.map-set` ([Icon maps: design](icon-map.md)). The **climbing log** is one application: mountains and the climbs one person made of them (type `climb-log.log`, [The climbing log](climb-log.md)), the hundred famous mountains of Japan its first set.
 
 <!--renderComp=DiagramText-->
 ```text
@@ -90,6 +91,9 @@ A map holds the plainest description of its objects, what each is and where it l
 | [map-block-image.md](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
 | [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
 | [map-styles-showcase.md](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
+| [Climbing log](../comp-mdx/climb-log/comp-climb-log.md) | the demonstration: the hundred famous mountains of Japan, with a record of climbs |
+| [icon-map.md](icon-map.md) | the design of icon maps: the set, its icons, the looks, the views and their layout, the mode |
+| [climb-log.md](climb-log.md) | the climbing log: the record, what it gives the icon map, the mode; the hundred famous mountains, their data, order, icons and map |
 | [map-styles-language.md](map-styles-language.md) | English and Japanese: what is translated, how, and why block maps know no language |
 | [Japanese areas](../comp-mdx/shikuchoson/comp-shikuchoson.md) | the demonstration of the selector |
 | [shikuchoson.md](shikuchoson.md) | the design of the selector: its stores and their wiring, the prefecture map, the filters, the data |
@@ -115,6 +119,8 @@ main/                               the repository is the package
 │   ├── shikuchoson/                the Japanese area selector, built on map-block
 │   │   ├── ShikuchosonSelector.jsx the mode            ShikuchosonStore  the stores of a block
 │   │   └── comp-shikuchoson.md     demonstration
+│   ├── icon-map/                   icon maps, general: items with icons on a map and in a gallery, looks
+│   ├── climb-log/                  the climbing log, built on icon-map: a record of climbs
 │   ├── portal/showcase/            the portal Showcase: the home page of the package
 │   └── i18n/                       English and Japanese
 ├── script-data/                    conversion of the first format; extraction of municipalities; the maps written as tables

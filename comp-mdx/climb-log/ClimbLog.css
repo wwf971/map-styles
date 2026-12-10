@@ -1,0 +1,207 @@
+/* The climbing log (doc/climb-log.md): the count in the head, the log's part of a card (the climbs,
+   the form to add one), and the bar of a record changed and not yet saved. The map, the gallery and
+   the card itself are the icon map's (comp-mdx/icon-map/IconMap.css). */
+
+.climb-progress {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+}
+
+.climb-progress-count strong {
+	font-size: 1.15rem;
+}
+
+.climb-progress-count span,
+.climb-progress-word {
+	color: var(--icon-map-soft);
+	font-size: 0.85rem;
+}
+
+.climb-progress-bar {
+	position: relative;
+	width: 120px;
+	height: 6px;
+	border-radius: 3px;
+	background: #e6e9ef;
+	overflow: hidden;
+}
+
+.climb-progress-bar span {
+	position: absolute;
+	inset: 0 auto 0 0;
+	background: #1c2430;
+	border-radius: 3px;
+}
+
+.icon-map.is-filled .climb-progress-bar {
+	flex: 1 1 auto;
+}
+
+.climb-card {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.climb-card-state {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
+}
+
+.climb-card-state-word {
+	font-weight: 700;
+	color: #667085;
+}
+
+.climb-card-state-word.is-climbed {
+	color: var(--icon-group-color);
+}
+
+.climb-card-state-count {
+	font-size: 0.85rem;
+	color: #667085;
+}
+
+.climb-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.climb-row {
+	display: grid;
+	grid-template-columns: auto minmax(0, 1fr) auto;
+	gap: 12px;
+	align-items: center;
+	min-height: 28px;
+	font-size: 0.9rem;
+}
+
+.climb-date {
+	font-weight: 600;
+}
+
+.climb-date.is-unknown {
+	font-weight: 500;
+	color: #667085;
+}
+
+.climb-note {
+	color: #475467;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.climb-add {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.climb-input {
+	height: 32px;
+	padding: 0 8px;
+	border: 1px solid #d0d5dd;
+	border-radius: 7px;
+	font: inherit;
+	font-size: 0.9rem;
+	color: inherit;
+	background: #ffffff;
+}
+
+.climb-input.is-note {
+	flex: 1 1 140px;
+	min-width: 0;
+}
+
+.climb-button {
+	height: 32px;
+	padding: 0 14px;
+	border: 1px solid #d0d5dd;
+	border-radius: 7px;
+	background: #ffffff;
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 600;
+	color: inherit;
+	cursor: pointer;
+}
+
+.climb-button.is-primary {
+	border-color: #1c2430;
+	background: #1c2430;
+	color: #ffffff;
+}
+
+.climb-button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.climb-card-why,
+.climb-card-place {
+	margin: 0;
+	font-size: 0.8rem;
+	color: #667085;
+}
+
+/* ---------- the mode: the record changed and not yet saved ---------- */
+
+.climb-log {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.climb-log.is-filled {
+	height: 100%;
+	min-height: 0;
+}
+
+.climb-log.is-filled > .icon-map {
+	flex: 1 1 0;
+}
+
+.climb-log-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	min-height: 40px;
+	padding: 4px 6px 4px 12px;
+	border: 1px solid var(--icon-map-line, #dfe3ea);
+	border-radius: 10px;
+	background: #f7f9fc;
+	font-size: 0.9rem;
+}
+
+.climb-log-bar.is-dirty > span:first-child::before {
+	content: '';
+	display: inline-block;
+	width: 8px;
+	height: 8px;
+	margin-right: 8px;
+	border-radius: 50%;
+	background: #f59e0b;
+	vertical-align: 1px;
+}
+
+.climb-log-bar .is-error {
+	color: #b42318;
+}
+
+.climb-log-bar-button-list {
+	display: flex;
+	gap: 6px;
+}
+
+.climb-log-wait {
+	color: #667085;
+	font-size: 0.9rem;
+}
