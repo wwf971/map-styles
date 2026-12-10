@@ -5,6 +5,7 @@ import type {
 	MapBlockStore,
 	SelectionOperation,
 } from './MapBlockStore'
+import { LINE_POINT_SELECT_OPERATION_LIST, type LinePointSelectOperation } from './MapBlockStoreLine'
 
 // The events MapBlockRender and the editor send (doc/map-block.md#events): each checked and
 // handed to the store, which answers { code, message? }.
@@ -83,6 +84,29 @@ export function handleMapBlockEvent(
 		if (eventType === 'removeLinePoint') return store.removeLinePoint(lineId, index)
 		if (!isPointerGiven) return { code: -1, message: 'pointerGridRow and pointerGridCol are required' }
 		return eventType === 'setLinePoint' ? store.setLinePoint(lineId, index, pointerGridRow, pointerGridCol) : store.insertLinePoint(lineId, index, pointerGridRow, pointerGridCol)
+	}
+	// the key points selected of the selected line: one picked (operation: replace, toggle, range,
+	// rangeAdd), all let go, those of indexList moved together or removed
+	if (eventType === 'selectLinePoint') {
+		const lineId = eventData.componentId
+		const index = eventData.index as number
+		const operation = (eventData.operation ?? 'replace') as LinePointSelectOperation
+		if (typeof lineId !== 'string') return { code: -1, message: 'componentId is required' }
+		if (!Number.isInteger(index)) return { code: -1, message: 'index is required' }
+		if (!LINE_POINT_SELECT_OPERATION_LIST.includes(operation)) return { code: -1, message: 'Unknown operation' }
+		return store.selectLinePoint(lineId, index, operation)
+	}
+	if (eventType === 'clearLinePointSelect') {
+		store.clearLinePointSelect()
+		return { code: 0 }
+	}
+	if (eventType === 'moveLinePointList' || eventType === 'removeLinePointList') {
+		const lineId = eventData.componentId
+		const indexList = eventData.indexList
+		if (typeof lineId !== 'string') return { code: -1, message: 'componentId is required' }
+		if (!Array.isArray(indexList) || !indexList.every((index) => Number.isInteger(index))) return { code: -1, message: 'indexList is required' }
+		if (eventType === 'removeLinePointList') return store.removeLinePointList(lineId, indexList)
+		return store.moveLinePointList(lineId, indexList, Number(eventData.rowDelta), Number(eventData.colDelta))
 	}
 
 	if (eventType === 'refreshMapObjData') {

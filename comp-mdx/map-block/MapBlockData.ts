@@ -67,7 +67,7 @@ export type MapBlockBlock = MapBlockCompBase & {
   // its label written downward, a letter under a letter (a tall narrow block); absent, across
   labelDirection?: 'vertical'
   // the point its label is centered on, where the middle of the block is taken by something
-  // lying over it (a city drawn on its province); absent, the middle
+  // lying over it (a city drawn on the block around it); absent, the middle
   labelAt?: GridPoint
 }
 export type MapBlockGroup = MapBlockCompBase & {
@@ -474,6 +474,23 @@ export function linePointListNormalize(pointListRaw: unknown): MapBlockLinePoint
 // a key point at another place, with the name and the place of its name kept
 export function linePointAtSet(point: MapBlockLinePoint, row: number, col: number): MapBlockLinePoint {
   return point.length === 2 ? [row, col] : point.length === 3 ? [row, col, point[2]] : [row, col, point[2], point[3]]
+}
+
+// a move of key points together, kept so that every one of them stays a point of the grid (the
+// points of a grid run from its first line to the line after its last cell)
+export function linePointDeltaClamp(grid: GridRectRange, pointList: readonly (readonly [number, number, ...unknown[]])[], rowDelta: number, colDelta: number) {
+  let rowLow = -Infinity
+  let rowHigh = Infinity
+  let colLow = -Infinity
+  let colHigh = Infinity
+  for (const [row, col] of pointList) {
+    rowLow = Math.max(rowLow, grid.rowStart - row)
+    rowHigh = Math.min(rowHigh, grid.rowEnd + 1 - row)
+    colLow = Math.max(colLow, grid.colStart - col)
+    colHigh = Math.min(colHigh, grid.colEnd + 1 - col)
+  }
+  const keep = (value: number, low: number, high: number) => (low > high ? 0 : Math.min(high, Math.max(low, value)))
+  return { rowDelta: keep(rowDelta, rowLow, rowHigh), colDelta: keep(colDelta, colLow, colHigh) }
 }
 
 function numberFinite(valueRaw: unknown, fallback: number) {

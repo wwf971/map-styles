@@ -15,7 +15,7 @@ import {
 import { MAP_BLOCK_NOTE_PLACE_LIST, compShapeGet, shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockLine, type MapBlockNote, type MapBlockTransformType } from './MapBlockData'
 import type { MapBlockDrawing } from './MapBlockDrawing'
 import { mapBlockWord } from './map-block-word'
-import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockStageView } from './MapBlockStageView'
+import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockMapDragPan, type MapBlockStageView } from './MapBlockStageView'
 import './MapBlock.css'
 
 // The editor of one block map (doc/map-block-edit.md#the-layout-of-the-editor). It edits the
@@ -96,7 +96,7 @@ const mapObjDataFormatOptions = [
 ]
 // what each tool does with the pointer, said under the toolbar
 const toolHintById: Record<EditTool, string> = {
-  select: 'Drag empty grid: select (down: touching, up: inside whole) · drag a block: move · double-click: properties · right-click: menu',
+  select: 'Drag empty grid: move the view · Shift + drag: select (down: touching, up: inside whole) · drag a block: move · double-click: properties · right-click: menu',
   rect: 'Drag over cells: a new rectangular block',
   polygon: 'Click grid points: corners (Shift: straight) · click the first point, double-click or Enter: close · Backspace: last point back · Esc: stop',
   line: 'Click grid points: the key points of a line · double-click or Enter: done · Backspace: last point back · Esc: stop · then right-click a key point to name it',
@@ -244,6 +244,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
     if (componentMenu.kind === 'tree') return [{ id: 'groupNew', label: mapBlockWord('New group') }]
     if (componentMenu.kind === 'linePoint') {
       const isNamed = Boolean(componentMenu.label)
+      const selectedCount = componentMenu.vertexIndex !== null && store.linePointSelectedIndexList.includes(componentMenu.vertexIndex) ? store.linePointSelectedIndexList.length : 1
       return [
         { id: 'pointName', label: mapBlockWord(isNamed ? 'Rename the point…' : 'Name the point…') },
         ...(isNamed ? [
@@ -251,6 +252,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
           { id: 'pointNameRemove', label: mapBlockWord('Take its name away') },
         ] : []),
         { id: 'pointRemove', label: mapBlockWord('Remove the point') },
+        ...(selectedCount > 1 ? [{ id: 'pointListRemove', label: mapBlockWord('Remove the {count} selected points', { count: selectedCount }) }] : []),
       ]
     }
     // the menu of a component, the same on the map and on its row of the tree: what it is given
@@ -315,6 +317,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       if (itemId === 'pointName') return void setRenameState({ componentId: menu.componentId, labelDraft: menu.label, pointIndex: menu.vertexIndex })
       if (itemId === 'pointNameRemove') return void store.setLinePointName(menu.componentId, menu.vertexIndex, '')
       if (itemId === 'pointRemove') return void store.removeLinePoint(menu.componentId, menu.vertexIndex)
+      if (itemId === 'pointListRemove') return void store.removeLinePointList(menu.componentId, store.linePointSelectedIndexList)
       if (typeof itemId === 'string' && itemId.startsWith('pointPlace:')) return void store.setLinePointPlace(menu.componentId, menu.vertexIndex, itemId.slice('pointPlace:'.length))
       return
     }
@@ -415,6 +418,20 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
       event.preventDefault()
       store.handleEvent('setEditTool', { tool: 'select' })
       return
+    }
+    // the key points selected of the selected line: Delete or Backspace removes them, Esc lets them go
+    const linePointIndexList = store.linePointSelectedIndexList
+    if (editState.tool === 'select' && linePointIndexList.length > 0 && editState.selectedComponentId) {
+      if (event.key === 'Delete' || event.key === 'Backspace') {
+        event.preventDefault()
+        store.removeLinePointList(editState.selectedComponentId, linePointIndexList)
+        return
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        store.clearLinePointSelect()
+        return
+      }
     }
     if ((event.key === 'Delete' || event.key === 'Backspace') && editState.tool === 'select' && editState.note.selectedId) {
       event.preventDefault()
@@ -637,6 +654,7 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
     isFilled,
     // what changes the map's width at zoom 1
     refit: [colCount, rowCount, mapAspect, store.mapViewConfig.mapWidthMax, store.config.mode],
+    mapDragPanGet: () => mapDragPanOf(store),
   })
   // the tree of the components: the edit mode's, since everything it does changes the map
   const isTreeShown = store.config.mode === 'edit' && isEditAllowed
@@ -651,7 +669,7 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
           <div className="map-block-stage-view" ref={viewRef}>
             <MapBlockEditorMap store={store} mapHandler={mapHandler} drawing={drawing} />
           </div>
-          <MapBlockStageZoom stageView={stageView} isFilled={isFilled} />
+          <MapBlockStageZoom stageView={stageView} isFilled={isFilled} mapDragPan={mapDragPanOf(store)} />
         </div>
         <MapBlockEditorStatus store={store} textById={textById} />
       </div>
@@ -661,6 +679,15 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
 })
 
 const selectionEmpty = new Set<string>()
+
+// where on the map a drag moves the view (MapBlockStageView.ts): in Display all of it, nothing else
+// takes a drag there; in Edit with the tool Select its empty places (the box of selection is Shift +
+// drag); in Select a drag is the range selected, and with the other tools a press draws
+function mapDragPanOf(store: MapBlockStore): MapBlockMapDragPan {
+  if (store.config.mode === 'display') return 'all'
+  if (store.config.mode === 'edit' && store.editState.tool === 'select') return 'empty'
+  return 'none'
+}
 
 // the map: the part a click, a drag or a key changes
 const MapBlockEditorMap = observer(({ store, mapHandler, drawing }: { store: MapBlockStore; mapHandler: MapHandler; drawing: MapBlockDrawing | null }) => {
@@ -695,6 +722,7 @@ const MapBlockEditorMap = observer(({ store, mapHandler, drawing }: { store: Map
         isBindPicking: editState.tree.bindPick !== null,
         drawing,
         editLineDraw: editState.lineDraw,
+        editLinePointSelectedIndexList: store.linePointSelectedIndexList,
       }}
       onEvent={store.handleEvent}
       onComponentContextMenu={mapHandler.openComponentMenu}
@@ -708,10 +736,13 @@ const MapBlockEditorMap = observer(({ store, mapHandler, drawing }: { store: Map
 })
 
 // the corner of the stage once the map was zoomed or moved: how large, and the way back to all of it
-const MapBlockStageZoom = observer(({ stageView, isFilled }: { stageView: MapBlockStageView; isFilled: boolean }) => {
+const MapBlockStageZoom = observer(({ stageView, isFilled, mapDragPan }: { stageView: MapBlockStageView; isFilled: boolean; mapDragPan: MapBlockMapDragPan }) => {
   if (!stageView.isChanged) return null
+  const title = mapDragPan === 'none'
+    ? (isFilled ? 'Wheel: zoom · drag outside the map, middle button or Space + drag: move' : 'Ctrl + wheel: zoom · drag outside the map, middle button or Space + drag: move')
+    : (isFilled ? 'Wheel: zoom · drag an empty place, middle button or Space + drag: move' : 'Ctrl + wheel: zoom · drag an empty place, middle button or Space + drag: move')
   return (
-    <div className="map-block-stage-zoom" title={mapBlockWord(isFilled ? 'Wheel: zoom · drag outside the map, middle button or Space + drag: move' : 'Ctrl + wheel: zoom · drag outside the map, middle button or Space + drag: move')}>
+    <div className="map-block-stage-zoom" title={mapBlockWord(title)}>
       <span className="map-block-stage-zoom-value">{Math.round(stageView.zoom * 100)}%</span>
       <button type="button" className="map-block-header-button" title={mapBlockWord('The whole map again (or double-click outside the map)')} onClick={() => mapBlockStageViewReset(stageView)}>
         {mapBlockWord('Fit')}
@@ -729,7 +760,7 @@ const MapBlockEditorStatus = observer(({ store, textById }: { store: MapBlockSto
   const editState = store.editState
   return (
     <div className="map-block-status-bar is-edit">
-      <span className="map-block-edit-hint">{mapBlockWord(toolHintById[editState.tool])}</span>
+      <span className="map-block-edit-hint">{editHintGet(store)}</span>
       {editState.polygonDraw.problem ? <span className="map-block-edit-message is-error" role="alert">{mapBlockWord('Not closed: {problem}', { problem: mapBlockWord(editState.polygonDraw.problem) })}</span> : null}
       {editState.message ? <span className="map-block-edit-message" role="status">{mapBlockWord(editState.message)}</span> : null}
       {store.drawnOutsideCount > 0 ? (
@@ -741,6 +772,16 @@ const MapBlockEditorStatus = observer(({ store, textById }: { store: MapBlockSto
     </div>
   )
 })
+
+// what the pointer does now, under the map: the tool's, or, a line selected, what its key points take
+function editHintGet(store: MapBlockStore) {
+  const editState = store.editState
+  const isLineSelected = editState.tool === 'select' && editState.selectionMode === 'single' && store.componentById.get(editState.selectedComponentId ?? '')?.kind === 'line'
+  if (!isLineSelected) return mapBlockWord(toolHintById[editState.tool])
+  const count = store.linePointSelectedIndexList.length
+  if (count === 0) return mapBlockWord('Key points: click: select · Shift + click: the points between · Ctrl + click: one more or less · drag: move · right-click: name')
+  return mapBlockWord(count > 1 ? '{count} key points selected · drag one: move them together · Delete: remove them · Esc: let go' : '{count} key point selected · Shift + click another: the points between · Delete: remove it · Esc: let go', { count })
+}
 
 const MapBlockEditorSelection = observer(({ store, textById }: { store: MapBlockStore; textById?: Partial<MapBlockEditorText> }) => {
   const text = { clear: mapBlockWord(textDefault.clear), groupSelected: mapBlockWord(textDefault.groupSelected), blockSelected: mapBlockWord(textDefault.blockSelected), none: mapBlockWord(textDefault.none), ...(textById ?? {}) }

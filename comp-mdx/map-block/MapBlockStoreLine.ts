@@ -3,6 +3,7 @@ import {
 	MAP_BLOCK_NOTE_PLACE_LIST,
 	classListNormalize,
 	linePointAtSet,
+	linePointDeltaClamp,
 	linePointListNormalize,
 	type GridPoint,
 	type MapBlockLine,
@@ -12,9 +13,10 @@ import {
 import { compLabelNew } from './MapBlockStoreTree'
 
 // Lines (doc/map-block-line.md): a line drawn point after point with the tool Line, its key
-// points moved, added, removed and named, the line moved as a whole. Every key point is a point
-// of the grid: a pointer is rounded to the nearest crossing of two grid lines. A line says where
-// it runs and what its points are called; how it is drawn is not its business (MapBlockDrawing.ts).
+// points selected, moved, added, removed and named, the line moved as a whole. Every key point is
+// a point of the grid: a pointer is rounded to the nearest crossing of two grid lines. A line says
+// where it runs and what its points are called; how it is drawn is not its business
+// (MapBlockDrawing.ts).
 
 const ok = (data?: Record<string, unknown>) => ({ code: 0, ...(data ? { data } : {}) })
 const refuse = (message: string) => ({ code: -1, message })
@@ -100,30 +102,137 @@ function pointListChange(store: MapBlockStore, lineId: string, change: (pointLis
 
 export function linePointSet(store: MapBlockStore, lineId: string, index: number, pointerGridRow: number, pointerGridCol: number) {
 	const [row, col] = gridPointGet(store, pointerGridRow, pointerGridCol)
-	return pointListChange(store, lineId, (pointList) => {
+	return linePointSelectKeptIfSameCount(store, lineId, () => pointListChange(store, lineId, (pointList) => {
 		if (!pointList[index]) return 'Point not found'
 		pointList[index] = linePointAtSet(pointList[index], row, col)
 		return pointList
+	}))
+}
+
+// the key points of indexList moved together, by whole cells, every one kept on the grid
+export function linePointListMove(store: MapBlockStore, lineId: string, indexList: readonly number[], rowDelta: number, colDelta: number) {
+	if (!Number.isInteger(rowDelta) || !Number.isInteger(colDelta)) return refuse('Key points move by whole cells')
+	const line = lineGet(store, lineId)
+	if (!line) return refuse('Line not found')
+	const indexSet = new Set(indexList.filter((index) => Boolean(line.pointList[index])))
+	if (indexSet.size === 0) return refuse('Point not found')
+	const delta = linePointDeltaClamp(store.data.grid, Array.from(indexSet, (index) => line.pointList[index]), rowDelta, colDelta)
+	if (delta.rowDelta === 0 && delta.colDelta === 0) return ok()
+	return linePointSelectKeptIfSameCount(store, lineId, () => pointListChange(store, lineId, (pointList) => pointList.map((point, index) => (
+		indexSet.has(index) ? linePointAtSet(point, point[0] + delta.rowDelta, point[1] + delta.colDelta) : point
+	))))
+}
+
+// the key points of indexList removed at once (a line keeps two)
+export function linePointListRemove(store: MapBlockStore, lineId: string, indexList: readonly number[]) {
+	const indexSet = new Set(indexList)
+	const result = pointListChange(store, lineId, (pointList) => {
+		const pointListKept = pointList.filter((_, index) => !indexSet.has(index))
+		if (pointListKept.length === pointList.length) return 'Point not found'
+		return pointListKept
 	})
+	if (result.code === 0) linePointSelectClear(store)
+	return result
 }
 
 // a new key point before the one of an index
 export function linePointInsert(store: MapBlockStore, lineId: string, index: number, pointerGridRow: number, pointerGridCol: number) {
 	const point = gridPointGet(store, pointerGridRow, pointerGridCol)
-	return pointListChange(store, lineId, (pointList) => {
+	const result = pointListChange(store, lineId, (pointList) => {
 		if (index < 1 || index > pointList.length) return 'Point not found'
 		if (pointList.some(([row, col]) => row === point[0] && col === point[1])) return 'The line has a point there already'
 		pointList.splice(index, 0, point)
 		return pointList
 	})
+	// the points selected keep being the same points
+	if (result.code === 0) linePointSelectShift(store, lineId, (indexOne) => (indexOne >= index ? indexOne + 1 : indexOne))
+	return result
 }
 
 export function linePointRemove(store: MapBlockStore, lineId: string, index: number) {
-	return pointListChange(store, lineId, (pointList) => {
+	const result = pointListChange(store, lineId, (pointList) => {
 		if (!pointList[index]) return 'Point not found'
 		pointList.splice(index, 1)
 		return pointList
 	})
+	if (result.code === 0) linePointSelectShift(store, lineId, (indexOne) => (indexOne === index ? null : indexOne > index ? indexOne - 1 : indexOne))
+	return result
+}
+
+// ---------- the key points selected (doc/map-block-line.md#in-the-editor) ----------
+//
+// Of the line selected, some key points may be selected too: a click selects one, Ctrl (⌘) one
+// more or less, Shift the run along the line from the point clicked last (with Ctrl or ⌘ too,
+// added to what is selected). They are kept as indexes of the line's pointList, so every change of
+// the line that puts a point in or takes one out shifts them.
+
+export type LinePointSelectOperation = 'replace' | 'toggle' | 'range' | 'rangeAdd'
+
+export const LINE_POINT_SELECT_OPERATION_LIST: readonly LinePointSelectOperation[] = ['replace', 'toggle', 'range', 'rangeAdd']
+
+// the indexes of the key points from one to another along a line of count points, both included;
+// round a loop the shorter way (forward when both are as long)
+export function linePointRunGet(count: number, from: number, to: number, isClosed: boolean): number[] {
+	if (!isClosed) {
+		const low = Math.min(from, to)
+		return Array.from({ length: Math.abs(to - from) + 1 }, (_, step) => low + step)
+	}
+	const forward = (((to - from) % count) + count) % count
+	const backward = (((from - to) % count) + count) % count
+	const isForward = forward <= backward
+	return Array.from({ length: (isForward ? forward : backward) + 1 }, (_, step) => (((from + (isForward ? step : -step)) % count) + count) % count)
+}
+
+export function linePointSelect(store: MapBlockStore, lineId: string, index: number, operation: LinePointSelectOperation = 'replace') {
+	const line = lineGet(store, lineId)
+	if (!line) return refuse('Line not found')
+	if (!line.pointList[index]) return refuse('Point not found')
+	if (store.editState.selectionMode !== 'single' || store.editState.selectedComponentId !== lineId) store.selectEditComponent(lineId)
+	const state = store.editState.linePoint
+	const indexListBefore = state.lineId === lineId ? state.indexList.filter((indexOne) => Boolean(line.pointList[indexOne])) : []
+	const anchor = state.lineId === lineId && state.anchorIndex !== null && line.pointList[state.anchorIndex] ? state.anchorIndex : null
+	const isRange = (operation === 'range' || operation === 'rangeAdd') && anchor !== null
+	let indexList: number[]
+	if (isRange) {
+		const run = linePointRunGet(line.pointList.length, anchor, index, line.isClosed === true)
+		indexList = operation === 'rangeAdd' ? [...indexListBefore, ...run] : run
+	} else if (operation === 'toggle' || operation === 'rangeAdd') {
+		indexList = indexListBefore.includes(index) ? indexListBefore.filter((indexOne) => indexOne !== index) : [...indexListBefore, index]
+	} else {
+		indexList = [index]
+	}
+	state.lineId = lineId
+	state.indexList = Array.from(new Set(indexList)).sort((a, b) => a - b)
+	// a run is counted from the point clicked last without Shift: Shift-clicks one after another
+	// change where the run ends, not where it starts
+	if (!isRange) state.anchorIndex = index
+	return ok()
+}
+
+export function linePointSelectClear(store: MapBlockStore) {
+	const state = store.editState.linePoint
+	if (state.lineId === null && state.indexList.length === 0 && state.anchorIndex === null) return
+	state.lineId = null
+	state.indexList = []
+	state.anchorIndex = null
+}
+
+// the indexes of the selected points carried over a change of the line: each mapped to where its
+// point now is, or dropped (null)
+function linePointSelectShift(store: MapBlockStore, lineId: string, indexMap: (index: number) => number | null) {
+	const state = store.editState.linePoint
+	if (state.lineId !== lineId) return
+	state.indexList = state.indexList.map(indexMap).filter((index): index is number => index !== null)
+	state.anchorIndex = state.anchorIndex === null ? null : indexMap(state.anchorIndex)
+}
+
+// a change that moves points: where it made two points one (a point moved onto its neighbour), the
+// indexes no longer name the same points, and the selection is let go
+function linePointSelectKeptIfSameCount(store: MapBlockStore, lineId: string, change: () => { code: number; message?: string }) {
+	const countBefore = lineGet(store, lineId)?.pointList.length ?? 0
+	const result = change()
+	if (result.code === 0 && (lineGet(store, lineId)?.pointList.length ?? 0) !== countBefore) linePointSelectClear(store)
+	return result
 }
 
 // the name of a key point ('' takes it away), and where the name stands from the point

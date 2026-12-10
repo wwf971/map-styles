@@ -50,7 +50,8 @@ The editor is one tool in one frame (`MapBlockEditor.tsx`, `MapBlock.css`), its 
 The reader's look at the map in the stage (`MapBlockStageView.ts`), in every mode; never part of the map's data (Map Width is the map's own and is not changed), gone with the page.
 
 - **Wheel**: zoom about the pointer (40% to 800%; near 100% it snaps to the whole map). In a document a plain wheel scrolls the page, so the zoom takes **Ctrl or ⌘ + wheel**; a pinch of a trackpad zooms everywhere.
-- **Drag outside the map** (the stage around it, the room of the range fields): moves the map. On the map a drag stays the map's (select, move, draw).
+- **Drag outside the map** (the stage around it, the room of the range fields): moves the map.
+- **Drag an empty place of the map**: moves it too, where nothing else takes that drag: in **Edit** with the tool Select (the box of selection is then **Shift + drag**, [below](#gestures)), and in **Display** anywhere on the map. In **Select** a drag on the map stays the range selected, and with the other tools a press draws. A press let go where it began is still a click (it lets the selection go).
 - **Middle button drag, or Space held + drag**: moves the map from anywhere, the map too — zoomed in, the map may fill the stage and leave no outside.
 - **Back**: the corner of the stage shows the zoom and **Fit** once the map was zoomed or moved; a double-click outside the map does the same.
 - **Zoom is real size**: the map is laid out wider, not scaled, so a cell under the pointer is found as without a zoom and the labels stay sharp; the move is a translate. In a framed editor the stage keeps its height while zoomed, so the page around does not jump.
@@ -78,7 +79,8 @@ With the tool Select:
 | a component | click | selects it (Shift adds a block, Ctrl toggles one) |
 | a component | drag | moves it by whole cells, kept inside the grid; a ghost shows where it goes |
 | a selected block among several | drag | moves them together; a dashed box shows where they go |
-| the empty grid | drag | selects the blocks in the box: downward those it touches, upward those it holds whole ([range selection](map-block-select.md#range-selection)) |
+| the empty grid | drag | moves the view ([Zoom and pan](#zoom-and-pan)) |
+| the empty grid | Shift + drag | selects the blocks in the box, added to what is selected (with Ctrl as well: each one more or less): downward those it touches, upward those it holds whole ([range selection](map-block-select.md#range-selection)) |
 | the empty grid | click | lets the selection go |
 | an edge of a selected rectangle | drag | moves that edge to another grid line; a line shows where, red where it cannot go (onto the other edge) |
 | a corner of a selected polygon | drag | moves the corner to the nearest crossing of lines |
@@ -90,7 +92,8 @@ With the tool Select:
 | a copy drawn by a transform | click · double-click · right-click | selects the transform · its properties · its menu. A copy is not moved: its source is, and every copy follows |
 | the line of a selected mirror, the point of a selected turn | drag | to another grid line or point, by halves of a cell |
 | a line | click · drag · double-click · right-click | selects it and shows its key points · moves it as a whole · its properties · its menu |
-| a key point of the selected line | drag · double-click · right-click | moves it to another point of the grid · removes it · names it, places its name, removes it |
+| a key point of the selected line | click · Shift + click · Ctrl + click | selects it · selects the key points from the one clicked last to it, along the line · one more or less ([Lines](map-block-line.md#in-the-editor)) |
+| a key point of the selected line | drag · double-click · right-click | moves it, or, one of several selected, all of them together · removes it · names it, places its name, removes it (or the selected ones) |
 | the empty grid | right-click | **New block here**, **New group here**, **New note here** |
 | a note | click | selects it (a note and a block are never selected together) |
 | a note | drag | moves it, by quarters of a cell |
@@ -143,11 +146,11 @@ The keys work while the editor has the focus (a click on the map gives it): a ke
 | --- | --- |
 | Ctrl+Z / Cmd+Z | undo |
 | Ctrl+Shift+Z, Ctrl+Y | redo |
-| Delete | delete the selected components, or the selected note (Backspace too) |
+| Delete | delete the selected components, or the selected note (Backspace too), or the selected key points of a line (Backspace too) |
 | Ctrl+G / Cmd+G | what is selected into a new group; with Shift, the selected group let go |
 | Enter | close the polygon being drawn |
 | Backspace | take its last point back |
-| Esc | stop drawing; once more, back to the tool Select; stop picking what a transform is bound to |
+| Esc | stop drawing; once more, back to the tool Select; stop picking what a transform is bound to; let the selected key points go |
 
 ## Saving
 

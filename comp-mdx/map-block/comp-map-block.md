@@ -70,7 +70,7 @@ param:
 
 ## Styles and notes
 
-A map may say more than its shapes: a **style** is a look with a name (a fill, a border, a text, a pattern), which blocks refer to, and a **note** is words or a mark standing at a point of the map. The map below is drawn after a slide made by hand, with nothing but the two: a style for what each province is, notes for the exceptions inside a province, marks on the border crossings, and the legend made of the styles that say what they mean. One block is drawn in a look of its own, to say it is no province of the others' kind. The design is in [map-block-style.md](../../doc/map-block-style.md).
+A map may say more than its shapes: a **style** is a look with a name (a fill, a border, a text, a pattern), which blocks refer to, and a **note** is words or a mark standing at a point of the map. The map below is drawn after a slide made by hand, with nothing but the two: a style for what each area is under the rule, notes for the exceptions inside an area, marks on the border crossings, and the legend made of the styles that say what they mean. One block is drawn in a look of its own, to say it is not the same kind of thing as the others. The design is in [map-block-style.md](../../doc/map-block-style.md).
 
 <!--renderComp=ObjectFrontend-->
 ```yaml

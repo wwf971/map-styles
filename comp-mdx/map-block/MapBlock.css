@@ -2391,3 +2391,27 @@
   border-color: #1d4ed8;
   background: #bfdbfe;
 }
+
+/* a key point selected: larger, filled with the color of the edit, ringed white then blue, with a
+   halo, over the points that are not; the run between selected points that follow one another is
+   drawn along the line */
+.map-block-line-edit .map-block-line-point-handle.is-selected {
+  z-index: 2;
+  width: 15px;
+  height: 15px;
+  border: 2.5px solid #ffffff;
+  background: #1d4ed8;
+  box-shadow: 0 0 0 2px #1d4ed8, 0 0 0 6px rgb(29 78 216 / 24%), 0 1px 5px rgb(15 23 42 / 30%);
+}
+
+.map-block-line-edit .map-block-line-point-handle.is-selected:hover,
+.map-block-line-edit .map-block-line-point-handle.is-selected.is-dragged {
+  background: #1e40af;
+}
+
+.map-block-line-point-run {
+  stroke: rgb(29 78 216 / 55%);
+  stroke-width: 7px;
+  stroke-linecap: round;
+  pointer-events: none;
+}

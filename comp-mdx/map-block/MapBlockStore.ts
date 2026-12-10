@@ -118,10 +118,15 @@ import {
   lineDrawPointerMove as lineDrawPointerMoveAction,
   lineMove as lineMoveAction,
   linePointInsert as linePointInsertAction,
+  linePointListMove as linePointListMoveAction,
+  linePointListRemove as linePointListRemoveAction,
   linePointNameSet as linePointNameSetAction,
   linePointPlaceSet as linePointPlaceSetAction,
   linePointRemove as linePointRemoveAction,
+  linePointSelect as linePointSelectAction,
+  linePointSelectClear as linePointSelectClearAction,
   linePointSet as linePointSetAction,
+  type LinePointSelectOperation,
 } from './MapBlockStoreLine'
 import {
   mapBlockResolve,
@@ -291,6 +296,10 @@ export type MapBlockEventType =
   | 'insertLinePoint'
   | 'removeLinePoint'
   | 'moveLine'
+  | 'selectLinePoint'
+  | 'clearLinePointSelect'
+  | 'moveLinePointList'
+  | 'removeLinePointList'
 
 export type MapBlockEventData = Record<string, unknown>
 
@@ -381,6 +390,13 @@ export class MapBlockStore {
         lineDraw: {
           pointList: [] as GridPoint[],
           pointerPoint: null as GridPoint | null,
+        },
+        // the key points selected of the line selected: indexes of its pointList, and the one a
+        // Shift-click counts a run from (MapBlockStoreLine.ts)
+        linePoint: {
+          lineId: null as string | null,
+          indexList: [] as number[],
+          anchorIndex: null as number | null,
         },
         // the notes of the map (MapBlockStoreLook.ts): the one selected, the one whose words are
         // being typed in place, the one being dragged
@@ -550,6 +566,15 @@ export class MapBlockStore {
 
   get treeState() {
     return this.editState.tree
+  }
+
+  // the key points selected of the line selected in the edit mode (none while anything else is)
+  get linePointSelectedIndexList(): number[] {
+    const state = this.editState.linePoint
+    if (!state.lineId || this.editState.selectionMode !== 'single' || this.editState.selectedComponentId !== state.lineId) return []
+    const line = this.componentById.get(state.lineId)
+    if (line?.kind !== 'line') return []
+    return state.indexList.filter((index) => index < line.pointList.length)
   }
 
   // the transform selected in the edit mode, whose line or point the map shows
@@ -1415,6 +1440,8 @@ export class MapBlockStore {
       return { code: -2, message: 'Halving the density would change some shapes' }
     }
     this.editState.densityHalve.isAsked = false
+    // halving may make two key points one: the indexes of the selected ones would name others
+    linePointSelectClearAction(this)
     const polygonLostLabelList: string[] = []
     this.dataChange(() => {
       const grid = this.data.grid
@@ -1752,6 +1779,8 @@ export class MapBlockStore {
     this.editState.selectionMode = 'single'
     this.editState.selectedComponentId = componentId
     this.clearEditMultiSelection()
+    // a line selected again (a click on it): none of its key points
+    linePointSelectClearAction(this)
     // a block and a note are never selected together
     noteSelectionClearAction(this)
   }
@@ -1792,6 +1821,7 @@ export class MapBlockStore {
     this.editState.selectionMode = 'single'
     this.editState.selectedComponentId = null
     this.clearEditMultiSelection()
+    linePointSelectClearAction(this)
     noteSelectionClearAction(this)
   }
 
@@ -2080,6 +2110,23 @@ export class MapBlockStore {
 
   moveLine(lineId: string, rowDelta: number, colDelta: number) {
     return this.lineChange(lineMoveAction(this, lineId, rowDelta, colDelta))
+  }
+
+  // the key points of the selected line selected: one, one more or less, a run along the line
+  selectLinePoint(lineId: string, index: number, operation: LinePointSelectOperation = 'replace') {
+    return linePointSelectAction(this, lineId, index, operation)
+  }
+
+  clearLinePointSelect() {
+    linePointSelectClearAction(this)
+  }
+
+  moveLinePointList(lineId: string, indexList: readonly number[], rowDelta: number, colDelta: number) {
+    return this.lineChange(linePointListMoveAction(this, lineId, indexList, rowDelta, colDelta))
+  }
+
+  removeLinePointList(lineId: string, indexList: readonly number[]) {
+    return this.lineChange(linePointListRemoveAction(this, lineId, indexList))
   }
 
   // the range of the grid grown to hold every block drawn

@@ -90,12 +90,15 @@ An image and a single-file component are made with the drawing the map is shown 
 | --- | --- |
 | the tool **Line** | click points of the grid, one after another: the key points. Double-click or Enter ends the line, Backspace takes the last point back, Esc stops. The line is selected, and the tool Select is back |
 | a line | click: selected, its key points shown (a named one filled) · drag: moved as a whole, by whole cells · double-click: its properties · right-click: its menu |
-| a key point of the selected line | drag: to another point of the grid · double-click: removed · right-click: **Name the point…**, **Its name stands** (a place), **Take its name away**, **Remove the point** |
+| a key point of the selected line | click: selected · **Shift + click**: the key points from the one clicked last to this one, along the line (round a loop the shorter way), selected · **Ctrl + click** (⌘): one more or less · drag: to another point of the grid · double-click: removed · right-click: **Name the point…**, **Its name stands** (a place), **Take its name away**, **Remove the point**, **Remove the n selected points** |
+| several selected key points | drag one of them: all move together, by whole cells, every one kept on the grid · Delete or Backspace: removed (a line keeps two) · Esc, a click on the line or elsewhere: let go |
 | the small handle between two key points | drag: a new key point there |
 | the properties of a line | Label, **Classes** (words parted by spaces), **A loop**, Shown. No color, no width: those are the drawing's |
 | the properties of a block | **Classes**, beside its style |
 
 Every change is a step of undo. While a line or a key point is dragged, only its outline follows the pointer; the map is written once, when it is let go.
+
+A selected key point is drawn larger than the others, filled with the blue of the edit, ringed and haloed; between two selected points that follow one another, the stretch of the line is drawn too, so that a run selected reads as a part of the line. The selection is kept as indexes of `pointList`: a key point put in or taken out shifts them, so they keep naming the same points; a move that makes two points one lets them go.
 
 ## The railways of Tokyo
 

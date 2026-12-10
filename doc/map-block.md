@@ -20,7 +20,7 @@ A block map is one piece of data ([the format](map-block-data.md)), drawn by one
 
 - **One map, many pictures.** The railways of Tokyo are one map of lines and stations; in the colors of the lines, by operator, as a subway map, or plain, they are four drawings of it ([Lines and drawings](map-block-line.md)). A map need not be changed to be drawn otherwise, and a drawing serves any map whose objects have its classes.
 - **The link is a name, never a look**: an object says what it is by `classList` (`jr`, `metro-ginza`) and by its id, and a drawing has rules about classes and ids. A map says nothing a drawing must agree with but those words.
-- **The code that draws has a vocabulary, not a style**: strokes laid one over the other, a mark, words, a fill, a border, each a length in cells. It knows no railway, no province, no seat: what a JR line looks like is written in the drawing of a demonstration (`script-data/tokyo_rail.ts`), not in `MapBlockRender`. A new kind of object is added as geometry and a vocabulary to draw it with; its looks come from outside.
+- **The code that draws has a vocabulary, not a style**: strokes laid one over the other, a mark, words, a fill, a border, each a length in cells. It knows no railway, no border, no seat: what a JR line looks like is written in the drawing of a demonstration (`script-data/tokyo_rail.ts`), not in `MapBlockRender`. A new kind of object is added as geometry and a vocabulary to draw it with; its looks come from outside.
 - **A map alone is still seen**: where no drawing is given, or none of its rules is about an object, the object is drawn plainly. Plain is the absence of a look, not a default one to rely on.
 - **Where the map still says a look.** The styles of blocks (`styleList`, a block's `styleId`) and the color of a group were made before this rule and are kept: the maps holding them draw as they did. A drawing's rule about a class of blocks goes over them, and nothing new is added to a map that says how it looks. A new need for a look is met by a drawing.
 
@@ -197,7 +197,7 @@ A map is drawn by the browser from a few hundred elements, and what costs is dra
 - **Nothing is written that did not change**: a move by nothing (a click) ends without a change of the data, so nothing is drawn again for it and the spatial index is not rebuilt.
 - **Nothing measures itself on every draw**: a control reading its own layout while it is drawn forces the browser to lay out the page at once (react-comp-misc's `SegmentedControl` measures its segments again only when they change).
 
-Measured on a production build of the portal, a click on a province in the editor went from about 170 ms of script and 47 recalculations of style to 6 ms and 6. The words of the map go through `mapBlockWord`, in the language the package sets ([Languages](map-styles-language.md)).
+Measured on a production build of the portal, a click on a block in the editor went from about 170 ms of script and 47 recalculations of style to 6 ms and 6. The words of the map go through `mapBlockWord`, in the language the package sets ([Languages](map-styles-language.md)).
 
 ## Files
 

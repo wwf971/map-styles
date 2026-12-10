@@ -17,6 +17,7 @@ import {
   MAP_BLOCK_NOTE_SIZE_DEFAULT,
   MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT,
   compShapeGet,
+  linePointDeltaClamp,
   shapeCellRectGet,
   shapeIsPolygon,
   shapeIsRect,
@@ -161,6 +162,8 @@ export type MapBlockRenderConfig = {
   drawing?: MapBlockDrawing | null
   // the line being made with the tool Line: its points so far, and the point under the pointer
   editLineDraw?: { pointList: GridPoint[]; pointerPoint: GridPoint | null }
+  // the key points selected of the selected line (indexes of its pointList)
+  editLinePointSelectedIndexList?: readonly number[]
 }
 
 type MapBlockRenderProps = {
@@ -181,6 +184,7 @@ type MapBlockRenderProps = {
 
 const groupColorByIndex = ['teal', 'yellow', 'coral', 'pink', 'violet', 'indigo'] as const
 const selectGestureDragThresholdPx = 4
+const emptyIndexList: readonly number[] = []
 const selectMoveEmpty = {
   isDragging: false,
   candidateBoundingRange: null,
@@ -203,8 +207,9 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     ? data.compList.find((component) => component.id === config.editSelectedComponentId) ?? null
     : null
   const [transformDrag, setTransformDrag] = useState<{ transformId: string; at?: number; center?: GridPoint } | null>(null)
-  // a line being moved, or one of its key points being moved or put in: where it would go
-  const [lineDrag, setLineDrag] = useState<{ lineId: string; rowDelta?: number; colDelta?: number; index?: number; isInsert?: boolean; point?: GridPoint } | null>(null)
+  // a line being moved, one of its key points being moved or put in, or the selected key points
+  // (indexList) moved together: where it would go
+  const [lineDrag, setLineDrag] = useState<{ lineId: string; rowDelta?: number; colDelta?: number; index?: number; isInsert?: boolean; point?: GridPoint; indexList?: readonly number[] } | null>(null)
   const groupIdByBlockId = useMemo(() => buildGroupIdByBlockId(groups), [groups])
   const groupById = useMemo(() => new Map(groups.map((group) => [group.id, group])), [groups])
   const colorClassByGroupId = useMemo(() => buildColorClassByGroupId(groups), [groups])
@@ -1040,8 +1045,8 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
   }
 
   // a gesture on a line or on one of its key points: where it would go follows the pointer, and
-  // the change is sent once, when it is let go
-  const lineGestureRun = (event: ReactPointerEvent<Element>, track: (point: { pointerGridRow: number; pointerGridCol: number }, start: { pointerGridRow: number; pointerGridCol: number }) => NonNullable<typeof lineDrag>, commit: (value: NonNullable<typeof lineDrag>) => void) => {
+  // the change is sent once, when it is let go; a press let go where it began: pressOnly
+  const lineGestureRun = (event: ReactPointerEvent<Element>, track: (point: { pointerGridRow: number; pointerGridCol: number }, start: { pointerGridRow: number; pointerGridCol: number }) => NonNullable<typeof lineDrag>, commit: (value: NonNullable<typeof lineDrag>) => void, pressOnly?: () => void) => {
     const start = getGridPointFromPointer(event)
     if (!start) return
     const pointerId = event.pointerId
@@ -1068,7 +1073,7 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
       if (valueLast) {
         suppressNextMapClick()
         commit(valueLast)
-      }
+      } else pressOnly?.()
       cleanup()
     }
     function handlePointerCancel(pointerEvent: PointerEvent) {
@@ -1105,16 +1110,52 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     )
   }
 
+  // a press on a key point of the selected line: Shift selects the run along the line from the
+  // point clicked last, Ctrl (⌘) one more or less, both the run added; a plain press selects the
+  // point and drags it, or, on one of several selected, drags them all (let go where it began:
+  // that point alone)
+  const linePointSelectedList = config.editLinePointSelectedIndexList ?? emptyIndexList
+  const beginLinePointPress = (line: MapBlockLine, index: number, event: ReactPointerEvent<Element>) => {
+    if (event.button !== 0) return
+    const isCommand = event.ctrlKey || event.metaKey
+    if (event.shiftKey || isCommand) {
+      event.preventDefault()
+      event.stopPropagation()
+      onEvent('selectLinePoint', { componentId: line.id, index, operation: event.shiftKey ? (isCommand ? 'rangeAdd' : 'range') : 'toggle' })
+      return
+    }
+    const indexList = linePointSelectedList
+    if (indexList.length < 2 || !indexList.includes(index)) {
+      onEvent('selectLinePoint', { componentId: line.id, index, operation: 'replace' })
+      beginLinePointDrag(line, index, false, event)
+      return
+    }
+    event.preventDefault()
+    event.stopPropagation()
+    const pointPressed = line.pointList[index]
+    const pointMovedList = indexList.map((indexOne) => line.pointList[indexOne]).filter(Boolean)
+    lineGestureRun(
+      event,
+      (point) => ({ lineId: line.id, indexList, ...linePointDeltaClamp(data.grid, pointMovedList, Math.round(point.pointerGridRow) - pointPressed[0], Math.round(point.pointerGridCol) - pointPressed[1]) }),
+      (value) => onEvent('moveLinePointList', { componentId: line.id, indexList, rowDelta: value.rowDelta, colDelta: value.colDelta }),
+      () => onEvent('selectLinePoint', { componentId: line.id, index, operation: 'replace' }),
+    )
+  }
+
+  // where the key point of an index of a line is while the gesture in progress goes on
+  const linePointShownGet = (line: MapBlockLine, index: number): GridPoint => {
+    const [row, col] = line.pointList[index]
+    if (lineDrag?.lineId !== line.id) return [row, col]
+    if (lineDrag.indexList) return lineDrag.indexList.includes(index) ? [row + (lineDrag.rowDelta ?? 0), col + (lineDrag.colDelta ?? 0)] : [row, col]
+    if (lineDrag.point && lineDrag.index !== undefined) return !lineDrag.isInsert && lineDrag.index === index ? lineDrag.point : [row, col]
+    return [row + (lineDrag.rowDelta ?? 0), col + (lineDrag.colDelta ?? 0)]
+  }
+
   // the points of a line as the gesture in progress would leave them
   const linePointListShown = (line: MapBlockLine): GridPoint[] => {
-    const pointList = line.pointList.map((point) => [point[0], point[1]] as GridPoint)
-    if (lineDrag?.lineId !== line.id) return pointList
-    if (lineDrag.point && lineDrag.index !== undefined) {
-      if (lineDrag.isInsert) pointList.splice(lineDrag.index, 0, lineDrag.point)
-      else pointList[lineDrag.index] = lineDrag.point
-      return pointList
-    }
-    return pointList.map(([row, col]) => [row + (lineDrag.rowDelta ?? 0), col + (lineDrag.colDelta ?? 0)])
+    const pointList = line.pointList.map((_, index) => linePointShownGet(line, index))
+    if (lineDrag?.lineId === line.id && lineDrag.isInsert && lineDrag.point && lineDrag.index !== undefined) pointList.splice(lineDrag.index, 0, lineDrag.point)
+    return pointList
   }
 
   // the edit mode: every line is taken by a band along it, wider than it is drawn; the selected
@@ -1125,6 +1166,17 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     const lineSelected = selectedEditComp?.kind === 'line' ? selectedEditComp : null
     const pointListSelected = lineSelected ? linePointListShown(lineSelected) : []
     const isDragged = lineSelected !== null && lineDrag?.lineId === lineSelected.id
+    const pointSelectedSet = new Set(lineSelected ? linePointSelectedList : emptyIndexList)
+    // the stretches of the line between two selected key points that follow one another: a run
+    // selected reads as a part of the line
+    const pointRunList: [GridPoint, GridPoint][] = []
+    if (lineSelected && pointSelectedSet.size > 1 && !(isDragged && lineDrag?.isInsert)) {
+      const count = lineSelected.pointList.length
+      for (let index = 0; index < (lineSelected.isClosed ? count : count - 1); index += 1) {
+        const indexNext = (index + 1) % count
+        if (pointSelectedSet.has(index) && pointSelectedSet.has(indexNext)) pointRunList.push([linePointShownGet(lineSelected, index), linePointShownGet(lineSelected, indexNext)])
+      }
+    }
     return (
       <div className="map-block-line-edit">
         <svg className="map-block-line-svg" viewBox={svgViewBox} preserveAspectRatio="none">
@@ -1152,6 +1204,9 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
             const Shape = lineSelected.isClosed ? 'polygon' : 'polyline'
             return <Shape className={`map-block-line-selected ${isDragged ? 'is-dragged' : ''}`} points={svgPointsText(pointListSelected)} vectorEffect="non-scaling-stroke" />
           })() : null}
+          {pointRunList.map(([from, to], index) => (
+            <line key={`run-${index}`} className="map-block-line-point-run" x1={from[1]} y1={from[0]} x2={to[1]} y2={to[0]} vectorEffect="non-scaling-stroke" />
+          ))}
         </svg>
         {lineSelected && !isDragged ? lineSelected.pointList.slice(0, lineSelected.isClosed ? undefined : -1).map((point, index) => {
           const pointNext = lineSelected.pointList[(index + 1) % lineSelected.pointList.length]
@@ -1167,15 +1222,16 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
           )
         }) : null}
         {lineSelected ? lineSelected.pointList.map((point, index) => {
-          const isThisDragged = isDragged && lineDrag?.index === index && !lineDrag.isInsert
-          const { top, left } = getPointPosition(isThisDragged && lineDrag?.point ? lineDrag.point : isDragged && lineDrag?.rowDelta !== undefined ? [point[0] + lineDrag.rowDelta, point[1] + (lineDrag.colDelta ?? 0)] : [point[0], point[1]])
+          const isThisDragged = isDragged && (lineDrag?.indexList ? lineDrag.indexList.includes(index) : lineDrag?.index === index && !lineDrag.isInsert)
+          const { top, left } = getPointPosition(linePointShownGet(lineSelected, index))
+          const isSelected = pointSelectedSet.has(index)
           return (
             <span
               key={`point-${index}`}
-              className={`map-block-polygon-vertex-handle map-block-line-point-handle ${point[2] ? 'is-named' : ''} ${isThisDragged ? 'is-dragged' : ''}`}
+              className={`map-block-polygon-vertex-handle map-block-line-point-handle ${point[2] ? 'is-named' : ''} ${isSelected ? 'is-selected' : ''} ${isThisDragged ? 'is-dragged' : ''}`}
               style={{ top: `${top}%`, left: `${left}%` }}
               title={point[2] ? mapBlockWord('{name}: drag to move, right-click for its name', { name: point[2] }) : mapBlockWord('Drag to move the key point; right-click to name it; double-click to remove it')}
-              onPointerDown={(event) => beginLinePointDrag(lineSelected, index, false, event)}
+              onPointerDown={(event) => beginLinePointPress(lineSelected, index, event)}
               onClick={(event) => event.stopPropagation()}
               onDoubleClick={(event) => {
                 event.preventDefault()
@@ -1186,6 +1242,11 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
                 if (!onLinePointContextMenu) return
                 event.preventDefault()
                 event.stopPropagation()
+                // Ctrl + click on a Mac comes as a right click too: there it selects one more or
+                // less (the press did that), and opens no menu
+                if (event.ctrlKey && event.button === 0) return
+                // the menu is of what is selected: a point not among them is selected alone first
+                if (!isSelected) onEvent('selectLinePoint', { componentId: lineSelected.id, index, operation: 'replace' })
                 onLinePointContextMenu(lineSelected, index, event)
               }}
             />

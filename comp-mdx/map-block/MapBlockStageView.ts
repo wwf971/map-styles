@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { makeAutoObservable } from 'mobx'
 
 // The view of the stage of the editor (doc/map-block-edit.md#zoom-and-pan): how large the map is
@@ -7,10 +7,13 @@ import { makeAutoObservable } from 'mobx'
 //
 //   wheel                 zoom about the pointer (in a document: with Ctrl or ⌘, or a pinch, so a
 //                         plain wheel still scrolls the page)
-//   drag outside the map  move the map in the stage (on the map, a drag is the map's: select, move)
+//   drag outside the map  move the map in the stage
+//   drag on the map       where its host leaves it to the view (mapDragPan): its empty places
+//                         (Edit, tool Select: the box of selection is then Shift + drag), all of it
+//                         (Display); else the drag is the map's (Select: a range selected)
 //   middle button, or     move it from anywhere, the map too (zoomed in, the map may fill the stage
 //   Space held + drag     and leave no outside to drag)
-//   double-click there    back to the whole map; also the button Fit of the corner
+//   double-click outside  back to the whole map; also the button Fit of the corner
 //
 // Zoom is real size: the map is laid out wider (its frame's width = width at zoom 1 × zoom), never
 // scaled by a transform, so the map's pointer-to-cell mapping (getBoundingClientRect) stays exact
@@ -23,6 +26,14 @@ const KEEP_IN_VIEW_PX = 80
 
 // what a pointer press on the stage must not start a move from: the map, and the controls around it
 const PAN_EXCLUDED_SELECTOR = '.map-block-map, .map-block-range-axis, .map-block-legend, .map-block-stage-zoom, button, input, textarea, select, a, [contenteditable="true"]'
+// on the map: what a press never moves the view from, even where all of the map does
+const PAN_MAP_EXCLUDED_SELECTOR = 'input, textarea, select, a, [contenteditable="true"]'
+// a press on the map moves the view only once the pointer went this far: a click stays a click
+const PAN_MAP_THRESHOLD_PX = 4
+
+// where on the map a drag moves the view, as the host says for its mode and tool: its empty places
+// (nothing drawn under the pointer, the grid only), all of it, or nowhere
+export type MapBlockMapDragPan = 'empty' | 'all' | 'none'
 
 export class MapBlockStageView {
   zoom = 1
@@ -115,9 +126,12 @@ function wheelDeltaPx(event: WheelEvent) {
 export function useMapBlockStageView(
   stageGet: () => HTMLElement | null,
   viewGet: () => HTMLElement | null,
-  { isFilled, refit }: { isFilled: boolean; refit: unknown[] },
+  { isFilled, refit, mapDragPanGet }: { isFilled: boolean; refit: unknown[]; mapDragPanGet?: () => MapBlockMapDragPan },
 ) {
   const stageView = useMemo(() => new MapBlockStageView(), [])
+  // read at each press, so the mode and the tool of that moment count
+  const mapDragPanGetRef = useRef(mapDragPanGet)
+  mapDragPanGetRef.current = mapDragPanGet
 
   useEffect(() => {
     const stage = stageGet()
@@ -168,32 +182,76 @@ export function useMapBlockStageView(
       if (!frameId) frameId = window.requestAnimationFrame(zoomFlush)
     }
 
-    // a drag on the stage outside the map moves the map
-    let drag: { pointerId: number; x: number; y: number; panX: number; panY: number } | null = null
+    // a press on the map that the host leaves to the view (mapDragPanGet): an empty place of it, or
+    // any place but a field. with Shift, Ctrl, ⌘ or Alt the press stays the map's (a box of selection)
+    const isMapPannableAt = (target: Element | null, event: PointerEvent) => {
+      const map = target?.closest('.map-block-map')
+      if (!map || !target || event.button !== 0) return false
+      if (event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
+      const rule = mapDragPanGetRef.current?.() ?? 'none'
+      if (rule === 'all') return !target.closest(PAN_MAP_EXCLUDED_SELECTOR)
+      return rule === 'empty' && (target === map || target.classList.contains('map-block-grid-lines'))
+    }
+
+    // a drag on the stage outside the map moves the map; one begun on the map, once it went far
+    // enough (isOnMap: until then it is a press that may still be a click)
+    let drag: { pointerId: number; x: number; y: number; panX: number; panY: number; isOnMap: boolean; isMoving: boolean } | null = null
+    // a click ending a move begun on the map is not the map's (it would let the selection go)
+    let clickSuppressUntil = 0
     let isSpaceHeld = false
     let isPointerOver = false
+    const dragBegin = (event: PointerEvent, isOnMap: boolean) => {
+      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: stageView.panX, panY: stageView.panY, isOnMap, isMoving: !isOnMap }
+      if (isOnMap) return
+      stage.setPointerCapture(event.pointerId)
+      stage.classList.add('is-panning')
+    }
     const handlePointerDown = (event: PointerEvent) => {
       if (event.button !== 0 && event.button !== 1) return
       // anywhere: the middle button, or Space held; the map is not told of the press
       const isAnywhere = event.button === 1 || isSpaceHeld
       const target = event.target as Element | null
+      if (!isAnywhere && isMapPannableAt(target, event)) {
+        // the map is not told of the press either (it would begin a box of selection); a press let
+        // go where it began still reaches it as a click
+        event.stopPropagation()
+        event.preventDefault()
+        dragBegin(event, true)
+        return
+      }
       if (!isAnywhere && target?.closest(PAN_EXCLUDED_SELECTOR)) return
       if (isAnywhere) event.stopPropagation()
       event.preventDefault()
-      drag = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, panX: stageView.panX, panY: stageView.panY }
-      stage.setPointerCapture(event.pointerId)
-      stage.classList.add('is-panning')
+      dragBegin(event, false)
     }
     const handlePointerMove = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.pointerId) return
+      if (!drag.isMoving) {
+        // let go outside the stage before it moved (no capture yet, so no pointerup came here)
+        if ((event.buttons & 1) === 0) {
+          drag = null
+          return
+        }
+        if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < PAN_MAP_THRESHOLD_PX) return
+        drag.isMoving = true
+        stage.setPointerCapture(event.pointerId)
+        stage.classList.add('is-panning')
+      }
       const clamped = panClamp(stage, view, drag.panX + event.clientX - drag.x, drag.panY + event.clientY - drag.y, stageView.panX, stageView.panY)
       stageView.set(stageView.zoom, clamped.x, clamped.y)
       apply()
     }
     const handlePointerUp = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.pointerId) return
+      if (drag.isOnMap && drag.isMoving) clickSuppressUntil = window.performance.now() + 350
       drag = null
       stage.classList.remove('is-panning')
+    }
+    const handleClickCapture = (event: MouseEvent) => {
+      if (window.performance.now() > clickSuppressUntil) return
+      clickSuppressUntil = 0
+      event.stopPropagation()
+      event.preventDefault()
     }
     // Space held while the pointer is on the stage: the next press moves the map (a key typed into
     // a field is the field's)
@@ -242,6 +300,7 @@ export function useMapBlockStageView(
     stage.addEventListener('pointerup', handlePointerUp)
     stage.addEventListener('pointercancel', handlePointerUp)
     stage.addEventListener('dblclick', handleDoubleClick)
+    stage.addEventListener('click', handleClickCapture, { capture: true })
     // Fit (the button of the corner) resets the store; the elements follow here
     const applyOnReset = () => apply()
     stageViewListenerSet.set(stageView, applyOnReset)
@@ -260,6 +319,7 @@ export function useMapBlockStageView(
       stage.removeEventListener('pointerup', handlePointerUp)
       stage.removeEventListener('pointercancel', handlePointerUp)
       stage.removeEventListener('dblclick', handleDoubleClick)
+      stage.removeEventListener('click', handleClickCapture, { capture: true })
       stageViewListenerSet.delete(stageView)
     }
     // refit: the map's size changed, its width at zoom 1 with it

@@ -17,7 +17,7 @@ The package holds maps ready to be used: places at more than one unit, and a uni
 | `jp-tokyo-ward` | Japanese areas | Tokyo by ward | `square`: the 23 special wards, each with the code of its municipality | 23 blocks, 5 groups, 6 × 8 |
 | `us-state` | Block map examples | the United States by state | `outline`: the states on a grid of meridians and parallels, most of them rectangles; the Northeast drawn wider, Alaska and Hawaii as insets | 50 blocks, 4 groups, 68 × 24 |
 | `jp-travel` | Block map examples | Japan by prefecture | `travel record`: the square map, each prefecture in the style of how well a traveller knows it (lived, stayed, visited, set foot, passed through, not yet), a legend and two notes | 47 blocks, 13 × 12 |
-| `cn-transit` | Block map examples | the provinces of China | a thematic map: styles, notes, marks, a legend ([Styles and notes](map-block-style.md)) | 38 blocks, 64 × 55 |
+| `cn-transit` | Block map examples | China: where 240-hour visa-free transit reaches | a thematic map: styles, notes, marks, a legend ([Styles and notes](map-block-style.md)) | 38 blocks, 64 × 55 |
 | `shapes` | Block map examples | nothing: the kinds of shapes | rectangles, polygons along the grid lines and across them | 6 blocks, 2 groups, 14 × 10 |
 | `seat-train` | Block map examples | a train car by seat | `2+3`: two cars of 13 rows, drawn from two seats by arrays; the fixtures greyed out ([two seat maps](map-block-tree.md#two-seat-maps)) | 15 components drawing 140 blocks, 47 × 32 |
 | `tokyo-rail` | Block map examples | the railways of central Tokyo by station | `schematic`: every railway a line, every station a named key point; the 13 subway lines whole, JR and private lines cut at the edge. No look in the map: it is drawn by the drawings `rail-line-color`, `rail-operator`, `rail-subway` of the same object ([the railways of Tokyo](map-block-line.md#the-railways-of-tokyo)) | 37 lines, 332 stations, 4 groups, 94 × 70 |
@@ -36,7 +36,7 @@ A map may say what it is a map of ([the format](map-block-data.md#the-subject-of
 | key | what |
 | --- | --- |
 | `area` | the area mapped, by a code of the author's: `jp`, `jp/kanto`, `jp/tokyo`, `cn` |
-| `unit` | what one block is: `prefecture`, `region`, `ward`, `province` |
+| `unit` | what one block is: `prefecture`, `region`, `ward`, `area` |
 | `variant` | which way of drawing it this map is: `tile`, `square`, `wide`, `outline` |
 
 **Maps of the same area and unit are variants of one another**: ways of drawing the same thing. The relation is said by the maps themselves, never by where they lie or how they are named, so a map copied into another object or another partition is still the variant it was. The portal shows the variants of a map enlarged (*Drawn otherwise*), found by this alone.

@@ -154,6 +154,65 @@ test('the store: a line drawn point after point, its key points moved, named and
   assert.equal(store.data.compList.length, 0)
 })
 
+test('the store: key points selected one by one, by a run along the line, moved and removed together', () => {
+  const store = createMapBlockStore(mapBuild([
+    { id: 'tozai', kind: 'line', label: '東西線', pointList: [[2, 2, 'A'], [2, 4], [2, 6, 'B'], [4, 8], [6, 8, 'C'], [8, 8]] },
+    { id: 'loop', kind: 'line', label: 'Loop', isClosed: true, pointList: [[2, 10], [2, 12], [4, 12], [6, 12], [6, 10], [4, 10]] },
+  ]))
+  store.setMode('edit')
+  const line = () => store.componentById.get('tozai') as MapBlockLine
+  const select = (index: number, operation?: string) => store.handleEvent('selectLinePoint', { componentId: 'tozai', index, operation })
+  // a click selects the line and the point; Shift the run from it; Ctrl one more or less
+  select(1)
+  assert.equal(store.editState.selectedComponentId, 'tozai')
+  assert.deepEqual(store.linePointSelectedIndexList, [1])
+  select(4, 'range')
+  assert.deepEqual(store.linePointSelectedIndexList, [1, 2, 3, 4])
+  // a second Shift-click ends the run elsewhere, counted from the same point
+  select(0, 'range')
+  assert.deepEqual(store.linePointSelectedIndexList, [0, 1])
+  select(0, 'toggle')
+  select(5, 'toggle')
+  assert.deepEqual(store.linePointSelectedIndexList, [1, 5])
+  // with Ctrl too, the run from the point Ctrl-clicked last is added
+  select(3, 'rangeAdd')
+  assert.deepEqual(store.linePointSelectedIndexList, [1, 3, 4, 5])
+  assert.equal(select(9).code, -1)
+  assert.equal(store.handleEvent('selectLinePoint', { componentId: 'tozai', index: 1, operation: 'every' }).code, -1)
+  // moved together, by whole cells, kept on the grid (rows 1 to 11): one step of undo
+  select(0)
+  select(2, 'range')
+  assert.equal(store.handleEvent('moveLinePointList', { componentId: 'tozai', indexList: [0, 1, 2], rowDelta: -4, colDelta: 1 }).code, 0)
+  assert.deepEqual(line().pointList.slice(0, 3), [[1, 3, 'A'], [1, 5], [1, 7, 'B']])
+  assert.deepEqual(store.linePointSelectedIndexList, [0, 1, 2])
+  store.undo()
+  assert.deepEqual(line().pointList.slice(0, 3), [[2, 2, 'A'], [2, 4], [2, 6, 'B']])
+  // a point put in before them shifts them; one removed drops out
+  select(2)
+  select(4, 'range')
+  store.insertLinePoint('tozai', 1, 2, 3)
+  assert.deepEqual(store.linePointSelectedIndexList, [3, 4, 5])
+  store.removeLinePoint('tozai', 4)
+  assert.deepEqual(store.linePointSelectedIndexList, [3, 4])
+  // removed together; a line keeps two points
+  assert.equal(store.handleEvent('removeLinePointList', { componentId: 'tozai', indexList: [3, 4] }).code, 0)
+  assert.deepEqual(line().pointList, [[2, 2, 'A'], [2, 3], [2, 4], [8, 8]])
+  assert.deepEqual(store.linePointSelectedIndexList, [])
+  assert.equal(store.removeLinePointList('tozai', [0, 1, 2]).code, -1)
+  // selecting the line again, another component, or nothing lets the points go
+  select(1)
+  store.selectEditComponent('tozai')
+  assert.deepEqual(store.linePointSelectedIndexList, [])
+  select(1)
+  store.clearEditSelection()
+  assert.deepEqual(store.linePointSelectedIndexList, [])
+  // round a loop, a run goes the shorter way
+  store.selectLinePoint('loop', 1)
+  store.selectLinePoint('loop', 5, 'range')
+  assert.deepEqual(store.linePointSelectedIndexList, [0, 1, 5])
+  assert.equal(store.editState.selectedComponentId, 'loop')
+})
+
 test('the railways of Tokyo: every line with every station, each station on one point', () => {
   const { data, problemList, stationCount } = tokyoRailBuild()
   assert.deepEqual(problemList, [])

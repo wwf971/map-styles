@@ -1,8 +1,8 @@
 {
   "formatVersion": 2,
   "label": "240時間トランジットビザ免除で行ける地域",
-  "description": "A thematic map of the provinces of China drawn after a hand-made slide: a style says what a province is under the rule, notes say the exceptions, marks stand on the border crossings. An illustration of what a block map holds, not advice for a journey.",
-  "subject": {"area":"cn","unit":"province","variant":"transit-240h"},
+  "description": "Where China's 240-hour visa-free transit reaches: a thematic map drawn after a hand-made slide. A style says what each area is under the rule, notes say the exceptions, marks stand on the border crossings. An illustration of what a block map holds, not advice for a journey.",
+  "subject": {"area":"cn","unit":"area","variant":"transit-240h"},
   "grid": {"rowStart":1,"rowEnd":55,"colStart":1,"colEnd":64,"cellAspectRatio":{"width":1,"height":1}},
   "view": {"mapWidthMax":860,"backgroundColor":"#ffffff","groupGreyedIdList":[],"labelSize":1.7,"isLegendShown":true},
   "styleList": [

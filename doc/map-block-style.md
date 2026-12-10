@@ -5,7 +5,7 @@ description: What a block map holds beyond its shapes, styles that blocks refer 
 
 # Block maps: styles and notes
 
-A map of shapes says where things are. A map that says something about them (which provinces a rule covers, where the exceptions are) needs two more things, and a block map has both as data: **styles**, looks with a name that blocks refer to, and **notes**, words and marks standing at points of the map. With them a slide drawn by hand in a drawing program is redrawn as a map that can be selected in, edited and downloaded as a component ([the demonstration](../comp-mdx/map-block/comp-map-block.md#styles-and-notes)).
+A map of shapes says where things are. A map that says something about them (which areas a rule covers, where the exceptions are) needs two more things, and a block map has both as data: **styles**, looks with a name that blocks refer to, and **notes**, words and marks standing at points of the map. With them a slide drawn by hand in a drawing program is redrawn as a map that can be selected in, edited and downloaded as a component ([the demonstration](../comp-mdx/map-block/comp-map-block.md#styles-and-notes)).
 
 <!--renderComp=DiagramText-->
 ```text
@@ -76,7 +76,7 @@ Every length of a style, of a note and of the labels is a number of **cells**: t
 
 - **A note is no block.** It is not selected, belongs to no group and is not in `compList`, so nothing of the selection model, the moves or the spatial index knows it: the gestures of the maps that have no notes are untouched. It lies over the blocks.
 - **Read or selected in, a note takes no pointer**: a press on its words reaches the block under them. In the edit mode it is a thing of its own.
-- **A mark is centered on the point, the words stand beside it.** A crossing on a border is a note whose point is on the border line; an exception inside a province is a note of words alone, standing in the province.
+- **A mark is centered on the point, the words stand beside it.** A crossing on a border is a note whose point is on the border line; an exception inside an area is a note of words alone, standing in the area.
 - **A note keeps its words or its mark**: one without either would be nothing to see, so the last of the two is not taken away.
 
 ## The legend
@@ -90,7 +90,7 @@ Every length of a style, of a note and of the labels is a number of **cells**: t
 | the map | `view.labelSize` | the size of every label in cells; absent, the size the labels always had, which follows the window. A map shown at many sizes sets it |
 | a style | `textSize` | over it, for the blocks of the style |
 | a block | `labelDirection: vertical` | its label written downward, a letter under a letter: a tall narrow block |
-| a block | `labelAt` | the point its label is centered on, `[row, col]`: where the middle is taken by something lying over it (a city drawn on its province). It moves with the block |
+| a block | `labelAt` | the point its label is centered on, `[row, col]`: where the middle is taken by something lying over it (a city drawn on the block around it). It moves with the block |
 
 A label sized in cells stays on one line: its author gave it its room. The labels of a map without `labelSize` break as they did.
 
