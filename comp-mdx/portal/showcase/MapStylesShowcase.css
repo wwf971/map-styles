@@ -1122,32 +1122,14 @@
   animation: map-showcase-appear 260ms ease both;
 }
 
-/* ---------- a map as an image: a word, then a button a format ---------- */
+/* ---------- a map as a file: one button, Download, its files in a menu (MapBlockDownloadButton) ---------- */
 
-.map-showcase-image-buttons {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+.map-showcase-download .map-showcase-button {
+  padding-inline: 12px;
 }
 
-.map-showcase-image-buttons .map-block-image-label {
-  margin-right: 2px;
-  color: var(--msc-muted);
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.02em;
-}
-
-.map-showcase-image-buttons .map-showcase-button {
-  min-width: 52px;
-  padding-inline: 10px;
-}
-
-.map-showcase-image-buttons .map-block-image-message {
+.map-showcase-download .map-block-download-message {
   flex-basis: 100%;
-  color: #b42318;
-  font-size: 12px;
 }
 
 /* ---------- the editor: the reader's maps beside, the one shown in the editor ---------- */
@@ -1587,6 +1569,75 @@
   white-space: nowrap;
 }
 
+/* the name of the map, a pencil beside it; renamed, a field where it stood with ✓ and ✕ after it,
+   as high as the name, so the head keeps its height */
+.map-showcase-editor-name {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-showcase-editor-name .map-showcase-editor-head-name {
+  min-width: 0;
+}
+
+.map-showcase-icon-button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--msc-muted);
+  cursor: pointer;
+}
+
+.map-showcase-icon-button:hover {
+  border-color: #cfc8b8;
+  background: #ffffff;
+  color: var(--msc-ink);
+}
+
+.map-showcase-icon-button.is-primary {
+  border-color: var(--msc-ink);
+  background: var(--msc-ink);
+  color: #ffffff;
+}
+
+.map-showcase-icon-button.is-primary:hover {
+  background: #2c3848;
+}
+
+.map-showcase-editor-name-field {
+  box-sizing: border-box;
+  width: min(28em, 46vw);
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--msc-ink);
+  border-radius: 7px;
+  background: #ffffff;
+  color: var(--msc-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.map-showcase-editor-name-field[aria-invalid='true'] {
+  border-color: #b42318;
+}
+
+.map-showcase-editor-name-problem {
+  color: #b42318;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
 .map-showcase-editor-head-fact {
   color: var(--msc-muted);
   font-size: 12.5px;
@@ -1641,7 +1692,7 @@
   margin-left: 0;
 }
 
-.map-showcase-editor-head-action .map-showcase-image-buttons {
+.map-showcase-editor-head-action .map-showcase-download {
   padding-left: 8px;
   border-left: 1px solid var(--msc-line);
 }
@@ -1715,7 +1766,7 @@
     min-height: 70vh;
   }
 
-  .map-showcase-editor-head-action .map-showcase-image-buttons {
+  .map-showcase-editor-head-action .map-showcase-download {
     padding-left: 0;
     border-left: 0;
   }
@@ -1813,6 +1864,22 @@
   margin-right: 6px;
 }
 
+/* the account of the reader, and the links of it: the controls of the page, in the bar */
+.map-showcase-account {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 6px;
+}
+
+.map-showcase-account .doc-button {
+  min-height: 30px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
 /* a narrow window: the name of the package on one line, the links on a line of their own when they
    do not fit beside it */
 .map-showcase-brand span {
@@ -1838,4 +1905,99 @@
   .map-showcase-language {
     margin-right: 2px;
   }
+}
+
+/* ---------- where a map is kept (doc/map-styles-keep.md): the mark beside it, the switch in its head ---------- */
+
+/* beside a map in the list: between its name and its time, on the line of the words */
+.map-showcase-editor-row .map-styles-keep-mark {
+  align-self: center;
+}
+
+.map-showcase-editor-row.is-selected .map-styles-keep-mark {
+  color: rgb(255 255 255 / 82%);
+}
+
+/* on a tile of Home: before what the line says of the map */
+.map-showcase-editor-tile-fact .map-styles-keep-mark {
+  margin-right: 5px;
+  vertical-align: -2px;
+}
+
+/* in the line under the name of the map, where there is one place and no switch */
+.map-showcase-editor-head-fact .map-styles-keep-mark {
+  vertical-align: -2px;
+}
+
+/* the switch, first in the row of what is done with the map, a line after it as after saving */
+.map-showcase-editor-head-action .map-styles-keep-switch {
+  padding-right: 8px;
+  border-right: 1px solid var(--msc-line);
+}
+
+.map-showcase .map-styles-keep-switch-track {
+  height: 30px;
+  padding: 2px;
+  border: 1px solid var(--msc-line);
+  border-radius: 999px;
+  background-color: rgb(255 255 255 / 78%);
+}
+
+.map-showcase .map-styles-keep-switch-track .segmented-control-segment {
+  height: 100%;
+  padding: 0 11px;
+  border-radius: 999px;
+  color: var(--msc-muted);
+  font-weight: 700;
+}
+
+.map-showcase .map-styles-keep-switch-track .segmented-control-highlight {
+  top: 2px;
+  bottom: 2px;
+  border-radius: 999px;
+}
+
+/* under the list, for a person with maps in both places: the two marks, each with what it means */
+.map-showcase-editor-kept.is-legend {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.map-showcase-editor-kept.is-legend p {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  margin: 0;
+}
+
+.map-showcase-editor-kept.is-legend .map-styles-keep-mark {
+  margin-top: 2px;
+}
+
+@media (max-width: 720px) {
+  .map-showcase-editor-head-action .map-styles-keep-switch {
+    padding-right: 0;
+    border-right: 0;
+  }
+}
+
+/* a way to sign in, said in the line of where the maps are kept: words of that line, pressed */
+.map-showcase-editor-kept .map-showcase-text-button {
+  display: inline;
+  padding: 0;
+  font-size: inherit;
+  font-weight: 700;
+  line-height: inherit;
+  text-align: left;
+}
+
+/* the words of the head give way before what is done with the map goes to a line of its own: with
+   the place of the map said there, and the assistant beside the editor, the head stays one row */
+.map-showcase-editor-head-words {
+  flex: 1 1 220px;
+}
+
+.map-showcase-editor-head-action {
+  flex: 0 1 auto;
 }

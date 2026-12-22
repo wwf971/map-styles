@@ -1,0 +1,144 @@
+/* The assistant of an editor of block maps (MapAssistant.jsx, doc/map-assistant.md). The panel, its
+   box and its bar are ai-utils'; here: how they stand in the look of the page that shows the editor
+   (the portal Showcase: paper, ink, cards), the button that shows the panel, and the layer a part
+   of the map is dragged out on. */
+
+/* the look of the page for what ai-utils draws: its colors are the page's variables, which follow
+   the theme of the documents. the editor of the portal has one look in both themes, so they are
+   said here, for the panel beside the editor and the one floating over it */
+.map-assistant-surface {
+	--color-fd-background: #ffffff;
+	--color-fd-foreground: #1c2430;
+	--color-fd-muted: #f4f1ea;
+	--color-fd-muted-foreground: #5f6878;
+	--color-fd-popover: #ffffff;
+	--color-fd-popover-foreground: #1c2430;
+	--color-fd-card: #ffffff;
+	--color-fd-card-foreground: #1c2430;
+	--color-fd-border: #e2dccd;
+	--color-fd-primary: #1c2430;
+	--color-fd-primary-foreground: #ffffff;
+	--color-fd-secondary: #f4f1ea;
+	--color-fd-secondary-foreground: #1c2430;
+	--color-fd-accent: #efebe1;
+	--color-fd-accent-foreground: #1c2430;
+	--color-fd-ring: #5f6878;
+	color: #1c2430;
+	color-scheme: light;
+	font-size: 14px;
+	line-height: 1.5;
+}
+
+/* beside the editor: a card as the editor's own are */
+.ai-assistant-side.map-assistant-surface {
+	border: 1px solid #e2dccd;
+	border-radius: 18px;
+	box-shadow: 0 1px 2px rgb(28 36 48 / 5%), 0 10px 30px -12px rgb(28 36 48 / 18%);
+	animation: map-assistant-rise 260ms ease both;
+}
+
+.ai-assistant-side.map-assistant-surface > .ai-assistant-side-body {
+	border-radius: 17px;
+}
+
+/* its edge is dragged in the gap between it and the editor */
+.ai-assistant-side.map-assistant-surface > .ai-assistant-side-resize {
+	left: -11px;
+	width: 10px;
+}
+
+.ai-assistant-side.map-assistant-surface > .ai-assistant-side-resize::after {
+	top: 18px;
+	bottom: 18px;
+	left: 4px;
+	border-radius: 2px;
+}
+
+.map-assistant-surface .ai-chat-panel-head {
+	padding-left: 14px;
+}
+
+@keyframes map-assistant-rise {
+	from { opacity: 0; transform: translateX(10px); }
+	to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.ai-assistant-side.map-assistant-surface {
+		animation: none;
+	}
+}
+
+/* ---------- the button that shows the panel (the bar of the host) ---------- */
+.map-assistant-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 32px;
+	padding: 2px 13px 2px 10px;
+	border: 1px solid #d9d2c1;
+	border-radius: 999px;
+	background: rgb(255 255 255 / 75%);
+	color: #1c2430;
+	font-family: inherit;
+	font-size: 14px;
+	font-weight: 650;
+	cursor: pointer;
+}
+
+.map-assistant-toggle:hover {
+	border-color: #1c2430;
+	background: #ffffff;
+}
+
+.map-assistant-toggle[aria-pressed='true'] {
+	border-color: #1c2430;
+	background: #1c2430;
+	color: #ffffff;
+}
+
+.map-assistant-mark {
+	flex: none;
+	color: #e0543a;
+}
+
+.map-assistant-toggle[aria-pressed='true'] .map-assistant-mark {
+	color: #f3e889;
+}
+
+/* ---------- a part of the map dragged out, for a picture ---------- */
+.map-assistant-area-pick {
+	position: fixed;
+	inset: 0;
+	z-index: 400;
+	cursor: crosshair;
+	touch-action: none;
+	user-select: none;
+}
+
+.map-assistant-area-pick-hint {
+	position: absolute;
+	top: 14px;
+	left: 50%;
+	margin: 0;
+	padding: 7px 14px;
+	border-radius: 999px;
+	background: #1c2430;
+	box-shadow: 0 6px 20px rgb(28 36 48 / 28%);
+	color: #ffffff;
+	font-size: 13.5px;
+	font-weight: 600;
+	white-space: nowrap;
+	transform: translateX(-50%);
+	pointer-events: none;
+}
+
+/* what is dragged out is clear, the rest dimmed */
+.map-assistant-area-pick-frame {
+	position: absolute;
+	box-sizing: border-box;
+	border: 2px solid #e0543a;
+	border-radius: 2px;
+	box-shadow: 0 0 0 100vmax rgb(28 36 48 / 26%);
+	pointer-events: none;
+}

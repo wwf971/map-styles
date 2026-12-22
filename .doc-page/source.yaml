@@ -17,3 +17,9 @@ rules:
       # the scripts of the data and of the build, not documents
       - script-data/
       - script-build/
+      # the product Map styles: what it is, what is of one deployment, the id its page keeps, and
+      # the script making its page (product.yaml), none a document of the package
+      - product.yaml
+      - product.0.yaml
+      - page-id.yaml
+      - script-page/

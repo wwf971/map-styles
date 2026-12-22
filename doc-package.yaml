@@ -7,5 +7,11 @@ description: >-
   selection of Japanese regions, prefectures and municipalities.
 # the path bar of the mode Contents is the path-based view of the switch layer of cloud-dev-vis
 # (comp-mdx/shikuchoson/ShikuchosonContents.jsx; its card-diagram-flexible-switch.md#a-path-based-view-anywhere)
+# the assistant of the editor (comp-mdx/assistant/, doc/map-assistant.md) is the assistant panel of
+# ai-utils: its chat, its keys, the loop that runs the tools, and the model asked from the page
+# the links of an account in the bar of the portal (comp-mdx/portal/showcase/ShowcaseAccount.jsx,
+# doc/map-styles-product.md) are the panel of public-link
 packageDependList:
   - name: cloud-dev-vis
+  - name: ai-utils
+  - name: public-link

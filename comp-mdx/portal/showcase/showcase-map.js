@@ -56,6 +56,16 @@ export function draftFileKeyGet(data, from) {
 	return mapFileKeyGet(data?.label, from?.map || 'my-map');
 }
 
+// what the map a draft was copied from is called: as it was named when the copy was made, else (a
+// draft kept for an account comes back with what it was copied from, not with its name) as the page
+// names that map now, else its key
+export function draftFromNameGet(page, from) {
+	if (!from) return '';
+	if (from.name) return from.name;
+	const choice = demoMapChoiceListGet(page).find((one) => one.object === (from.object || '') && one.map === from.map);
+	return choice?.name || from.map;
+}
+
 // its width over its height
 export function mapAspectGet(mapData) {
 	const grid = mapData.grid;
@@ -89,4 +99,13 @@ export function demoMapChoiceListGet(page) {
 		if (!choice.name) choice.name = demoServiceGet(page, { object: choice.object })?.assetGet?.(choice.map)?.name || choice.map;
 	}
 	return choiceList;
+}
+
+// the maps the editor offers to start a map from (doc/map-styles-showcase.md#the-editor): the
+// templateList of the topic of kind editor, else every map the page shows
+export function editorTemplateListGet(page) {
+	const choiceList = demoMapChoiceListGet(page);
+	const topic = page.topic?.kind === 'editor' ? page.topic : page.plan.topicList.find((one) => one.kind === 'editor');
+	if (!topic?.templateList) return choiceList;
+	return topic.templateList.map((ref) => choiceList.find((choice) => choice.object === ref.object && choice.map === ref.map) ?? { ...ref, demo: null, variant: null, name: '' });
 }

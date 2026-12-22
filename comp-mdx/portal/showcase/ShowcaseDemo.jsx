@@ -5,7 +5,7 @@ import { ObjectFrontendMode } from '@wwf971/react-doc';
 import { MapBlockLegend } from '../../map-block/MapBlockRender';
 import { mapBlockDataDrawnGet } from '../../map-block/MapBlockResolve';
 import { MapBlockSelect } from '../../map-block/MapBlockSelect.jsx';
-import { MapBlockImageButtons } from '../../map-block/image/MapBlockImageButtons.jsx';
+import { MapBlockDownloadButton } from '../../map-block/image/MapBlockDownloadButton.jsx';
 import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST } from '../../map-block/single/map-single-build.js';
 import { MapSinglePanel, MapSinglePreview, MapSingleStore } from '../../map-block/single/MapSinglePanel.jsx';
 import { demoMapChoiceListGet, demoMapRead, demoServiceGet, mapAspectGet } from './showcase-map.js';
@@ -147,14 +147,13 @@ const ShowcaseDemoMap = observer(function ShowcaseDemoMap({ page, demo, isFocuse
 					<div className="map-showcase-side-action">
 						<button type="button" className="map-showcase-button is-primary" onClick={() => page.demoOfKindFocus('component', { object: demoShown.object, map: read.asset.key })}>{t('Get it as a component')}</button>
 						{page.editorOpen ? <button type="button" className="map-showcase-button" onClick={() => page.editorOpen({ object: demoShown.object, map: read.asset.key })}>{t('Open it in the editor')}</button> : null}
-						<MapBlockImageButtons
+						<MapBlockDownloadButton
 							mapDataGet={() => mapData}
 							drawing={read.drawing}
 							fileKey={read.asset.key}
 							selectedIdListGet={() => selectedIdList}
-							label={t('Image')}
 							buttonClassName="map-showcase-button"
-							className="map-showcase-image-buttons"
+							className="map-showcase-download"
 						/>
 					</div>
 				</aside>
@@ -243,14 +242,13 @@ const ShowcaseDemoComponent = observer(function ShowcaseDemoComponent({ page, de
 							) : null}
 						</select>
 					</label>
-					<MapBlockImageButtons
+					<MapBlockDownloadButton
 						mapDataGet={() => mapData}
 						drawing={read.drawing}
 						fileKey={read.asset.key}
 						selectedIdListGet={() => (single.kind === 'select' ? single.selectedIdList : [])}
-						label={t('Image')}
 						buttonClassName="map-showcase-button"
-						className="map-showcase-image-buttons"
+						className="map-showcase-download"
 					/>
 				</div>
 			</header>

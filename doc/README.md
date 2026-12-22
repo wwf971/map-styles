@@ -43,7 +43,7 @@ A map holds the plainest description of its objects, what each is and where it l
 - A block may be drawn in a **style**, a look with a name and a meaning that the map keeps once; a **note** is words or a mark standing at a point of the map; the styles that say what they mean make the **legend** ([Styles and notes](map-block-style.md)).
 - A map may say its **subject**: the area it maps, the unit one block is, and which **variant** (way of drawing that) it is. Maps of the same area and unit are variants of one another ([The maps of the package](map-block-atlas.md)).
 - A map is shown in one of three **map modes**: **display** (looked at), **select** (blocks and groups selected, by click or by dragging a box), **edit** (shapes drawn, moved, reshaped, named, grouped).
-- A map is kept as an **asset** (a data item) of a **frontend object** of the type `map-block.map-set`, one asset per map. The items of the object lie in **partitions**: `example` (tracked by git) and `playground` (kept out of git, to try things in).
+- A map is kept as an **asset** (a data item) of a **frontend object** of the type `map-block.map-set`, one asset per map. The items of the object lie in **partitions**: `example` (tracked by git), `real` (one's own maps, kept out of git; bound to a storage point by the page of the product Map styles, [Partitions](map-block.md#partitions)) and `playground` (kept out of git, to try things in).
 - A **mode** of the object (react-doc's word, not to be mixed with the map modes) is a way to place it in a document: **editor** (the maps of a partition and one of them in the editor) or **view** (one map in the flow of the text).
 - The **Japanese area selector** is an object of the type `shikuchoson.jp`, which extends `map-block.map-set`: its map of the prefectures is one of its maps, edited by the same editor, and its own mode **selector** draws the three selectors. What the selector knows is data of the object too, in **parts**: the list of municipalities (the **basis**) and **plugins** over it (other names, special filters), each with instances stacked by partition and order; its mode **contents** walks them by paths ([Parts and plugins](shikuchoson.md#parts-and-plugins)).
 - An **icon map** shows a set of items, each with an **icon** of its own (its outline seen from the side), large on a map of their own (a **base map**, a block map of the land) and in a **gallery**, in the order of the set, colored by looks the reader chooses between. Its views know no meaning: an application gives its items classes for the while, and its looks draw them. It is an object of the type `icon-map.icon-set`, which extends `map-block.map-set` ([Icon maps: design](icon-map.md)). The **climbing log** is one application: mountains and the climbs one person made of them (type `climb-log.log`, [The climbing log](climb-log.md)), the hundred famous mountains of Japan its first set.
@@ -73,6 +73,8 @@ A map holds the plainest description of its objects, what each is and where it l
 - **Taking a map home**: any map is downloaded as a React component in one file, a map or a selector, with state in React or in a MobX store ([A map as one file](map-block-single.md)).
 - **Reading**: a document shows a map (`view`), or the selector of Japanese areas (`selector`); selecting changes nothing on disk.
 - **Editing**: with the document in edit mode, the `editor` offers the map mode **edit**, **+ New map** and **Save**. A map is edited in memory (with undo), and **Save** writes it as the next version of its asset.
+- **Asking for it**: the editor of the portal has an assistant, a language model that works in the editor through its apis: it looks at a map, shows a part of it, changes it, and draws a map after a picture; its conversations are kept, and taken up again later ([The assistant of the editor](map-assistant.md)).
+- **With an account**: served as a product of a remote backend, the same portal opens without signing in and keeps what a visitor makes in their browser; a person who signs in keeps maps and conversations for their account as well, moves one from the browser to the account and back, and hands the app to somebody else by a link, to look or to work ([map-styles as a product](map-styles-product.md), [where things are kept](map-styles-keep.md)).
 - **Trying out**: the playground document (`doc/map-block.playground.md`, made from a tracked template, ignored by git) works on the partition `playground`, ignored by git as well, so nothing tried there reaches a commit.
 
 ## The documents
@@ -91,6 +93,9 @@ A map holds the plainest description of its objects, what each is and where it l
 | [map-block-image.md](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
 | [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
 | [map-styles-showcase.md](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
+| [map-assistant.md](map-assistant.md) | the assistant of the editor: a language model working in the editor through the editor's apis, what it asks first, its panel, its conversations kept and taken up again, where the model is asked |
+| [map-styles-keep.md](map-styles-keep.md) | where a map and a conversation are kept: this browser or the account, the mark of each, and moving one to the other |
+| [map-styles-product.md](map-styles-product.md) | the package as a product of a remote backend: people sign in, their maps and conversations are kept for their account, and a link of an account lets anyone use the app as it, reading only or reading and changing |
 | [Climbing log](../comp-mdx/climb-log/comp-climb-log.md) | the demonstration: the hundred famous mountains of Japan, with a record of climbs |
 | [icon-map.md](icon-map.md) | the design of icon maps: the set, its icons, the looks, the views and their layout, the mode |
 | [climb-log.md](climb-log.md) | the climbing log: the record, what it gives the icon map, the mode; the hundred famous mountains, their data, order, icons and map |
@@ -122,16 +127,17 @@ main/                               the repository is the package
 │   ├── icon-map/                   icon maps, general: items with icons on a map and in a gallery, looks
 │   ├── climb-log/                  the climbing log, built on icon-map: a record of climbs
 │   ├── portal/showcase/            the portal Showcase: the home page of the package
+│   ├── assistant/                  the assistant of the editor: the editor's apis as the tools of a model
 │   └── i18n/                       English and Japanese
 ├── script-data/                    conversion of the first format; extraction of municipalities; the maps written as tables
 └── .doc-page/                      the doc page of the package, its objects and playground
 ```
 
-`map-block/` knows nothing of the application: the prefecture map is data of the shikuchoson object, and what links a block to a prefecture (its label) is in `shikuchoson/`. Components import react-doc by `@wwf971/react-doc`, and the controls of the editor (property editor, segmented controls, menus, number fields) from `@wwf971/react-comp-misc`; `package.json` names these and `rbush`, the spatial index of range selection.
+`map-block/` knows nothing of the application: the prefecture map is data of the shikuchoson object, and what links a block to a prefecture (its label) is in `shikuchoson/`. The assistant of the editor is react-doc's package `ai-utils` (`doc-package.yaml` names it), and `assistant/` holds only what is the editor's own: the apis of the editor as tools, and the format of a map said in words to a model. **That is a second place the format and the editor are said in: a change of either is looked at there too**, since no test sees whether its words still hold ([When the format of a map changes](map-assistant.md#when-the-format-of-a-map-changes)). Components import react-doc by `@wwf971/react-doc`, and the controls of the editor (property editor, segmented controls, menus, number fields) from `@wwf971/react-comp-misc`; `package.json` names these and `rbush`, the spatial index of range selection.
 
 ## Tests
 
-`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, the store, whose selection tests follow [the selection model](map-block-select.md) case by case, styles and notes, the tree and the transforms, lines, drawings and the railway map, the single-file component (every file put together, compiled alone and drawn), and the plan of the portal.
+`npm test` runs the tests of `map-block` (`node --import tsx --test`): polygon geometry, the format and its conversion, the store, whose selection tests follow [the selection model](map-block-select.md) case by case, styles and notes, the tree and the transforms, lines, drawings and the railway map, the single-file component (every file put together, compiled alone and drawn), the plan of the portal, and the assistant of the editor (the operations that change a map, its apis run over an editor in memory, what it asks first, the picture of a map).
 
 ## Where it comes from
 

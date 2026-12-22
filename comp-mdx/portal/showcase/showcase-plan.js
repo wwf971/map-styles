@@ -34,6 +34,12 @@
 //                                   # pans inside) instead of standing in a body that scrolls
 //       templateList:               # kind editor: the maps offered to start from, [{ object?, map }];
 //         - { map: us-state }       # absent: every map a demonstration of the page shows
+//       assistant:                  # kind editor: its assistant (doc/map-assistant.md). false, or
+//         isOff: false              # isOff: true: the editor has none
+//         confirm:                  # what it asks the reader about first, by kind: enforced (always),
+//           delete: enforced        # asked (unless the reader switches it off), free (not, unless the
+//           create: asked           # reader switches it on). these are the defaults
+//           edit: free
 //
 // A demonstration of kind editor stands in a ring as the way into the editor: enlarged, it opens
 // the topic of kind editor with a copy of its map.
@@ -42,6 +48,7 @@
 // one is, and the variant it shows: /map, /map/jp-prefecture, /map/jp-prefecture/square.
 
 import { mapBlockDataDrawnGet } from '../../map-block/MapBlockResolve';
+import { mapAssistantConfirmModeRead } from '../../assistant/map-assistant-confirm.js';
 
 export const SHOWCASE_DEMO_KIND_LIST = ['map', 'component', 'editor', 'mode'];
 export const SHOWCASE_TOPIC_KIND_LIST = ['ring', 'editor'];
@@ -74,7 +81,13 @@ export function showcasePlanRead(param) {
 			const templateList = Array.isArray(topicRaw.templateList)
 				? topicRaw.templateList.map((one) => (typeof one === 'string' ? { map: textGet(one) } : { object: textGet(one?.object), map: textGet(one?.map) })).filter((one) => one.map).map((one) => ({ object: one.object || '', map: one.map }))
 				: null;
-			topicList.push({ ...topicBase, demoList: [], templateList });
+			// the assistant of the editor (doc/map-assistant.md): shown unless the plan says no, and what
+			// it asks the reader about first
+			const assistantRaw = topicRaw.assistant;
+			const confirmRead = mapAssistantConfirmModeRead(assistantRaw && typeof assistantRaw === 'object' ? assistantRaw.confirm : undefined);
+			for (const problem of confirmRead.problemList) problemList.push(`topic ${id}: ${problem}`);
+			const assistant = { isOff: assistantRaw === false || assistantRaw?.isOff === true, confirm: confirmRead.modeByKind };
+			topicList.push({ ...topicBase, demoList: [], templateList, assistant });
 			continue;
 		}
 		const demoIdSet = new Set();

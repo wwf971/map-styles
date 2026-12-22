@@ -146,6 +146,7 @@ Maps are kept as assets of a react-doc frontend object (react-doc: `main/doc_pag
     - { id: map, label: Map, content: { form: data, langList: [json], schema: … }, groupPath: map }   # react-doc: main/doc_page_impl_type.md#kinds-of-data-items
   partitionList:
     - { id: example, label: Example, isDefault: true }
+    - { id: real, label: My maps, isGitIgnored: true }
     - { id: playground, label: Playground, isGitIgnored: true }
   modeList:
     - { id: editor, comp: MapBlockEditor, isDefault: true }
@@ -171,12 +172,15 @@ The items of an object are split by where they come from, not by what they are (
     ├── example/              the maps of the package and its demonstrations     tracked
     │   ├── item-list.yaml
     │   └── map/{itemId}/     item.yaml, {versionId}.json
+    ├── real/                 a person's own maps ("My maps")                    ignored by git
     └── playground/           what is tried out                                  ignored by git
         ├── item-list.yaml
         └── map/{itemId}/
 ```
 
-The `.gitignore` of the repository keeps `**/.doc-page/object-frontend/*/item/playground/` out whole, the items and the list naming them, so nothing of a playground reaches a commit and a clone has an object without it. A new map goes to the partition shown, and the editor says where before it is made ("goes to item/playground/map/, kept out of git").
+The `.gitignore` of the repository keeps `**/.doc-page/object-frontend/*/item/real/` and `**/.doc-page/object-frontend/*/item/playground/` out whole, the items and the list naming them, so nothing of either reaches a commit and a clone has an object without them. A new map goes to the partition shown, and the editor says where before it is made ("goes to item/playground/map/, kept out of git").
+
+**`real` is the partition a page binds to a storage point**, to keep the maps of whoever is signed in. The page of the product Map styles does (`product.yaml`, made by `script-page/product-page.mjs`): the object Block map examples is copied with its partition `example` as files, and its `item/real/` holds only the bind (`partition.yaml`: the storage point `cloud` of the deployment), so each account's maps are kept at the storage service and start empty. In this package's own page the partition is declared and holds nothing.
 
 ### The modes
 

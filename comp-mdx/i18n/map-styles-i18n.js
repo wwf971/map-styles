@@ -14,7 +14,10 @@
 // in a page) says which were drawn without one.
 //
 // Block maps (comp-mdx/map-block/) and icon maps (comp-mdx/icon-map/) know no language: their words go
-// through mapBlockWord and iconMapWord, which are t once this module is read. The data of a map (its
+// through mapBlockWord and iconMapWord, which are t once this module is read. The panel of the
+// assistant is react-doc's package ai-utils, which has its words in both languages itself and is
+// told which one is shown where the assistant is made (comp-mdx/assistant/MapAssistantStore.js:
+// aiLanguageSet; not here, since this module is read by tests that know no other package). The data of a map (its
 // labels, the names of prefectures, municipalities and mountains) is not translated: a map is written
 // in one language.
 //

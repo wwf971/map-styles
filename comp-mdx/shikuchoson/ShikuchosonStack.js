@@ -23,7 +23,7 @@
 //      in a partition ranked higher, an instance of the same name SHADOWS the one below: only the
 //      highest stands (a copy in playground changes, or disables, the tracked one without touching it)
 //   2. the standing instances are ranked by partition (entry metadata partitionOrder, else the order
-//      the type declares its partitions: example, then playground), then order, then name
+//      the type declares its partitions: example, then real, then playground), then order, then name
 //   3. the enabled ones that could be read take effect, as their kind combines them
 
 export const SHIKUCHOSON_KIND_BASIS = 'basis';

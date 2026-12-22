@@ -12,7 +12,7 @@ The package has a home page, as a product has one: the **portal Showcase** ([por
 | **Maps** | ready-made maps, as data: areas at more than one unit, a unit in more than one drawing ([the maps](map-block-atlas.md)) | Japan by prefecture (one demonstration, three variants: outline, squares, more sea), by region, Kanto as polygons, Tokyo by ward |
 | **Components** | what works at once: any map as a React component in one file ([a map as one file](map-block-single.md)), the selector of Japanese areas, and a climbing log on an icon map ([the climbing log](climb-log.md)) | a selector in React, the same over a MobX store, a styled map shown, the area selector, the hundred famous mountains with the reader's own record |
 | **Studio** | the environment maps are drawn in: shapes, styles, notes, transforms, the editor ([styles and notes](map-block-style.md), [the tree and transforms](map-block-tree.md), [the editor](map-block-edit.md)) | Japan styled by a travel record, China: where 240-hour visa-free transit reaches (a thematic map), any shape on the grid, a train and a theatre drawn from a few seats by transforms (each seat selected), the railways of Tokyo as one map of lines under four drawings, the way into the editor (the United States) |
-| **Editor** | maps of the reader's own, started blank or from a copy of any map here, kept in the browser ([the editor](#the-editor)) | none: the topic is the editor itself |
+| **Editor** | maps of the reader's own, started blank or from a copy of any map here, kept in the browser or for an account ([the editor](#the-editor)) | none: the topic is the editor itself |
 
 Whatever shows a map can give it as an image too, a PNG or an SVG ([A map as an image](map-block-image.md)): a map enlarged, a component enlarged (its map, with what is selected in it), and the editor. The demonstrations of a mode (the selector of Japanese areas, the hundred famous mountains) have none: what they show is controls, or a map with a record of its own.
 
@@ -107,20 +107,46 @@ A topic of kind `editor` is no ring: it is the editor of block maps ([the editor
 │ Your maps           │ │ ─────────────────────────────────────────────────────────── │
 │   旅の記録    18:05 ⋯│ │ Your maps                                  Open a file…     │
 │   New map    17:40  │ │   [ 旅の記録 ⋯ ] [ New map ⋯ ]                               │
-│ kept in this browser│ │                                                             │
+│ where they are kept │ │                                                             │
 └─────────────────────┘ └─────────────────────────────────────────────────────────────┘
             a map pressed (beside or on Home): in its place, the map in the editor,
             under its name and Component…  Data │ PNG  SVG
 ```
 
 - **Home is where the editor opens**, and **Home** beside leads back to it. It has two parts: the **templates** a map is started from, and **your maps**, the maps already made. Both are tiles with the map drawn small; a press on a template makes a new map at once, a press on one of yours opens it in the editor.
-- **Your maps are drafts kept in this browser** (`localStorage`, `ShowcaseEditorStore.js`): the site is static, nothing is written anywhere else. A change is the editor's until it is **saved** (**Save** in the head of the map, or Ctrl/⌘+S): the draft keeps the map as last saved, and only that reaches the browser. A map with changes not saved says **Unsaved changes** in its head and has a dot after its name beside and on its tile on Home; **Revert** takes the editor back to the map as saved; leaving or reloading the page while one has such changes is asked about first (the browser's question). Changes not saved stay in the editor for the visit while another map is looked at. A reload keeps what was saved. Where the browser keeps nothing (a private window that refuses it), the side says so and the maps last for the visit. They are listed beside too, to go from one to another without Home.
+- **Your maps are drafts, each kept in this browser or for the account** (`ShowcaseEditorStore.js`, [where the maps are kept](#where-the-maps-of-the-reader-are-kept)), and each says which by a mark beside it: a drive for this browser, a cloud for the account. A change is the editor's until it is **saved** (**Save** in the head of the map, or Ctrl/⌘+S): the draft keeps the map as last saved, and only that is kept. A map with changes not saved says **Unsaved changes** in its head and has a dot after its name beside and on its tile on Home; **Revert** takes the editor back to the map as saved; leaving or reloading the page while one has such changes is asked about first (the browser's question). Changes not saved stay in the editor for the visit while another map is looked at. A reload keeps what was saved. Where the browser keeps nothing (a private window that refuses it), the side says so and the maps last for the visit. They are listed beside too, to go from one to another without Home.
 - **The templates**: **Blank map** (a grid of 12 × 8 cells with a group and two blocks, `mapBlockDataNewBuild`), and a **copy of a map of the page** (`templateList` of the topic, else every map a demonstration shows). The map copied from stays as it is. A template pressed again while its draft was not changed shows that draft rather than making another.
 - **Open a file…** (in the head of Your maps) reads a map downloaded as data back, as a new map of yours.
 - **Taken home** as **Data** (its json, which **Open a file…** reads back), as a **Component…** (the component demonstration enlarged with this map: the map chosen there may be one of the reader's), or as an **Image** (PNG, SVG; in the mode Select, what is selected is drawn selected).
-- **A map's menu** (⋯, or a right click on its tile or its row): Duplicate, Download as data, Delete. A deleted draft can be brought back (Undo) until another is deleted or the page is left.
+- **A map's name** is renamed where it stands, in the head of the editor: the pencil beside it (or a double click on it, or **Rename** of its menu) makes it a field; Enter, ✓ or leaving the field names the map, Escape or ✕ keeps the name. A rename is a change of the map like any other: one step of undo, and kept by **Save** (for an account, the map is then listed under its new name). An empty name is refused.
+- **A map's menu** (⋯, or a right click on its tile or its row): Rename, Duplicate, Download as data, Delete, and, for a person signed in, **Move to your account** or **Move to this browser**. A deleted draft can be brought back (Undo) until another is deleted or the page is left.
 - **The editor fills the card under its head** (`MapBlockEditor isFilled`, [the layout of the editor](map-block-edit.md#the-layout-of-the-editor)): the map is as large as lets the whole of it be seen in the stage, never by changing `view.mapWidthMax`, which is the map's own and goes home with it.
 - **The way into the editor** (a demonstration of kind `editor` in a ring, **Open it in the editor** on a map) opens this topic with a copy of its map.
+- **The assistant** ([The assistant of the editor](map-assistant.md)): **Assistant** in the bar of the page, while the editor is shown, shows and hides a panel beside the editor (or floating over it) with a language model that works in the editor through its apis: it reads the maps, takes pictures of them, moves the viewport, goes from map to map, and changes, makes and deletes maps, asking first where the plan says so. Its conversations are kept, taken up again and deleted there. On the static site the model is asked from the page with a key of the reader's own, and the site keeps and sees nothing of it; on a page with the conversation service it is asked through the service, for the account signed in.
+
+### Where the maps of the reader are kept
+
+**Each map is kept in one of two places, and says which** (`draft.place`; the whole of it, with the conversations of the assistant, is in [Where the reader's things are kept](map-styles-keep.md)).
+
+| place | the maps are |
+| --- | --- |
+| `browser` | drafts in the local storage of the browser (`map-styles.showcase.draftList`): for whoever uses that browser, nowhere else |
+| `account` | the assets of kind `map` in the partition `real` (*My maps*) of the object providing the portal, where the page keeps that partition at a storage point it reaches itself ([the product](map-styles-product.md): the storage service of the backend, a space of the account): kept for the account, there again on every device it signs in on |
+
+**Which places there are is the page's and the session's, never typed by the reader.** The store asks the object providing the portal how its partition `real` is kept, and the auth layer who is acted as.
+
+| the page, and who uses it | the maps listed | a new map |
+| --- | --- | --- |
+| the static site, and any page where that partition is a folder of the doc page | those of this browser | `browser` |
+| a page that keeps that partition at a storage point, nobody signed in | those of this browser | `browser` |
+| the same page, a person signed in | those of this browser and those of the account | `account` |
+| the same page, used through a link of an account | those of that account | `account` |
+
+- **A person signed in moves a map to the other place** by the switch in its head (**This browser** \| **Your account**) or by its menu (`draftMove`). The place it goes to is written first, the place it was in lets it go after; the draft, its editor and its steps of undo are the same before and after, and nothing is read back.
+- **For an account, a draft is an asset**: made when the map is made (`assetCreate`, its key the id of the draft), written by **Save** (`assetWrite`; its name follows the label of the map), removed by **Delete** (Undo makes it again, as an asset of its own). What is asked for one map is done in its order; what the account did not keep is said beside the list (*Not kept: …*), and the map stays as it is in the page.
+- **What a copy was copied from comes back with it**: an asset is found by its paths, and a copy of a map of the page has a second one, `/real/from/{object}/{map}/{id}`. So on another device a copy is still drawn as the page draws the map it came from (the lines of the railway map in their colors).
+- **A map written by another page of the account is taken in** as the object says so, unless it has changes not saved here.
+- **Who only reads** (the account acted as through [a link that only reads](map-styles-product.md#links-of-an-account), or a partition that cannot be written now) is shown the maps of the account, each in the editor without its ways to change it (the modes Display and Select; no Save, no template, no file opened, no Duplicate, no Delete), and takes one home as before. Every function of the store that would keep something does nothing then, whatever calls it.
 
 ## The plan
 
@@ -168,6 +194,11 @@ portalList:
           templateList:              # the maps offered to start from, in this order; absent: every map shown
             - { map: us-state }
             - { object: "frontend:w65il1ops1t", map: jp-prefecture }
+          assistant:                 # the assistant of the editor (map-assistant.md); false: none
+            confirm:                 # what it asks the reader about first: enforced | asked | free
+              delete: enforced       # (these are the defaults)
+              create: asked
+              edit: free
 ```
 
 ## The address
@@ -195,7 +226,8 @@ So a topic, an enlarged demonstration and its variant are links, a reload keeps 
 | the variant shown while enlarged | the address |
 | the card in the middle of each topic; whether the pointer holds the ring; a map chosen in a demonstration; the variant each shows; whether the editor shows its Home | `ShowcaseStore`, while the page is open |
 | the view (Ring or Grid) | the reader's choice, in the browser (`ShowcaseStore.view`) |
-| the reader's maps (drafts) and the one shown | the browser (`ShowcaseEditorStore`); the editor's store of each, with its undo, while the page is open |
+| the reader's maps (drafts) | each in the browser or for the account the reader acts as ([where they are kept](#where-the-maps-of-the-reader-are-kept)); the one shown, in the browser; the editor's store of each, with its undo, while the page is open |
+| the assistant: whether its panel is shown and where, the model and the key, what it asks first | the reader's choices, in the browser ([its state](map-assistant.md#the-state)); its conversations, where they are kept ([Conversations](map-assistant.md#conversations)) |
 | the language | the reader's choice, in the browser ([Languages](map-styles-language.md)) |
 | what is selected, edited, chosen inside a demonstration | the demonstration (a store of its own; the editor's copy) |
 | the maps | the frontend objects, read through the api of the object providing the portal (`otherGet` for another object) |
@@ -210,12 +242,16 @@ comp-mdx/portal/
     ├── ShowcaseStage.jsx                     the ring: turning, holding, enlarging, the controls; the grid
     ├── ShowcaseDemo.jsx                      a demonstration by its kind, on a card and enlarged
     ├── ShowcaseEditor.jsx                    the topic of kind editor: Home (templates, your maps), the editor
-    ├── ShowcaseEditorStore.js                the reader's maps, kept in the browser
+    ├── ShowcaseEditorStore.js, .test.js      the reader's maps, each kept in the browser or for the account, and moved between the two
+    ├── showcase-account.js                   the account the reader acts as, and what they may do (map-styles-product.md)
+    ├── ShowcaseAccount.jsx                   the bar: who is signed in, the links of the account
     ├── ShowcaseStore.js                      what is kept beside the address
     ├── showcase-map.js                       the maps as the parts read them: of an object, or a draft
     ├── showcase-plan.js, .test.js            the plan read; the address; the ring's and the grid's arithmetic
     └── MapStylesShowcase.css                 every class starting map-showcase-
+comp-mdx/keep/                                the two places a thing is kept in: their words, their mark, the switch (map-styles-keep.md)
+comp-mdx/assistant/                           the assistant of the editor (map-assistant.md)
 .doc-page/object-frontend/{id}--Block map examples/portal.yaml     the portal and its plan
 .doc-page/entry.yaml                          PortalDefault
-comp-mdx/map-block/image/MapBlockImageButtons.jsx   Image PNG SVG, here and in the map bar of a document
+comp-mdx/map-block/image/MapBlockDownloadButton.jsx   Download (PNG, SVG, JSON), here and in the map bar of a document
 ```

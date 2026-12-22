@@ -51,7 +51,7 @@ The map is `param.map`, else `metadata.mapPrefecture` of the object, else its fi
 
 ## Parts and plugins
 
-What the selector knows about the municipalities is data of its object, not of the code: items of the object, in its **partitions** (those of block maps: `example`, tracked by git, and `playground`, kept out of git, to try things in), each one **instance** of a **part kind**:
+What the selector knows about the municipalities is data of its object, not of the code: items of the object, in its **partitions** (those of block maps: `example`, tracked by git, and `real` and `playground`, kept out of git: one's own data, and what is tried out), each one **instance** of a **part kind**:
 
 | part kind | an instance holds | how the enabled instances combine | the example's |
 | --- | --- | --- | --- |
@@ -76,7 +76,7 @@ A basis holds `municipalityList` (and `source`, `generatedAt`), kept as json wit
 
 1. An instance is named by the last segment of its path: `/example/name-alias/kana-kanji` is `kana-kanji`. Its key is `{kind}.{partition}.{name}`, its path `/{partition}/{kind}/{name}`.
 2. **Shadowing.** In a partition ranked higher, an instance of the same name shadows the one below: only the highest stands. The tracked data is so changed, disabled or moved for a while without being touched: copy it into playground (**Copy to playground** in the mode Contents), change the copy, and delete the copy to come back.
-3. The standing instances are ranked by partition (`metadata.partitionOrder` of the object, else the order the type declares them: example, then playground), then `order`, then name.
+3. The standing instances are ranked by partition (`metadata.partitionOrder` of the object, else the order the type declares them: example, then real, then playground), then `order`, then name.
 4. Those enabled and read take effect, combined as their kind says. One that cannot be read, or whose data is not a mapping, gives nothing and says why.
 
 ```text

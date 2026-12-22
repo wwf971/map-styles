@@ -1,11 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
+import { useDocStores } from '@wwf971/react-doc';
 import { SegmentedControl } from '@wwf971/react-comp-misc';
 import { GalleryHorizontal, LayoutGrid } from 'lucide-react';
 import { mapStylesLanguage, t, tData } from '../../i18n/map-styles-i18n.js';
 import { MapStylesLanguageSwitch } from '../../i18n/MapStylesLanguageSwitch.jsx';
+import { MapAssistantToggle } from '../../assistant/MapAssistant.jsx';
+import { MapAssistantStore } from '../../assistant/MapAssistantStore.js';
+import { mapAssistantHostShowcaseBuild } from '../../assistant/map-assistant-host-showcase.js';
 import { demoMapChoiceListGet, demoMapRead } from './showcase-map.js';
 import { showcaseAtBuild, showcaseAtRead, showcasePlanRead } from './showcase-plan.js';
+import { ShowcaseAccount } from './ShowcaseAccount.jsx';
+import { showcaseAccountBuild } from './showcase-account.js';
 import { ShowcaseEditor } from './ShowcaseEditor.jsx';
 import { ShowcaseEditorStore } from './ShowcaseEditorStore.js';
 import { ShowcaseStage } from './ShowcaseStage.jsx';
@@ -40,8 +46,12 @@ import './MapStylesShowcase.css';
 // (the switch Ring | Grid at the right of the topics, ShowcaseStage.jsx); the choice is remembered.
 //
 // A topic of kind editor is no ring: it is the editor (ShowcaseEditor.jsx), where the reader makes
-// maps of their own, kept in the browser (ShowcaseEditorStore.js); the head of the page folds away
-// there as it does for a demonstration enlarged.
+// maps of their own, kept in the browser or, on a page that has accounts, for the account
+// (ShowcaseEditorStore.js); the head of the page folds away there as it does for a demonstration
+// enlarged. On a page that has accounts (doc/map-styles-product.md) the bar shows who is signed in
+// and the links of their account (ShowcaseAccount.jsx). The editor has an assistant (doc/map-assistant.md):
+// shown and hidden by the button of the bar while the editor is, drawn beside the editor or floating
+// over it.
 //
 // The place of the portal is the topic shown, the demonstration enlarged and the variant it shows
 // (/map, /map/jp-prefecture, /map/jp-prefecture/square), so all are links, and Back of the browser
@@ -55,7 +65,31 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 	const service = config.objectFrontend;
 	const plan = useMemo(() => showcasePlanRead(data.param), [data.param]);
 	const [store] = useState(() => new ShowcaseStore());
-	const [editor] = useState(() => new ShowcaseEditorStore());
+	const stores = useDocStores();
+	// the page as it is now, for what outlives a drawing of it (the assistant of the editor)
+	const pageRef = useRef(null);
+	// the account the reader acts as, where the page has accounts (the product): what it may do
+	// decides where the maps and the conversations are kept, and whether anything is changed
+	const [account] = useState(() => showcaseAccountBuild({ stores, serviceGet: () => pageRef.current?.service ?? service }));
+	// the maps of the reader: each kept in this browser or for the account (doc/map-styles-keep.md);
+	// which of the two places there are is what the page and the session say
+	const [editor] = useState(() => new ShowcaseEditorStore({ service, accessGet: () => account.access, isLinkGet: () => account.isLink }));
+	useEffect(() => () => editor.dispose(), [editor]);
+	// the assistant of the editor: made once, with the editor as the host of its tools; none where
+	// the plan has no editor, or says its editor has none
+	const [assistant] = useState(() => {
+		const topicOfEditor = plan.topicList.find((one) => one.kind === 'editor');
+		if (!topicOfEditor || topicOfEditor.assistant?.isOff) return null;
+		return new MapAssistantStore({
+			host: mapAssistantHostShowcaseBuild(() => pageRef.current),
+			confirmModeByKind: topicOfEditor.assistant?.confirm,
+			// where the page has the conversation service (the product), the model is asked through it
+			serviceStore: stores.serviceStore,
+			// the account the person acts as: which places their conversations are kept in
+			account,
+			accessGet: () => account.access,
+		});
+	});
 	const place = showcaseAtRead(portal?.at, plan);
 	const topic = plan.topicList.find((one) => one.id === place.topicId) ?? null;
 	const demoFocused = topic?.demoList.find((one) => one.id === place.demoId) ?? null;
@@ -72,7 +106,6 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 
 	// the way into the editor enlarged by the address (a link from before the editor was a topic):
 	// the editor, in place of it
-	const pageRef = useRef(null);
 	useEffect(() => {
 		if (demoFocused?.kind === 'editor') pageRef.current?.editorOpen?.({ object: demoFocused.object, map: demoFocused.map }, 'replace');
 	}, [demoFocused]);
@@ -88,6 +121,8 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 		topic,
 		demoFocused,
 		editor,
+		assistant,
+		account,
 		topicShow: (topicId) => portal.atSet(showcaseAtBuild(topicId), { historyMode: 'push' }),
 		// a demonstration enlarged, in the variant it shows, and let go again; the way into the editor
 		// opens the editor instead
@@ -110,7 +145,8 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 		editorOpen: topicEditor ? (mapRef, historyMode = 'push') => {
 			if (mapRef?.map) {
 				const read = demoMapRead(page, { object: mapRef.object || '', map: mapRef.map });
-				if (read.status === 'done') {
+				// who only reads is shown the editor without a copy made
+				if (read.status === 'done' && !editor.isReadOnly) {
 					const object = mapRef.object || '';
 					const choice = demoMapChoiceListGet(page).find((one) => one.object === object && one.map === read.asset.key);
 					editor.draftFromMap(read.data, { object, map: read.asset.key, name: choice?.name || read.asset.name || read.asset.key });
@@ -145,7 +181,9 @@ export const MapStylesShowcase = observer(function MapStylesShowcase({ data = {}
 					<span>map-styles</span>
 				</button>
 				<nav className="map-showcase-bar-link-list" aria-label={t('Elsewhere')}>
+					{isEditorShown ? <MapAssistantToggle assistant={assistant} className="map-showcase-assistant-toggle" /> : null}
 					<MapStylesLanguageSwitch className="map-showcase-language" />
+					<ShowcaseAccount account={account} />
 					{page.docOpen ? <button type="button" className="map-showcase-bar-link" onClick={() => page.docOpen()}>{t('Documents')}</button> : null}
 					{plan.linkList.map((link) => (
 						<a key={link.url} className="map-showcase-bar-link" href={link.url} target="_blank" rel="noreferrer">{link.label}<span aria-hidden="true"> ↗</span></a>

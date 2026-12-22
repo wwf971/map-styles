@@ -14,6 +14,15 @@ __pycache__/
 **/.doc-page/service-backup/
 **/.doc-page/service-infra/
 
-# the partitions of the frontend objects kept out of git (doc/map-block.md#partitions): each folder
-# holds its items and their item list, so nothing of them is left behind
+# the partitions of the frontend objects kept out of git (doc/map-block.md#partitions): a person's
+# own maps, and what is tried out; each folder holds its items and their item list, so nothing of
+# them is left behind
+**/.doc-page/object-frontend/*/item/real/
 **/.doc-page/object-frontend/*/item/playground/
+
+# what of the product Map styles is of one deployment (product.yaml beside it is the package's)
+/product.0.yaml
+# what a script of script-page/ makes for the time it is needed: never kept
+generated/
+# what a script of script-page/ writes for the time it runs
+config.page-script.yaml

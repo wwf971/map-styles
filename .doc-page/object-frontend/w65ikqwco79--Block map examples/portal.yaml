@@ -245,11 +245,11 @@ portalList:
               kind: map
               map: tokyo-rail
               interaction: display
-              title: The railways of Tokyo, drawn four ways
+              title: The railways of Greater Tokyo, drawn four ways
               text: Thirty-seven lines and 332 stations, kept as lines through points of the grid. The map says where they run and what the stations are called. How a line looks is not in it. The page gives it a drawing, and another drawing is another map.
               byLanguage:
                 ja:
-                  title: 東京の鉄道、4 通りの描き方
+                  title: 首都圏の鉄道、4 通りの描き方
                   text: 37 路線・332 駅を、グリッドの点を通る線として保持しています。地図にあるのは線の通り道と駅名だけで、色や太さはありません。見た目はこのページが「描き方」として与え、描き方を替えれば別の地図になります。
               variantList:
                 - id: line
@@ -298,17 +298,18 @@ portalList:
                 ja:
                   title: アメリカ合衆国でエディターを試す
                   text: ほとんどの州はもともと長方形、残りはグリッド上の多角形です。開くと、自分のコピーの上で動かす、形を変える、注記を足す、スタイルを付けることができます。
-        # making maps rather than looking at them: the reader's own, kept in the browser
+        # making maps rather than looking at them: the reader's own (kept in the browser, or, where
+        # the page keeps them for an account, for the account: the editor says which under their list)
         - id: editor
           kind: editor
           label: Editor
           title: Make a map of your own.
-          text: Start from a blank grid or from a copy of any map here. Your maps stay in this browser; take one home as data, as a component or as an image.
+          text: Start from a blank grid or from a copy of any map here. Take a map home as data, as a component or as an image.
           byLanguage:
             ja:
               label: エディター
               title: 自分の地図を作る。
-              text: 白紙のグリッドから、またはこのページの地図のコピーから始めます。作った地図はこのブラウザーに残り、データ・コンポーネント・画像として持ち帰れます。
+              text: 白紙のグリッドから、またはこのページの地図のコピーから始めます。作った地図は、データ・コンポーネント・画像として持ち帰れます。
           # the maps offered to start from, in this order
           templateList:
             - { map: us-state }

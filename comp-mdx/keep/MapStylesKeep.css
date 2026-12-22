@@ -1,0 +1,57 @@
+/* the mark of the place a thing is kept in (KeepPlaceMark.jsx): quiet, beside the thing */
+.map-styles-keep-mark {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	flex: none;
+	color: #7b8494;
+	line-height: 1;
+	white-space: nowrap;
+}
+
+.map-styles-keep-mark[data-place='account'] {
+	color: #3f6fb5;
+}
+
+.map-styles-keep-mark-label {
+	font-size: 12px;
+}
+
+/* where a thing is kept, as a switch (KeepPlaceSwitch.jsx) */
+.map-styles-keep-switch {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	flex: none;
+}
+
+.map-styles-keep-switch-label {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	font-size: 12.5px;
+	white-space: nowrap;
+}
+
+/* what the switch is doing, in words: read out, not drawn */
+.map-styles-keep-switch-state {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+.map-styles-keep-spin {
+	animation: map-styles-keep-spin 0.9s linear infinite;
+}
+
+@keyframes map-styles-keep-spin {
+	to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.map-styles-keep-spin { animation-duration: 2.4s; }
+}

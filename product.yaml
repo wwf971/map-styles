@@ -1,0 +1,59 @@
+# The product Map styles of a remote backend of react-doc: what it is, said by the package. The portal
+# Showcase of the package (doc/map-styles-showcase.md), served to people who sign in, with what is theirs
+# kept for their account: their own maps at the storage service, the conversations of the assistant of
+# the editor at the conversation service.
+# Made by product_make.py of the deployment service (@aws_oa/_doc_page_deploy/product_make.py), handed this
+# file: python3 product_make.py push|make|upgrade|remove|prune --spec {this file}
+# (launch-dev product map-styles <command>). What is of one deployment (the operator account) is beside
+# it in product.0.yaml, which git ignores. The static page of the package on GitHub Pages
+# (script-build/pages-deploy.sh) is another thing, and stays as it is.
+
+# the doc page: made by the script of the package (the objects of the package copied with their ids and
+# their partition example, the partition real of the maps bound to the storage point of the deployment),
+# pushed as a version of the doc page Map styles
+page:
+  name: Map styles
+  alias: map-styles
+  note: the portal Showcase of the package map-styles, for people who sign in; pushed by react-doc remote push
+  script: script-page/product-page.mjs
+  # the icon of the tab: given out by the icon factory (@icon-factory/README.md)
+  icon: .doc-page/icon
+
+# the packages the builder and the page script find by their names, beyond react-doc's package/ folder
+# (which holds the others the page names: aws-utils, and those map-styles itself needs, as its
+# doc-package.yaml lists them)
+packageByName:
+  map-styles: .
+  remote-service: "{react_doc}/backend_remote/service"
+
+workspace:
+  name: Map styles workspace
+  note: the doc page Map styles, as the template and the product are made of it
+template:
+  name: Map styles space
+  says: Maps drawn in styles of their own, with an editor and its assistant. The maps you draw are kept in a space of your workspace.
+  # every account, one instance each: an instance keeps its maps in a space of its own
+  use: { audience: account, instanceCountMax: 1 }
+deployment:
+  name: Map styles
+  note: the part of the product Map styles
+
+# the portal the product shows and opens: the Showcase of the object Block map examples of the package,
+# which keeps its id in the page (the script copies the objects of the package as they are)
+portal:
+  name: showcase
+  object: w65ikqwco79
+
+product:
+  name: Map styles
+  says: Look at tile maps of places, select in them, and draw your own with an editor and its assistant.
+  # a group of the user pool, and the sign-up policy giving it (the deployment's own config)
+  role: product-map-styles
+  policy: map-styles
+  # who sees its pages: anybody with the address, without signing in. a visitor draws and asks the assistant
+  # with what the browser keeps (a key of their own); signing in at a way in below gives the account the role,
+  # and with it the maps and conversations kept for the account. left out: only the accounts that hold the role
+  audience: public
+  gateList:
+    - { key: join, title: Join Map styles, says: "Register with your email: your maps are kept for your account alone, on every device you sign in on.", intent: signUp }
+    - { key: signin, title: Map styles, says: "Look at tile maps of places, select in them, and draw your own with an editor and its assistant.", intent: signIn, isDefault: true }
