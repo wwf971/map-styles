@@ -30,7 +30,7 @@ The map mode **edit** changes the map: shapes are made, moved, resized and resha
 
 - **Drawn with** (from the mode editor, where the object has drawings): how the map is drawn here, **Plain** or a drawing of the object. It changes nothing of the map: a map holds no look ([Drawings](map-block-line.md#drawings)).
 - **The bar of maps** (from the mode editor): the partition, the maps of it, **Component…** (the map shown as a React component in one file, [a map as one file](map-block-single.md)), a new map, the deletion of the one shown. A map with unsaved changes has a dot on its chip.
-- **The range of the grid**, the number fields around the map: its first and last column above, its first and last row on the left. Growing them adds cells around the map, shrinking them hides cells (the components stay where they are).
+- **The axes** ([below](#the-axes)): the columns over the map and the rows left of it, each a ruler of the cells shown, with the range of the grid beyond the ruler, at its middle. Growing the range adds cells around the map, shrinking it hides cells (the components stay where they are).
 
 ### The layout of the editor
 
@@ -45,6 +45,19 @@ The editor is one tool in one frame (`MapBlockEditor.tsx`, `MapBlock.css`), its 
 - **The map config**, a sidebar beside the stage as tall as it (below it where the editor is narrower than 928px): the largest width of the map, the shape of a cell, the background, the size of the labels in cells and the legend; under **Styles**, the styles of the map ([Styles and notes](map-block-style.md#in-the-editor)); under **Grey Out**, the groups drawn faded and not clickable. The mode is chosen in the bar only.
 - **Framed or filled** (`isFilled`): in a document the editor has a border of its own and is as tall as its map; a host that frames it already (the portal's editor) gives it its height, and the map is then fitted into the stage (`--map-block-map-aspect`, container units), the sidebar scrolling on its own.
 
+### The axes
+
+`MapBlockRangeAxis.tsx`, in the edit mode. Along the edge of each axis next to the map, **a ruler of the cells shown**: a tick at the middle of every cell (or of every 2nd, 5th… where cells are small), longer ticks with **numbers** at a round step (1, 2, 5, 10, 20 …, the smallest that keeps the numbers apart on the screen), and **always a tick and the number of the first and of the last cell**, longest and in bold. The index of a cell is read off the axis, as a column of a spreadsheet is. How many numbers fit is measured as the axis is drawn and again when it is resized (the window, zoom); a number too near an end is left out, the ends keep theirs (`MapBlockAxis.ts`, tested).
+
+**At the middle of each axis, beyond its ruler, the range shown**: the first and the last cell, each a number field (drag its value, type it, or − and +). It stands over the ruler of the columns and left of the ruler of the rows, **never on the ruler**: every tick and every number is seen, whatever the range reads. The room of both is the padding of the frame of the map (`--map-block-axis-top`, `--map-block-axis-left` in `MapBlock.css`).
+
+```
+                  [ − 12 + ] – [ − 105 + ]
+12  20   25   30   35   40  …          …   95  100  105
+┴┬┬┬┴┬┬┬┬┴┬┬┬┬┴┬┬┬┬┴┬┬┬┬┴               ┴┬┬┬┬┴┬┬┬┬┴┬┬┬┴
+the map
+```
+
 ### Zoom and pan
 
 The reader's look at the map in the stage (`MapBlockStageView.ts`), in every mode; never part of the map's data (Map Width is the map's own and is not changed), gone with the page.
@@ -55,6 +68,8 @@ The reader's look at the map in the stage (`MapBlockStageView.ts`), in every mod
 - **Middle button drag, or Space held + drag**: moves the map from anywhere, the map too — zoomed in, the map may fill the stage and leave no outside.
 - **Back**: the corner of the stage shows the zoom and **Fit** once the map was zoomed or moved; a double-click outside the map does the same.
 - **Zoom is real size**: the map is laid out wider, not scaled, so a cell under the pointer is found as without a zoom and the labels stay sharp; the move is a translate. In a framed editor the stage keeps its height while zoomed, so the page around does not jump.
+
+**The view is set by code too.** While the stage is drawn it gives a control (`MapBlockStageControl` of `MapBlockStageView.ts`, handed to the host of the editor by `onStage`): the viewport read (`viewportGet()`: the zoom, the point of the grid at the middle of the stage, the part of the map seen in grid lines, the sizes of the stage and of a cell) and set (`viewportSet({ zoom, center })`, `rangeShow(range)` to fill the stage with a part of the map, `reset()`). It speaks in grid lines, not in pixels alone, and what it sets is kept in the stage as what the reader sets is. The assistant of the editor shows the reader a part of a map with it ([The viewport](map-assistant.md#the-viewport)).
 
 ## Tools
 
@@ -77,7 +92,7 @@ With the tool Select:
 | on | the pointer | does |
 | --- | --- | --- |
 | a component | click | selects it (Shift adds a block, Ctrl toggles one) |
-| a component | drag | moves it by whole cells, kept inside the grid; a ghost shows where it goes |
+| a component | drag | moves it by whole cells from where it is, kept inside the grid; a ghost shows where it goes. A shape between the lines (a polygon with corners at fractions of lines) keeps its fractions; a press and a release in place, or a pointer trembling by less than half a cell, moves nothing and changes nothing. A shape lying partly outside the grid is never pulled in by a click |
 | a selected block among several | drag | moves them together; a dashed box shows where they go |
 | the empty grid | drag | moves the view ([Zoom and pan](#zoom-and-pan)) |
 | the empty grid | Shift + drag | selects the blocks in the box, added to what is selected (with Ctrl as well: each one more or less): downward those it touches, upward those it holds whole ([range selection](map-block-select.md#range-selection)) |
@@ -137,6 +152,8 @@ So nothing is lost by halving unless the user agrees, and undo takes it back eve
 ## Undo
 
 Every change of the map is a step: a move, an edge or a corner dragged, a shape made or deleted, a name, a group, an item hidden or moved in the tree, a transform made, bound or given a value, a color, a style and each of its values, a note made, moved, reworded or deleted, a value of the map config, the range of the grid, the density. **Undo** (Ctrl+Z, Cmd+Z) and **Redo** (Ctrl+Shift+Z, Ctrl+Y) walk the steps; a new change drops what could be redone. A drag that ended where it began is no step. Loading another map, or the same map again, starts the history anew.
+
+A map written from outside the gestures of the editor (the assistant, a script) is one step too: `MapBlockStore.dataReplace(data)` replaces the whole map as one entry of the history, lets go of what was selected and no longer exists, and leaves no step when the map given is the map there.
 
 ## Keys
 

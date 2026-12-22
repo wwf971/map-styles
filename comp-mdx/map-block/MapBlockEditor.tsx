@@ -15,7 +15,7 @@ import {
 import { MAP_BLOCK_NOTE_PLACE_LIST, compShapeGet, shapeIsPolygon, shapePolygonToRect, type MapBlockComp, type MapBlockLine, type MapBlockNote, type MapBlockTransformType } from './MapBlockData'
 import type { MapBlockDrawing } from './MapBlockDrawing'
 import { mapBlockWord } from './map-block-word'
-import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockMapDragPan, type MapBlockStageView } from './MapBlockStageView'
+import { mapBlockStageViewReset, useMapBlockStageView, type MapBlockMapDragPan, type MapBlockStageControl, type MapBlockStageView } from './MapBlockStageView'
 import './MapBlock.css'
 
 // The editor of one block map (doc/map-block-edit.md#the-layout-of-the-editor). It edits the
@@ -58,6 +58,9 @@ type MapBlockEditorProps = {
   // how the objects of the map are drawn (MapBlockDrawing.ts): given by whoever shows the map,
   // never part of it; absent, lines are drawn plainly
   drawing?: MapBlockDrawing | null
+  // told the control of the stage while the map is drawn (its viewport read and set by code:
+  // MapBlockStageView.ts), and null when it goes
+  onStage?: (control: MapBlockStageControl | null) => void
 }
 
 type ComponentMenuState = {
@@ -114,7 +117,7 @@ const transformTypeByMenuId: Record<string, MapBlockTransformType> = { transform
 const densityHalveLabelCountMax = 8
 const MapBlockPropEditorPopupTyped = MapBlockPropEditorPopup as ComponentType<{ store: MapBlockStore }>
 
-const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing, isFilled = false, drawing = null }: MapBlockEditorProps) => {
+const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllowed = true, editUnavailableReason = '', textById, toolbarTrailing, isFilled = false, drawing = null, onStage }: MapBlockEditorProps) => {
   const localStore = useMemo(() => createMapBlockStore(), [])
   const store = storeProp ?? localStore
   const rootRef = useRef<HTMLDivElement | null>(null)
@@ -472,7 +475,7 @@ const MapBlockEditor = observer(({ store: storeProp, eyebrow, title, isEditAllow
 
       {isEditMode ? <MapBlockEditorAsk store={store} /> : null}
 
-      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} isFilled={isFilled} textById={textById} mapHandler={mapHandler} drawing={drawing} />
+      <MapBlockEditorWorkspace store={store} isEditAllowed={isEditAllowed} isFilled={isFilled} textById={textById} mapHandler={mapHandler} drawing={drawing} onStage={onStage} />
 
       {isEditMode ? <MapBlockPropEditorPopupTyped store={store} /> : null}
 
@@ -643,7 +646,7 @@ const MapBlockEditorAsk = observer(({ store }: { store: MapBlockStore }) => {
 // the stage with the map, the status under it and the map config beside it: what changes with the
 // mode only. the stage knows the map's proportion, so a filled editor fits the whole map into it;
 // the reader zooms and moves the map in it (MapBlockStageView.ts)
-const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, textById, mapHandler, drawing }: { store: MapBlockStore; isEditAllowed: boolean; isFilled: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler; drawing: MapBlockDrawing | null }) => {
+const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, textById, mapHandler, drawing, onStage }: { store: MapBlockStore; isEditAllowed: boolean; isFilled: boolean; textById?: Partial<MapBlockEditorText>; mapHandler: MapHandler; drawing: MapBlockDrawing | null; onStage?: (control: MapBlockStageControl | null) => void }) => {
   const grid = store.data.grid
   const colCount = grid.colEnd - grid.colStart + 1
   const rowCount = grid.rowEnd - grid.rowStart + 1
@@ -655,6 +658,8 @@ const MapBlockEditorWorkspace = observer(({ store, isEditAllowed, isFilled, text
     // what changes the map's width at zoom 1
     refit: [colCount, rowCount, mapAspect, store.mapViewConfig.mapWidthMax, store.config.mode],
     mapDragPanGet: () => mapDragPanOf(store),
+    gridGet: () => store.data.grid,
+    onControl: onStage,
   })
   // the tree of the components: the edit mode's, since everything it does changes the map
   const isTreeShown = store.config.mode === 'edit' && isEditAllowed

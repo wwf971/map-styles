@@ -115,6 +115,44 @@ test('a drag that goes nowhere leaves no step to undo', () => {
   assert.equal(store.isDirty, true)
 })
 
+test('a shape on fractions of lines: a click moves nothing, a drag moves it by whole cells and keeps its fractions', () => {
+  // a station mark smaller than a cell, sitting across lines (what the assistant draws on a track)
+  const station = [[8.83, 14.62], [8.83, 15.17], [9.17, 15.17], [9.17, 14.62]]
+  const data = mapBlockDataNormalize({
+    formatVersion: 2, label: 'test', view: {},
+    grid: { rowStart: 0, rowEnd: 21, colStart: -3, colEnd: 22, cellAspectRatio: { width: 1, height: 1 } },
+    compList: [
+      { id: 'kanda', kind: 'block', label: '', shape: { type: 'polygon', pointList: station } },
+      { id: 'tokyo', kind: 'block', label: '', shape: { type: 'polygon', pointList: station.map(([row, col]) => [row + 2, col]) } },
+    ],
+  })
+  const store = createMapBlockStore(data)
+  const textStart = store.dataTextTight
+  // the edit mode: a press and a release in place, then the pointer trembling by a few pixels
+  store.handleEvent('beginMoveDrag', { componentId: 'kanda', pointerGridRow: 9, pointerGridCol: 14.9 })
+  store.handleEvent('commitMoveDrag', {})
+  store.handleEvent('beginMoveDrag', { componentId: 'kanda', pointerGridRow: 9, pointerGridCol: 14.9 })
+  store.handleEvent('updateMoveDrag', { pointerGridRow: 9.04, pointerGridCol: 14.86 })
+  store.handleEvent('commitMoveDrag', {})
+  assert.equal(store.dataTextTight, textStart)
+  assert.equal(store.isUndoAvailable, false)
+  assert.equal(store.isDirty, false)
+  // a drag of 1.4 rows and 2.6 columns: one row and three columns, the fractions as they were
+  store.handleEvent('beginMoveDrag', { componentId: 'kanda', pointerGridRow: 9, pointerGridCol: 14.9 })
+  store.handleEvent('updateMoveDrag', { pointerGridRow: 10.4, pointerGridCol: 17.5 })
+  store.handleEvent('commitMoveDrag', {})
+  assert.deepEqual((store.componentById.get('kanda') as any).shape.pointList, station.map(([row, col]) => [Math.round((row + 1) * 100) / 100, Math.round((col + 3) * 100) / 100]))
+  store.handleEvent('undo', {})
+  assert.equal(store.dataTextTight, textStart)
+  // the mode select moves the selected blocks the same way
+  store.setMode('select')
+  store.handleEvent('toggleBlockSelection', { componentId: 'tokyo' })
+  store.handleEvent('beginSelectMoveDrag', { componentId: 'tokyo', pointerGridRow: 11, pointerGridCol: 14.9 })
+  store.handleEvent('updateSelectMoveDrag', { pointerGridRow: 11.1, pointerGridCol: 14.95 })
+  store.handleEvent('commitSelectMoveDrag', {})
+  assert.equal(store.dataTextTight, textStart)
+})
+
 test('a polygon is drawn point by point and closed on its first point', () => {
   const store = createMapBlockStore(mapData())
   store.handleEvent('setEditTool', { tool: 'polygon' })

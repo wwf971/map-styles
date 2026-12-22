@@ -45,14 +45,16 @@ Every length of a style, of a note and of the labels is a number of **cells**: t
 | `id` | unique in the map; what a block names |
 | `label` | what the style means: its line in the legend. Empty, the legend leaves it out (a look that carries no meaning) |
 | `fill`, `border`, `textColor`, `patternColor` | colors, `#rrggbb` or `#rrggbbaa` |
-| `borderWidth`, `radius`, `textSize` | lengths in cells |
+| `borderWidth`, `radius`, `textSize` | lengths in cells; `radius` rounds the corners of a rectangle and of a polygon |
 | `borderLine` | `dashed` or `dotted`; absent, a solid line |
 | `pattern` | `hatch`, `cross` or `dots`, drawn over the fill in `patternColor` |
 
 - **A style says only what it changes.** A value it does not give is drawn as without a style: a block with a style that has no `fill` keeps the color of its group. The values are optional, and an empty one is not written.
 - **A block names one style** (`styleId`), over the color of its group. A group is what a block belongs to and is selected with; a style is how it is drawn and what that means. The two are apart, so a map may color by region and mark three prefectures in a look of their own.
 - **A style is weaker than a state.** Each value is applied by a class of its own (`.map-block-style-fill`, …), over the plain look of a block and under the rules of a state: a styled block under the pointer, selected, or selected in the edit mode still shows it.
-- **A polygon takes the same styles**: its fill is the block cut to the polygon, its border the ring drawn over it, which reads the border of the style. A corner radius is a rectangle's alone.
+- **A polygon takes the same styles**: its fill is the block cut to the polygon, its border the ring drawn over it, which reads the border of the style.
+- **A radius rounds the corners of a rectangle and of a polygon alike**: every corner of a polygon is cut by an arc of a circle touching its two segments, of the radius of the style, or smaller where a segment is too short for it (two arcs never take more than the segment between them). The arc is a circle on the screen also where a cell is not square. The polygon of the map keeps its corners: only what is drawn of it is round (`polygonRoundedPointListGet` of `MapBlockGeom.ts`, the one outline the page, the image of a map and the component of one file draw), so its corners are still what is dragged in the editor.
+- **A rectangle that is not whole cells** (a station mark smaller than a cell, a box across the lines of the grid) is a polygon of its four corners, on fractions of lines: `[[10.83, 14.62], [10.83, 15.17], [11.17, 15.17], [11.17, 14.62]]`. With a style that has a radius it is a rounded box, drawn with the border all round of the same width. A round corner is never made of extra points: a shape of many corners is many handles to drag, and its look cannot be changed by changing a style.
 - **A look that is unlike the others says a thing is unlike them.** Where one block of a map is not of the kind the others are, it gets a style nothing else has (another fill, a dashed border, round corners, a pattern), and the legend says what it is.
 
 ## Notes

@@ -125,13 +125,21 @@ const MapBlockTreePanel = observer(function MapBlockTreePanel({ store, onItemMen
 	};
 	for (const compId of tree.rootIdList) walk(compId, false);
 
-	// what is selected is there to be seen: the groups holding it are opened, its row scrolled to
+	// what is selected is there to be seen: the groups holding it are opened, its row scrolled to.
+	// only the tree's own list is scrolled, never what holds the tree: where the tree stands under
+	// the map (a narrow editor), a block selected on the map must not scroll the map out of sight
 	const selectedKey = selectedIdList.join('|');
 	useEffect(() => {
 		if (!selectedOneId) return;
 		store.treeRowReveal(selectedOneId);
 		const frame = requestAnimationFrame(() => {
-			bodyRef.current?.querySelector(`.tree-view-row[data-tree-item-id="${CSS.escape(selectedOneId)}"]`)?.scrollIntoView({ block: 'nearest' });
+			const body = bodyRef.current;
+			const row = body?.querySelector(`.tree-view-row[data-tree-item-id="${CSS.escape(selectedOneId)}"]`);
+			if (!body || !row) return;
+			const bodyRect = body.getBoundingClientRect();
+			const rowRect = row.getBoundingClientRect();
+			if (rowRect.top < bodyRect.top) body.scrollTop -= bodyRect.top - rowRect.top;
+			else if (rowRect.bottom > bodyRect.bottom) body.scrollTop += rowRect.bottom - bodyRect.bottom;
 		});
 		return () => cancelAnimationFrame(frame);
 	}, [selectedKey]); // eslint-disable-line react-hooks/exhaustive-deps

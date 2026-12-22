@@ -146,3 +146,19 @@ test('file names and widths of text', () => {
 	assert.equal(textWidthEm('東京'), 2);
 	assert.ok(textWidthEm('WA') > 1 && textWidthEm('WA') < 1.6);
 });
+
+test('a polygon with the radius of its style is drawn with round corners', () => {
+	const box = [[2.83, 4.72], [2.83, 5.28], [3.17, 5.28], [3.17, 4.72]];
+	const map = (radius) => mapBlockDataNormalize({
+		formatVersion: 2, label: 'Round', view: {},
+		grid: { rowStart: 1, rowEnd: 5, colStart: 1, colEnd: 8, cellAspectRatio: { width: 1, height: 1 } },
+		styleList: [{ id: 'station', fill: '#ffffff', border: '#333333', borderWidth: 0.06, ...(radius ? { radius } : {}) }],
+		compList: [{ id: 'box', kind: 'block', label: '', shape: { type: 'polygon', pointList: box }, styleId: 'station' }],
+	});
+	const pointCount = (text) => {
+		const d = text.match(/<g data-id="box"[^>]*>\s*<path d="([^"]+)"/)?.[1] ?? '';
+		return (d.match(/[ML]/g) ?? []).length;
+	};
+	assert.equal(pointCount(mapBlockSvgBuild(map(0), { width: 400 }).text), 4);
+	assert.ok(pointCount(mapBlockSvgBuild(map(0.08), { width: 400 }).text) > 40);
+});

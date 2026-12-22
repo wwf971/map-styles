@@ -7,6 +7,8 @@ description: The data of one block map, its coordinates and shapes, its text, an
 
 One map is one json object (`MapBlockData.ts`). It is what a map asset holds, what the store edits and what the JSON dialog of the editor shows.
 
+**The format is also told to a language model, in words**: the assistant of the editor is given it in its instructions and changes a map by operations on these keys ([The assistant of the editor](map-assistant.md#changing-a-map)). A key added here, a new kind of component or of shape, is looked at there too, or the model neither knows it nor can write it ([When the format of a map changes](map-assistant.md#when-the-format-of-a-map-changes)).
+
 ```json
 {
   "formatVersion": 2,
@@ -123,7 +125,7 @@ Indices may be zero or negative: the grid's range can grow on every side.
 { "type": "polygon", "pointList": [[3, 7], [3, 9], [5, 9], [5, 11], [7, 11], [7, 7]] }
 ```
 
-A **rectangle** covers whole cells. A **polygon** is a closed ring of points on the grid lines, `[row, col]`, each two consecutive points one border segment and the last joined back to the first. Its segments may run along the lines or across them (a diamond), and the polygon may be non-convex (an L, a U). Rules, checked by the editor before a polygon is written (`polygonProblemGet` of `MapBlockGeom.ts`):
+A **rectangle** covers whole cells. A **polygon** is a closed ring of points on the grid lines, `[row, col]`, each two consecutive points one border segment and the last joined back to the first. Its segments may run along the lines or across them (a diamond), and the polygon may be non-convex (an L, a U). A point may lie between the lines (`[10.83, 14.62]`): the tools of the editor put corners on crossings of lines, a map written by a script or by the assistant may put them anywhere, and a polygon of four corners between the lines is how a rectangle smaller than a cell, or across the lines, is written (round corners are a style's: [Styles](map-block-style.md#styles)). Rules, checked by the editor before a polygon is written (`polygonProblemGet` of `MapBlockGeom.ts`):
 
 - three points at least, and an area;
 - no segment touches another than its two neighbours: the border never crosses or touches itself, and two segments never run back over each other;
@@ -133,7 +135,7 @@ What the rest of the map needs of a shape is the same for both kinds:
 
 | question | a rectangle | a polygon |
 | --- | --- | --- |
-| where it is drawn, moved, kept inside the grid | its cells | the cells of its bounding box (`shapeCellRectGet`) |
+| where it is drawn, moved, kept inside the grid | its cells | the cells of its bounding box (`shapeCellRectGet`); moved by whole cells, its points keep their fractions |
 | what a click reaches | its box | its outline (`clip-path`) |
 | whether a selection box touches it | the box overlaps a cell | the box overlaps its area (the polygon clipped by the box has an area) |
 | whether a selection box holds it whole | its cells are inside | its points are inside |

@@ -7,7 +7,7 @@ import { MapBlockEditor } from './MapBlockEditor';
 import { MapBlockMapBar } from './MapBlockMapBar.jsx';
 import { createMapBlockStore } from './MapBlockStore';
 import { MapSinglePanel, MapSingleStore } from './single/MapSinglePanel.jsx';
-import { MapBlockImageButtons } from './image/MapBlockImageButtons.jsx';
+import { MapBlockDownloadButton } from './image/MapBlockDownloadButton.jsx';
 import { mapBlockWord } from './map-block-word';
 import {
 	MAP_BLOCK_KIND_MAP,
@@ -322,12 +322,11 @@ export const MapBlockObjectEditor = observer(function MapBlockObjectEditor({ dat
 											/>
 										</span>
 									) : null}
-									<MapBlockImageButtons
+									<MapBlockDownloadButton
 										mapDataGet={() => editorStore.data}
 										fileKey={mapAsset.key}
 										selectedIdListGet={() => (editorStore.config.mode === 'select' ? [...editorStore.selectedBlockIdsFinal] : [])}
 										drawing={drawing}
-										label={mapBlockWord('Image')}
 									/>
 								</>
 							) : null,

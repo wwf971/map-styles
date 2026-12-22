@@ -352,7 +352,7 @@ export function tokyoRailBuild() {
 	}
 	const stationCount = nameByAt.size
 	const data = {
-		label: '東京の鉄道路線図',
+		label: '首都圏の鉄道路線図',
 		description: `The railways of central Tokyo as lines through points of the grid: the 13 subway lines of Tokyo Metro and Toei whole, and the JR and private lines inside the area they cover, cut at its edge. ${LINE_LIST.length} lines, ${stationCount} stations, each a named key point of its line. The map says where the lines run and what their stations are called; how a line is drawn is given by the drawing it is shown with.`,
 		subject: { area: 'jp/tokyo', unit: 'station', variant: 'schematic' },
 		grid: { rowStart, rowEnd: rowEnd - 1, colStart, colEnd: colEnd - 1, cellAspectRatio: { width: 1, height: 1 } },

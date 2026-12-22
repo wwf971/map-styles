@@ -115,6 +115,9 @@
 }
 
 .map-single-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   min-height: 32px;
   padding: 4px 14px;
   border: 1px solid #cfc8b8;

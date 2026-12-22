@@ -56,7 +56,9 @@ Nothing else is used: no `foreignObject`, no css, no fonts embedded. The texts n
 
 ## Where it is offered
 
-`MapBlockImageButtons` ([image/MapBlockImageButtons.jsx](../comp-mdx/map-block/image/MapBlockImageButtons.jsx)) is the control: the word **Image** and a button a format. It reads the map when pressed (`mapDataGet`), so an image is of the map as it is then, unsaved changes included, with what is selected (`selectedIdListGet`) drawn selected; the file is named after the map (`fileKey`).
+`MapBlockDownloadButton` ([image/MapBlockDownloadButton.jsx](../comp-mdx/map-block/image/MapBlockDownloadButton.jsx)) is the control: **one** button, **Download**, with the download sign, and a menu under it of the files the map can be: **Image (PNG)**, **Image (SVG)** and **Data (JSON)** (the map's own text, which an editor opens again). A place shows one such button, never a button a format. It reads the map when a file is chosen (`mapDataGet`), so an image is of the map as it is then, unsaved changes included, with what is selected (`selectedIdListGet`) drawn selected; the data is of the same map, or of the one `dataGet` names (the portal's editor: the map as last saved); the file is named after the map (`fileKey`). The menu goes at a press anywhere outside it (the press still does what it does there), at Escape, or at a second press of the button.
+
+**A button that downloads carries the download sign.** Every control of the package that hands the reader a file shows it (lucide `Download`): this button, **Download the file** of a map as one file, the entry *Download as data (.json)* of the menu of a map of the portal's editor; a button that opens something first (**Component…**) does not.
 
 | where | the map |
 | --- | --- |
@@ -64,6 +66,10 @@ Nothing else is used: no `foreignObject`, no css, no fonts embedded. The texts n
 | the portal Showcase: a map enlarged | the variant shown, with what is selected |
 | the portal Showcase: a component enlarged | the map chosen, with what the selector has selected |
 | the portal Showcase: the editor | the reader's map shown ([the editor](map-styles-showcase.md#the-editor)) |
+
+### A picture to look at while working
+
+`map-block-shot.js` draws the same image **with the grid over it and the numbers of its rows and columns on a frame around it**, whole or a part of the map cut by a view box (`mapBlockShotBuild(mapData, { range, width, isGridShown, drawing, selectedIdList })`, a part named in grid lines). A number names a cell and stands at its middle, so whoever looks at the picture says where a thing is in the words of the map. It is what the assistant of the editor looks at, and what a reader cuts out of a map for it ([Pictures](map-assistant.md#pictures)). `mapBlockSvgBuild` answers where the cells lie in its image (`board`) for it.
 
 ## Tests
 

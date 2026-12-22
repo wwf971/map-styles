@@ -26,7 +26,11 @@ const getBoundingRect = (components: readonly MapBlockComp[]): GridRectRange | n
 }
 
 // where a box of the given size starts when the pointer holding it at an offset is at a point,
-// kept inside the grid
+// kept inside the grid. The box moves by WHOLE CELLS FROM WHERE IT IS, never to the nearest whole
+// line: a shape on fractions of lines (a polygon of a station mark, 10.83 to 11.17) keeps its
+// fractions, and a press and a release in place move nothing. On whole lines this is the same as
+// a start rounded to a line. Keeping inside the grid only limits a move: a shape already lying
+// partly outside is never pulled in by a click
 const getCandidateStart = (store: MapBlockStore, range: GridRectRange, pointerGridRow: number, pointerGridCol: number, pointerOffsetRow: number, pointerOffsetCol: number) => {
 	const height = range.rowEnd - range.rowStart + 1
 	const width = range.colEnd - range.colStart + 1
@@ -34,8 +38,14 @@ const getCandidateStart = (store: MapBlockStore, range: GridRectRange, pointerGr
 	const colMin = store.data.grid.colStart
 	const rowMax = store.data.grid.rowEnd - height + 1
 	const colMax = store.data.grid.colEnd - width + 1
-	const rowStart = Math.min(rowMax, Math.max(rowMin, Math.round(pointerGridRow - pointerOffsetRow)))
-	const colStart = Math.min(colMax, Math.max(colMin, Math.round(pointerGridCol - pointerOffsetCol)))
+	const deltaGet = (pointer: number, offset: number, start: number, min: number, max: number) => {
+		const delta = Math.round(pointer - offset - start)
+		const deltaMin = Math.min(0, Math.ceil(min - start))
+		const deltaMax = Math.max(0, Math.floor(max - start))
+		return Math.min(deltaMax, Math.max(deltaMin, delta))
+	}
+	const rowStart = range.rowStart + deltaGet(pointerGridRow, pointerOffsetRow, range.rowStart, rowMin, rowMax)
+	const colStart = range.colStart + deltaGet(pointerGridCol, pointerOffsetCol, range.colStart, colMin, colMax)
 	return {
 		rowStart,
 		rowEnd: rowStart + height - 1,
@@ -128,8 +138,8 @@ export function updateSelectMoveDrag(store: MapBlockStore, pointerGridRow: numbe
 	const candidate = getCandidateStart(store, move.originalBoundingRange, pointerGridRow, pointerGridCol, move.pointerOffsetRow, move.pointerOffsetCol)
 	move.pointerGridRow = pointerGridRow
 	move.pointerGridCol = pointerGridCol
-	move.rowDelta = candidate.rowStart - move.originalBoundingRange.rowStart
-	move.colDelta = candidate.colStart - move.originalBoundingRange.colStart
+	move.rowDelta = Math.round(candidate.rowStart - move.originalBoundingRange.rowStart)
+	move.colDelta = Math.round(candidate.colStart - move.originalBoundingRange.colStart)
 	move.candidateBoundingRange = candidate
 	move.isDropValid = true
 }
@@ -185,8 +195,8 @@ export function updateEditMultiMoveDrag(store: MapBlockStore, pointerGridRow: nu
 	const candidate = getCandidateStart(store, move.originalBoundingRange, pointerGridRow, pointerGridCol, move.pointerOffsetRow, move.pointerOffsetCol)
 	move.pointerGridRow = pointerGridRow
 	move.pointerGridCol = pointerGridCol
-	move.rowDelta = candidate.rowStart - move.originalBoundingRange.rowStart
-	move.colDelta = candidate.colStart - move.originalBoundingRange.colStart
+	move.rowDelta = Math.round(candidate.rowStart - move.originalBoundingRange.rowStart)
+	move.colDelta = Math.round(candidate.colStart - move.originalBoundingRange.colStart)
 	move.candidateBoundingRange = candidate
 	move.isDropValid = true
 }
@@ -277,8 +287,10 @@ export function commitMoveDrag(store: MapBlockStore) {
 		return { code: -1, message: 'The moved component is gone' }
 	}
 
-	const rowDelta = candidateRange.rowStart - originalRange.rowStart
-	const colDelta = candidateRange.colStart - originalRange.colStart
+	// whole cells (the box of a shape on fractions of lines starts at a fraction: Math.round keeps
+	// the difference of two such starts whole)
+	const rowDelta = Math.round(candidateRange.rowStart - originalRange.rowStart)
+	const colDelta = Math.round(candidateRange.colStart - originalRange.colStart)
 	// a press and a release in place (a click selecting the component) moved nothing: the map is
 	// left as it is, and is not drawn again
 	if (rowDelta === 0 && colDelta === 0) {

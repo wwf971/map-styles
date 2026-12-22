@@ -1,5 +1,5 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
-import { polygonLabelPointGet } from '../MapBlockGeom';
+import { polygonLabelPointGet, polygonRoundedPointListGet } from '../MapBlockGeom';
 import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 import { drawingBlockStyleGet, mapBlockDrawingNormalize, mapBlockLineDrawBuild } from '../MapBlockDrawing';
 
@@ -10,7 +10,10 @@ import { drawingBlockStyleGet, mapBlockDrawingNormalize, mapBlockLineDrawBuild }
 // the same fills of groups and styles, borders, corners, patterns, labels, notes and legend.
 // The pixel image is this SVG drawn onto a canvas (map-block-image-browser.js).
 //
-//   mapBlockSvgBuild(mapData, option) -> { text, width, height }
+//   mapBlockSvgBuild(mapData, option) -> { text, width, height, board }
+//     board                  where the cells lie in the image: { left, top, cellWidth, cellHeight }
+//                            (px; the top left corner of the first cell, the size of one cell):
+//                            for what draws over the image or cuts a part of it (map-block-shot.js)
 //     option.selectedIdList  blocks drawn selected; a group is drawn selected when all its blocks are
 //     option.offIdList       blocks drawn faded; the blocks of the groups the view greys out are too
 //     option.cellPx          the width of a cell in px; else option.width, the width of the board;
@@ -266,7 +269,9 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 		const partList = [];
 
 		if (isPolygon) {
-			const d = `M${component.shape.pointList.map(([row, col]) => `${round(xGet(col))} ${round(yGet(row))}`).join(' L')} Z`;
+			// its outline: its corners rounded by the radius of its style (MapBlockGeom.ts)
+			const outline = polygonRoundedPointListGet(component.shape.pointList, style?.radius, cellHeightPx / cellPx);
+			const d = `M${outline.map(([row, col]) => `${round(xGet(col))} ${round(yGet(row))}`).join(' L')} Z`;
 			// its border is a line twice as wide, cut by the polygon: only the half inside is seen
 			const clipId = `${idPrefix}-clip-${index}`;
 			defList.push(el('clipPath', { id: clipId }, el('path', { d })));
@@ -445,5 +450,5 @@ export function mapBlockSvgBuild(mapDataRaw, option = {}) {
 		legendText,
 		'</svg>\n',
 	].join('');
-	return { text, width, height };
+	return { text, width, height, board: { left: inset, top: inset, cellWidth: cellPx, cellHeight: cellHeightPx } };
 }

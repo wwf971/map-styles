@@ -494,7 +494,7 @@ const SEED_LIST: MapSeed[] = [
 	{ object: OBJECT_EXAMPLE, key: 'seat-train', name: 'Train car seats (2+3)', data: seatTrain },
 	{ object: OBJECT_EXAMPLE, key: 'seat-theatre', name: 'Theatre seats (fan)', data: seatTheatre },
 	// a map of lines (tokyo_rail.ts): every railway a line, every station a named key point of it
-	{ object: OBJECT_EXAMPLE, key: 'tokyo-rail', name: '東京の鉄道路線図', data: tokyoRailBuild().data },
+	{ object: OBJECT_EXAMPLE, key: 'tokyo-rail', name: '首都圏の鉄道路線図', data: tokyoRailBuild().data },
 ]
 
 // The drawings (MapBlockDrawing.ts): how the objects of a map are drawn, assets of their own, of

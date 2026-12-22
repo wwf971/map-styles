@@ -7,7 +7,7 @@ export const TILE_MAP_CSS = `
 .tile-map-board > * { --tile-map-cell: calc(100cqw / var(--tile-map-cols)); }
 .tile-map-shape { position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; margin: 0; padding: 0; border: 1px solid #ffffff; border-radius: 3px; background-color: #dfe6ee; color: #172033; font: inherit; font-size: calc(var(--tile-map-cell) * var(--tile-map-label)); font-weight: 700; line-height: 1.15; text-align: center; cursor: default; }
 .tile-map-shape.is-group { border-style: dashed; border-color: #9aa8b7; font-size: calc(var(--tile-map-cell) * var(--tile-map-label) * 0.88); font-weight: 800; }
-.tile-map-shape.is-polygon { border-color: transparent; border-radius: 0; }
+.tile-map-shape.is-polygon { border-width: 0; border-color: transparent; border-radius: 0; }
 .tile-map-label { position: relative; z-index: 2; max-width: 100%; overflow-wrap: anywhere; pointer-events: none; }
 .tile-map-label.is-at { position: absolute; max-width: none; transform: translate(-50%, -50%); white-space: nowrap; }
 .tile-map-label.is-vertical { max-width: none; writing-mode: vertical-rl; text-orientation: upright; white-space: nowrap; letter-spacing: 0.04em; }

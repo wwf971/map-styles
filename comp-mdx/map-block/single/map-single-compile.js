@@ -1,5 +1,5 @@
 import { MAP_BLOCK_NOTE_SIZE_DEFAULT, MAP_BLOCK_NOTE_SYMBOL_SIZE_DEFAULT, mapBlockDataNormalize, shapeCellRectGet, shapeIsPolygon } from '../MapBlockData';
-import { polygonLabelPointGet } from '../MapBlockGeom';
+import { polygonLabelPointGet, polygonRoundedPointListGet } from '../MapBlockGeom';
 import { mapBlockDataDrawnGet } from '../MapBlockResolve';
 import { drawingBlockStyleGet, mapBlockDrawingNormalize, mapBlockLineDrawBuild } from '../MapBlockDrawing';
 
@@ -45,6 +45,7 @@ export function mapSingleCompile(mapDataRaw, option = {}) {
 	const groupList = data.compList.filter((component) => component.kind === 'group');
 	const groupByBlockId = new Map(groupList.flatMap((group) => group.childIdList.map((blockId) => [blockId, group])));
 	const groupFillGet = (group) => group.color || GROUP_FILL_LIST[groupList.indexOf(group) % GROUP_FILL_LIST.length];
+	const rowScale = (grid.cellAspectRatio?.height || 1) / (grid.cellAspectRatio?.width || 1);
 	const xGet = (col) => percent(((col - grid.colStart) / colCount) * 100);
 	const yGet = (row) => percent(((row - grid.rowStart) / rowCount) * 100);
 
@@ -62,8 +63,11 @@ export function mapSingleCompile(mapDataRaw, option = {}) {
 			at: [xGet(range.colStart), yGet(range.rowStart), percent((width / colCount) * 100), percent((height / rowCount) * 100)],
 		};
 		const isPolygon = shapeIsPolygon(component.shape);
+		// the style of a block: the one it names in the map, and over it what the drawing says of it
+		const style = component.kind === 'group' ? null : drawingBlockStyleGet(drawing, component, component.styleId ? styleById.get(component.styleId) ?? null : null);
 		if (isPolygon) {
-			const pointList = component.shape.pointList.map(inBox);
+			// its outline: its corners rounded by the radius of its style (MapBlockGeom.ts)
+			const pointList = polygonRoundedPointListGet(component.shape.pointList, style?.radius, rowScale).map(inBox);
 			shape.clip = `polygon(${pointList.map(([x, y]) => `${x}% ${y}%`).join(', ')})`;
 			shape.ring = pointList.map(([x, y]) => `${x},${y}`).join(' ');
 		}
@@ -77,7 +81,6 @@ export function mapSingleCompile(mapDataRaw, option = {}) {
 		const labelPoint = component.labelAt ?? (isPolygon ? polygonLabelPointGet(component.shape.pointList) : null);
 		if (labelPoint) shape.labelAt = inBox(labelPoint);
 		if (component.labelDirection === 'vertical') shape.isVertical = true;
-		const style = drawingBlockStyleGet(drawing, component, component.styleId ? styleById.get(component.styleId) ?? null : null);
 		const look = styleCompile(style, isPolygon);
 		if (!style?.fill && group) look.style.backgroundColor = groupFillGet(group);
 		if (Object.keys(look.style).length > 0) shape.style = look.style;

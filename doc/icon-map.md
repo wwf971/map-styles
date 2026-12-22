@@ -139,3 +139,11 @@ The words of the views (Map, Gallery, Zoom in) go through `iconMapWord` (`icon-m
 | `IconMapObject.js`, `IconMapObjectView.jsx` | reading the assets of the object, the mode icons |
 | `icon-map-word.ts` | the words of the views |
 | `IconMap.test.ts` | tests (`npm test`) |
+
+## Standalone SVG for slides
+
+Use `iconMapSvgBuild(set, map, markedIds)` from `script-data/icon-map-svg.mjs` with Node and `--import tsx`. Pass the icon set and its block map. The optional ordered ids become numbered markers. Read the returned `text` as SVG and `legend` as the matching labels. The image uses the original icon profiles and projected locations with a compact print palette. Items without a point are omitted. An unknown marked point raises an error.
+
+For the climbing log, pass the keys of `climbRecordByMountainGet(record)` in order. Save the SVG and use *Picture from a file…* in Slides. This captures the current record. Export again to reflect later climbs.
+
+For a landscape slide of the hundred mountains, `iconMapNamedSvgBuild(set, map, markedIds)` outputs a 1220 × 666 schematic. It uses the same profiles with a name under each and a red flag above each marked summit. It expands the dense middle latitudes and may offset the icon and name together to avoid collisions. The optional fourth argument `{ smoke: [...ids], planned: [...ids] }` reserves room for plumes and draws loose ink circles around planned climbs and their labels. The caller supplies the activity snapshot and its date in the accompanying legend. The numbered export remains available separately.

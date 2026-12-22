@@ -147,7 +147,7 @@ param:
 ```
 ````
 
-In the editor above, choose *東京の鉄道路線図* and a drawing under **Drawn with**. The tool **Line** draws a line point after point; a key point of a selected line is dragged to another point of the grid, and named by its right-click.
+In the editor above, choose *首都圏の鉄道路線図* and a drawing under **Drawn with**. The tool **Line** draws a line point after point; a key point of a selected line is dragged to another point of the grid, and named by its right-click.
 
 ## A new object
 

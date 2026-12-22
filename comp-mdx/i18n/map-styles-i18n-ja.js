@@ -76,6 +76,7 @@ export const MAP_STYLES_JA = {
 	'A map downloaded as data before (.json), as a new map of yours': '以前データ（.json）としてダウンロードした地図を、新しい地図として開きます',
 	'More of {name}': '{name} のその他の操作',
 	'Duplicate, download, delete': '複製・ダウンロード・削除',
+	'A map needs a name': '地図には名前が必要です',
 	'Deleted {name}.': '{name} を削除しました。',
 	'Kept in this browser only. Download a map to keep it elsewhere.': 'このブラウザーの中だけに保存されます。ほかの場所に残すには地図をダウンロードしてください。',
 	'This browser keeps nothing for this page: your maps last until it is closed.': 'このブラウザーはこのページのデータを保存しません。地図は閉じるまでのあいだだけ残ります。',
@@ -444,4 +445,7 @@ export const MAP_STYLES_JA = {
 	'Add a climb': '登頂を記録',
 	'{climbed} of {count} climbed': '{count} 座のうち {climbed} 座に登頂',
 	'No mountain is named': '山が指定されていません',
+	'Download': 'ダウンロード',
+	'Download the map as an image or as data': '地図を画像またはデータとしてダウンロード',
+	'The map as data, to keep or to open again': '地図をデータとして。保存したり、あとで開き直したりできます',
 };

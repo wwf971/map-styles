@@ -731,9 +731,16 @@ export function compLabelAtMap(component: MapBlockComp, map: (point: GridPoint) 
   if (component.kind === 'block' && component.labelAt) component.labelAt = map(component.labelAt)
 }
 
+// a line moved by a number of cells: a fraction of a line (10.83) stays the fraction it was, not
+// 11.829999999999998 (a sum of floats is rounded to the precision of the format)
+function gridLineShift(line: number, delta: number) {
+  const value = line + delta
+  return Number.isInteger(value) ? value : Math.round(value * 1e9) / 1e9
+}
+
 export function shapeShift(shape: MapBlockShape, rowDelta: number, colDelta: number): MapBlockShape {
   if (shapeIsPolygon(shape)) {
-    return { type: 'polygon', pointList: shape.pointList.map(([row, col]) => [row + rowDelta, col + colDelta]) }
+    return { type: 'polygon', pointList: shape.pointList.map(([row, col]) => [gridLineShift(row, rowDelta), gridLineShift(col, colDelta)]) }
   }
   return {
     type: 'rect',

@@ -245,7 +245,10 @@
 }
 
 /* filled: the stage and the sidebar share the height left under the bar, each scrolling inside;
-   the map is as large as lets the whole of it be seen in the stage */
+   the map is as large as lets the whole of it be seen in the stage. the height of the stage is
+   --map-block-stage-height, written by its resize observer (MapBlockStageView.ts): never a size
+   container, which made the browser lay the whole map out again at every key typed anywhere in
+   the page (42 ms a key in a window of 2560 × 1440, the assistant's box beside the editor) */
 .map-block-shell.is-filled .map-block-workspace {
   flex: 1 1 0;
   min-height: 0;
@@ -254,15 +257,14 @@
 
 .map-block-shell.is-filled .map-block-stage {
   flex: 1 1 0;
-  container-type: size;
 }
 
 .map-block-shell.is-filled .map-block-map-frame {
-  max-width: min(var(--map-block-map-width-max, 980px), calc((100cqh - 2px) * var(--map-block-map-aspect, 1.4)));
+  max-width: min(var(--map-block-map-width-max, 980px), calc((var(--map-block-stage-height, 60vh) - 2px) * var(--map-block-map-aspect, 1.4)));
 }
 
 .map-block-shell.is-filled .map-block-map-frame.is-edit-mode {
-  max-width: min(var(--map-block-map-width-max, 980px) + 44px, calc((100cqh - 36px) * var(--map-block-map-aspect, 1.4) + 44px));
+  max-width: min(var(--map-block-map-width-max, 980px) + var(--map-block-axis-left), calc((var(--map-block-stage-height, 60vh) - var(--map-block-axis-top) - 2px) * var(--map-block-map-aspect, 1.4) + var(--map-block-axis-left)));
 }
 
 /* the strip under the stage: what is selected (Select), what the tool does (Edit) */
@@ -380,11 +382,19 @@
   margin-inline: auto;
 }
 
+/* the room of the axes around the map in the edit mode: over it the columns (the range, then the
+   ruler), left of it the rows (the range, then the ruler). said once, for everything that lays the
+   frame out */
+.map-block-map-frame {
+  --map-block-axis-top: 56px;
+  --map-block-axis-left: 78px;
+}
+
 .map-block-map-frame.is-edit-mode {
   box-sizing: border-box;
   width: min(100%, 1040px);
-  padding-top: 34px;
-  padding-left: 44px;
+  padding-top: var(--map-block-axis-top);
+  padding-left: var(--map-block-axis-left);
 }
 
 .map-block-map-frame .map-block-map {
@@ -401,69 +411,184 @@
 
 .map-block-range-axis {
   position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 5px;
   pointer-events: auto;
 }
 
+/* the columns: a band over the map (the padding of the frame), the ruler on its lower edge and the
+   range over the ruler; the rows: a band left of it, the ruler on its right edge and the range
+   left of the ruler. each as long as the map */
 .map-block-range-axis-horizontal {
   top: 0;
-  left: 44px;
-  width: calc(100% - 44px);
-  max-width: 980px;
-  height: 28px;
+  left: var(--map-block-axis-left);
+  width: calc(100% - var(--map-block-axis-left));
+  height: var(--map-block-axis-top);
 }
 
 .map-block-range-axis-vertical {
-  top: 34px;
+  top: var(--map-block-axis-top);
   left: 0;
-  width: 38px;
-  height: calc(100% - 34px);
-  flex-direction: column;
+  width: var(--map-block-axis-left);
+  height: calc(100% - var(--map-block-axis-top));
 }
 
-.map-block-range-symbol {
-  position: relative;
-  flex: 1 1 auto;
-  border-color: #526070;
+/* the ruler: over the cells of the map (inside its border), a tick at the middle of a cell */
+.map-block-axis-ruler {
+  position: absolute;
   pointer-events: none;
 }
 
-.map-block-range-symbol::before {
+.map-block-range-axis-horizontal .map-block-axis-ruler {
+  right: 1px;
+  bottom: 3px;
+  left: 1px;
+  height: 26px;
+}
+
+.map-block-range-axis-vertical .map-block-axis-ruler {
+  top: 1px;
+  right: 3px;
+  bottom: 1px;
+  width: 40px;
+}
+
+.map-block-axis-line {
   position: absolute;
-  background: #526070;
-  content: '';
+  background: #8794a6;
 }
 
-.map-block-range-symbol-horizontal {
-  min-width: 40px;
-  height: 13px;
-  border-right: 2px solid #526070;
-  border-left: 2px solid #526070;
+.map-block-range-axis-horizontal .map-block-axis-line {
+  right: -1px;
+  bottom: 0;
+  left: -1px;
+  height: 1px;
 }
 
-.map-block-range-symbol-horizontal::before {
-  top: 50%;
+.map-block-range-axis-vertical .map-block-axis-line {
+  top: -1px;
   right: 0;
-  left: 0;
-  height: 2px;
+  bottom: -1px;
+  width: 1px;
+}
+
+.map-block-axis-tick {
+  position: absolute;
+  background: #9aa6b5;
+}
+
+.map-block-range-axis-horizontal .map-block-axis-tick {
+  bottom: 0;
+  width: 1px;
+  height: 3px;
+  transform: translateX(-50%);
+}
+
+.map-block-range-axis-vertical .map-block-axis-tick {
+  right: 0;
+  width: 3px;
+  height: 1px;
   transform: translateY(-50%);
 }
 
-.map-block-range-symbol-vertical {
-  width: 13px;
-  min-height: 40px;
-  border-top: 2px solid #526070;
-  border-bottom: 2px solid #526070;
+.map-block-range-axis-horizontal .map-block-axis-tick.is-major {
+  height: 6px;
+  background: #66748a;
 }
 
-.map-block-range-symbol-vertical::before {
-  top: 0;
-  bottom: 0;
-  left: 50%;
+.map-block-range-axis-vertical .map-block-axis-tick.is-major {
+  width: 6px;
+  background: #66748a;
+}
+
+/* the first and the last cell shown: the longest ticks, the numbers in bold */
+.map-block-range-axis-horizontal .map-block-axis-tick.is-end {
   width: 2px;
+  height: 9px;
+  background: #223044;
+}
+
+.map-block-range-axis-vertical .map-block-axis-tick.is-end {
+  width: 9px;
+  height: 2px;
+  background: #223044;
+}
+
+.map-block-axis-number {
+  position: absolute;
+  color: #5b6879;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.map-block-range-axis-horizontal .map-block-axis-number {
+  bottom: 9px;
+  left: 50%;
   transform: translateX(-50%);
+}
+
+.map-block-range-axis-vertical .map-block-axis-number {
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+}
+
+.map-block-range-axis-horizontal .map-block-axis-tick.is-end .map-block-axis-number {
+  bottom: 12px;
+}
+
+.map-block-range-axis-vertical .map-block-axis-tick.is-end .map-block-axis-number {
+  right: 12px;
+}
+
+.map-block-axis-tick.is-end .map-block-axis-number {
+  color: #223044;
+  font-weight: 700;
+}
+
+/* the range shown, at the middle of the axis, beyond the ruler (over the ruler of the columns, left
+   of the ruler of the rows): it never stands on a tick or a number */
+.map-block-range-center {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* the ruler of the columns is the lower 29px of the band (26 and its gap to the map) */
+.map-block-range-axis-horizontal .map-block-range-center {
+  top: 0;
+  bottom: 31px;
+  left: 50%;
+  padding: 0 6px;
+  transform: translateX(-50%);
+}
+
+/* the ruler of the rows is the right 43px of the band (40 and its gap to the map) */
+.map-block-range-axis-vertical .map-block-range-center {
+  top: 50%;
+  right: 45px;
+  left: 0;
+  flex-direction: column;
+  justify-content: center;
+  padding: 6px 0;
+  transform: translateY(-50%);
+}
+
+.map-block-range-dash {
+  flex: 0 0 auto;
+  background: #66748a;
+}
+
+.map-block-range-axis-horizontal .map-block-range-dash {
+  width: 8px;
+  height: 1.5px;
+}
+
+.map-block-range-axis-vertical .map-block-range-dash {
+  width: 1.5px;
+  height: 8px;
 }
 
 .map-block-map.is-edit-mode {
@@ -904,7 +1029,6 @@
 
   .map-block-shell.is-filled .map-block-stage {
     flex: 0 0 auto;
-    container-type: normal;
   }
 
   .map-block-shell.is-filled .map-block-map-frame,
@@ -1145,6 +1269,13 @@
   cursor: ns-resize;
 }
 
+/* in the column left of the ruler of the rows a value is as wide as its digits ask, no wider */
+.map-block-range-axis-vertical .num-value-editable {
+  min-width: 30px;
+  justify-content: center;
+  padding: 0 2px;
+}
+
 /* ---------- tools ---------- */
 
 .map-block-map.is-tool-rect,
@@ -1167,13 +1298,18 @@
 }
 
 /* ---------- polygon blocks (MapBlockRender.tsx): the button is cut to the polygon by
-   clip-path, which keeps the pointer inside it too; the border is an svg drawn over it ---------- */
+   clip-path, which keeps the pointer inside it too; the border is an svg drawn over it ----------
+   The button has no border of its own, not even a transparent one: the clip-path is laid on its
+   border box, the svg (inset 0) on its padding box, and a border between them shifted the ring a
+   pixel down and right of the cut, so a border looked thicker at the top and the left than at the
+   bottom and the right. */
 
 .map-block-map-component.is-shape-polygon,
 .map-block-map-component.is-shape-polygon:hover,
 .map-block-map-component.is-shape-polygon.is-selected-final,
 .map-block-map-component.is-shape-polygon.is-edit-multi-selected {
   padding: 0;
+  border-width: 0;
   border-color: transparent;
   border-radius: 0;
   box-shadow: none;
@@ -1855,24 +1991,75 @@
   container-type: inline-size;
 }
 
-/* ---------- a map as an image (image/MapBlockImageButtons.jsx): a word, then a button a format ---------- */
+/* ---------- a map as a file (image/MapBlockDownloadButton.jsx): one button, Download, with the
+   download sign, and the files it can be in a menu under it ---------- */
 
-.map-block-image-buttons {
+.map-block-download {
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
   gap: 6px;
 }
 
+.map-block-download-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-block-download-button svg {
+  flex: none;
+}
+
+.map-block-download-message {
+  color: #b42318;
+  font-size: 12px;
+}
+
+.map-block-download-menu {
+  width: 280px;
+}
+
+.map-block-download-menu .menu-core-item-label {
+  white-space: normal;
+}
+
+.map-block-download-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 2px 0;
+  text-align: left;
+}
+
+.map-block-download-item > svg {
+  flex: none;
+  margin-top: 2px;
+  color: #526174;
+}
+
+.map-block-download-item-words {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.map-block-download-item-title {
+  font-weight: 600;
+}
+
+.map-block-download-item-text {
+  color: #667085;
+  font-size: 12px;
+  white-space: normal;
+}
+
+/* a word before a control of the map bar (Drawn with) */
 .map-block-image-label {
   color: #526174;
   font-size: 12px;
   font-weight: 700;
-}
-
-.map-block-image-message {
-  color: #b42318;
-  font-size: 12px;
 }
 
 /* ---------- the tree of the components (MapBlockTreePanel.jsx, doc/map-block-tree.md): the left
@@ -2263,7 +2450,6 @@
 
   .map-block-shell.is-filled .map-block-workspace.has-tree .map-block-stage {
     flex: 0 0 auto;
-    container-type: normal;
   }
 
   .map-block-shell.is-filled .map-block-workspace.has-tree .map-block-map-frame,

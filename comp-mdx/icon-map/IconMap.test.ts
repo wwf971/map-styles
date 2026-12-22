@@ -129,3 +129,37 @@ test('the camera: fits at zoom 1, zooms about a point that stays put, pans no fu
   assert.equal(cameraClamp({ zoom: 1000, x: 0, y: 0 }, box, frame).zoom, ICON_MAP_ZOOM_MAX)
   assert.equal(cameraZoomAt(zoomed, box, frame, 0.001).zoom, 1)
 })
+
+test('a standalone icon map numbers distinct marked points in legend order', async () => {
+  const { iconMapSvgBuild } = await import('../../script-data/icon-map-svg.mjs')
+  const map = { formatVersion: 2, label: 'Land', grid: { rowStart: 1, rowEnd: 20, colStart: 1, colEnd: 20 },
+    compList: [{ id: 'land', kind: 'block', shape: { type: 'polygon', pointList: [[1, 1], [1, 10], [10, 10]] } }] }
+  const set = { ...setRaw, label: 'A & B', itemList: [setRaw.itemList[0], { ...setRaw.itemList[1], at: [10, 10] }] }
+  const svg = iconMapSvgBuild(set, map, ['b', 'a', 'b'])
+  assert.deepEqual(svg.legend, ['B', 'A'])
+  assert.equal(svg.count, 2)
+  assert.match(svg.text, /A &amp; B/)
+  assert.match(svg.text, /<polygon/)
+  assert.match(svg.text, /data-mark="b".*?>1<\/text>.*data-mark="a".*?>2<\/text>/)
+  assert.throws(() => iconMapSvgBuild(set, map, ['missing']), /Missing map point/)
+})
+
+test('a landscape map keeps every mountain name with its profile and uses flags only for the chosen summits', async () => {
+  const { iconMapNamedSvgBuild } = await import('../../script-data/icon-map-svg.mjs')
+  const map = { formatVersion: 2, label: 'Land', grid: { rowStart: 1, rowEnd: 136, colStart: 1, colEnd: 126 },
+    compList: [{ id: 'land', kind: 'block', shape: { type: 'polygon', pointList: [[1, 1], [1, 10], [10, 10]] } }] }
+  const set = { ...setRaw, itemList: [setRaw.itemList[0], { ...setRaw.itemList[1], label: 'B & C', at: [3, 5] }] }
+  const svg = iconMapNamedSvgBuild(set, map, ['b'])
+  assert.equal(svg.count, 2)
+  assert.match(svg.text, />B &amp; C<\/text>/)
+  assert.match(svg.text, />A<\/text>/)
+  assert.match(svg.text, /data-mark="b"/)
+  assert.doesNotMatch(svg.text, /data-mark="a"/)
+  assert.doesNotMatch(svg.text, /data-smoke|data-plan/)
+  const annotated = iconMapNamedSvgBuild(set, map, [], { smoke: ['a'], planned: ['b'] })
+  assert.match(annotated.text, /data-smoke="a"/)
+  assert.match(annotated.text, /<path data-plan="b"[^>]*fill="none"[^>]*stroke-linecap="round"/)
+  assert.doesNotMatch(annotated.text, /data-mark/)
+  assert.throws(() => iconMapNamedSvgBuild(set, map, [], { planned: ['missing'] }), /Missing map point/)
+  assert.throws(() => iconMapNamedSvgBuild(set, map, ['missing']), /Missing map point/)
+})

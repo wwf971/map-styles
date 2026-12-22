@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { makeAutoObservable } from 'mobx';
 import { observer } from 'mobx-react-lite';
+import { Download } from 'lucide-react';
 import { SegmentedControl } from '@wwf971/react-comp-misc';
 import { MAP_SINGLE_FLAVOR_LIST, MAP_SINGLE_KIND_LIST, mapSingleFileBuild } from './map-single-build.js';
 import { mapSingleCompile } from './map-single-compile.js';
@@ -167,7 +168,7 @@ export const MapSinglePanel = observer(function MapSinglePanel({ store, mapData,
 							<span className="map-single-file-fact">{mapBlockWord('{lineCount} lines · {size} · imports {importList}', { lineCount, size: sizeText, importList: built.importList.join(', ') })}</span>
 						</div>
 						<div className="map-single-action">
-							<button type="button" className="map-single-button is-primary" onClick={download}>{mapBlockWord('Download the file')}</button>
+							<button type="button" className="map-single-button is-primary" onClick={download}><Download size={15} strokeWidth={2.2} aria-hidden="true" />{mapBlockWord('Download the file')}</button>
 							<button type="button" className="map-single-button" onClick={copy}>{mapBlockWord('Copy')}</button>
 							<span className="map-single-message" role="status">{store.message}</span>
 						</div>

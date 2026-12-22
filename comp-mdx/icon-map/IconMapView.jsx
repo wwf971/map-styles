@@ -87,6 +87,9 @@ function FitIcon() {
 // always where the wheel is the map's, and else only with Ctrl or ⌘ held, or once the map was pressed
 // (until the pointer leaves it), so that the wheel still scrolls the page past it; a wheel that
 // scrolls the page past says how to zoom. A drag moves the map; a press that moved opens nothing.
+// A press on the map selects no words, on the map or around it: the press is no start of a selection
+// (its default is prevented), and while the drag lasts the whole page selects nothing (a class on the
+// root of the document), so a drag that leaves the map runs over the page without marking its text.
 function useMapGesture(frameRef, nowRef, store, isWheelZoom) {
 	const [isPanning, setIsPanning] = useState(false);
 	const [isHintShown, setIsHintShown] = useState(false);
@@ -119,10 +122,14 @@ function useMapGesture(frameRef, nowRef, store, isWheelZoom) {
 			frame.removeEventListener('wheel', wheel);
 			frame.removeEventListener('pointerleave', leave);
 			clearTimeout(hintTimerRef.current);
+			document.documentElement.classList.remove('icon-map-is-panning');
 		};
 	}, [frameRef, nowRef, store, isWheelZoom]);
 	const onPointerDown = (event) => {
 		if (event.button !== 0) return;
+		// no selection starts here (a mouse; a touch is left to scroll the page past a map in a document)
+		if (event.pointerType === 'mouse') event.preventDefault();
+		globalThis.getSelection?.()?.removeAllRanges();
 		activeRef.current = true;
 		setIsHintShown(false);
 		const start = { x: event.clientX, y: event.clientY, camera: store.camera };
@@ -131,7 +138,10 @@ function useMapGesture(frameRef, nowRef, store, isWheelZoom) {
 			const dx = moveEvent.clientX - start.x;
 			const dy = moveEvent.clientY - start.y;
 			if (!movedRef.current && Math.hypot(dx, dy) < 4) return;
-			if (!movedRef.current) setIsPanning(true);
+			if (!movedRef.current) {
+				setIsPanning(true);
+				document.documentElement.classList.add('icon-map-is-panning');
+			}
 			movedRef.current = true;
 			const { box, frameSize } = nowRef.current;
 			if (box) store.cameraSet(cameraPanBy(start.camera, box, frameSize, dx, dy));
@@ -139,10 +149,13 @@ function useMapGesture(frameRef, nowRef, store, isWheelZoom) {
 		const up = () => {
 			window.removeEventListener('pointermove', move);
 			window.removeEventListener('pointerup', up);
+			window.removeEventListener('pointercancel', up);
+			document.documentElement.classList.remove('icon-map-is-panning');
 			setIsPanning(false);
 		};
 		window.addEventListener('pointermove', move);
 		window.addEventListener('pointerup', up);
+		window.addEventListener('pointercancel', up);
 	};
 	return { isPanning, isHintShown, onPointerDown, stable };
 }

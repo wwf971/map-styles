@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from 'react'
 import { observer } from 'mobx-react-lite'
-import { NumValue } from '@wwf971/react-comp-misc'
 import {
   type EditDragType,
   type EditMultiSelectIncludeMode,
@@ -35,9 +34,10 @@ import {
   type MapBlockStyle,
   type MapBlockTransform,
 } from './MapBlockData'
-import { polygonLabelPointGet } from './MapBlockGeom'
+import { polygonLabelPointGet, polygonRoundedPointListGet } from './MapBlockGeom'
 import { drawingBlockStyleGet, mapBlockLineDrawBuild, type MapBlockDrawing } from './MapBlockDrawing'
 import { mapBlockWord } from './map-block-word'
+import { MapBlockRangeAxis } from './MapBlockRangeAxis'
 import './MapBlock.css'
 
 // The render of one block map (doc/map-block.md#the-render): the grid, its components and,
@@ -831,35 +831,35 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
     onEvent('updateGridDisplayRange', { key, delta })
   }
 
-  const renderRangeValueControl = (key: GridDisplayRangeKey, value: number, label: string) => (
-    <div className="map-block-range-value" title={label} aria-label={label}>
-      <NumValue
-        data={{ value }}
-        config={{ step: 1 }}
-        onEvent={(eventType: string, eventData: Record<string, unknown>) => {
-          if (eventType !== 'valueChangeAttempt') return
-          const valueNext = Math.round(Number(eventData.value))
-          if (Number.isFinite(valueNext) && valueNext !== value) updateGridDisplayRange(key, valueNext - value)
-        }}
-      />
-    </div>
-  )
-
+  // the axes of the edit mode: a ruler of the cells shown along each, the range shown in its middle
+  // (MapBlockRangeAxis.tsx)
   const renderGridDisplayRangeControls = () => {
     if (!isEditMode) return null
 
     return (
-      <div className="map-block-range-controls" aria-label={mapBlockWord('Grid display range controls')}>
-        <div className="map-block-range-axis map-block-range-axis-horizontal">
-          {renderRangeValueControl('colStart', data.grid.colStart, mapBlockWord('Left display grid index'))}
-          <div className="map-block-range-symbol map-block-range-symbol-horizontal" aria-hidden />
-          {renderRangeValueControl('colEnd', data.grid.colEnd, mapBlockWord('Right display grid index'))}
-        </div>
-        <div className="map-block-range-axis map-block-range-axis-vertical">
-          {renderRangeValueControl('rowStart', data.grid.rowStart, mapBlockWord('Top display grid index'))}
-          <div className="map-block-range-symbol map-block-range-symbol-vertical" aria-hidden />
-          {renderRangeValueControl('rowEnd', data.grid.rowEnd, mapBlockWord('Bottom display grid index'))}
-        </div>
+      <div className="map-block-range-controls">
+        <MapBlockRangeAxis
+          orientation="horizontal"
+          start={data.grid.colStart}
+          end={data.grid.colEnd}
+          startKey="colStart"
+          endKey="colEnd"
+          startLabel={mapBlockWord('Left display grid index')}
+          endLabel={mapBlockWord('Right display grid index')}
+          ariaLabel={mapBlockWord('Grid display range controls')}
+          onChange={updateGridDisplayRange}
+        />
+        <MapBlockRangeAxis
+          orientation="vertical"
+          start={data.grid.rowStart}
+          end={data.grid.rowEnd}
+          startKey="rowStart"
+          endKey="rowEnd"
+          startLabel={mapBlockWord('Top display grid index')}
+          endLabel={mapBlockWord('Bottom display grid index')}
+          ariaLabel={mapBlockWord('Grid display range controls')}
+          onChange={updateGridDisplayRange}
+        />
       </div>
     )
   }
@@ -1433,7 +1433,8 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
       latest.onComponentDoubleClick(component, event)
     },
   }), [])
-  const gridFrame = useMemo(() => ({ rowStart: data.grid.rowStart, colStart: data.grid.colStart, rowCount, colCount }), [data.grid.rowStart, data.grid.colStart, rowCount, colCount])
+  // rowScale: the height of a cell over its width (a round corner of a polygon is a circle on the screen)
+  const gridFrame = useMemo(() => ({ rowStart: data.grid.rowStart, colStart: data.grid.colStart, rowCount, colCount, rowScale: aspectHeight / aspectWidth }), [data.grid.rowStart, data.grid.colStart, rowCount, colCount, aspectHeight, aspectWidth])
 
   return (
     <section className="map-block">
@@ -1510,9 +1511,9 @@ export const MapBlockRender = observer(({ data, config, onEvent, onComponentCont
 // the border of a polygon block, drawn over its fill (the fill is the button itself, cut to the
 // polygon by clip-path, which also limits the pointer to the polygon). the stroke is centered on
 // the outline, so half of it is cut away: what remains reads as the border of a rectangle
-const PolygonShapeOutline = ({ shape, range, isSelectedFinal, isSelectedDirect, style = null }: { shape: MapBlockShape; range: GridRectRange; isSelectedFinal: boolean; isSelectedDirect: boolean; style?: MapBlockStyle | null }) => {
+const PolygonShapeOutline = ({ shape, pointListDrawn, range, isSelectedFinal, isSelectedDirect, style = null }: { shape: MapBlockShape; pointListDrawn: readonly GridPoint[]; range: GridRectRange; isSelectedFinal: boolean; isSelectedDirect: boolean; style?: MapBlockStyle | null }) => {
   if (!shapeIsPolygon(shape)) return null
-  const pointsText = svgPointsText(shape.pointList)
+  const pointsText = svgPointsText(pointListDrawn)
   const labelPoint = polygonLabelPointCachedGet(shape.pointList)
   return (
     <svg className="map-block-shape-outline" viewBox={`${range.colStart} ${range.rowStart} ${range.colEnd - range.colStart + 1} ${range.rowEnd - range.rowStart + 1}`} preserveAspectRatio="none" aria-hidden>
@@ -1534,7 +1535,7 @@ type MapBlockItemHandler = {
 
 type MapBlockItemProps = {
   component: MapBlockComp
-  grid: { rowStart: number; colStart: number; rowCount: number; colCount: number }
+  grid: { rowStart: number; colStart: number; rowCount: number; colCount: number; rowScale: number }
   colorClassName: string
   colorValue: string | undefined
   blockStyle: MapBlockStyle | null
@@ -1560,6 +1561,8 @@ const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, bl
   // in the edit mode: a copy drawn by a transform, a block drawn only through one
   const drawn = isEditMode && component.kind === 'block' ? component.drawn : undefined
   const isPolygon = shapeIsPolygon(shape)
+  // the outline drawn: the polygon's own points, its corners rounded by the radius of its style
+  const pointListDrawn = isPolygon ? polygonRoundedCachedGet(shape.pointList, blockStyle?.radius, grid.rowScale) : null
   const isLabelVertical = component.kind === 'block' && component.labelDirection === 'vertical'
   const labelAt = component.kind === 'block' ? component.labelAt ?? null : null
   const styleLook = blockStyle ? styleLookGet(blockStyle, isPolygon ? 'polygon' : 'rect') : null
@@ -1571,7 +1574,7 @@ const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, bl
     // the fill of its style is over the color of its group
     backgroundColor: blockStyle?.fill ? undefined : colorValue,
     ...(styleLook?.style ?? {}),
-    ...(isPolygon ? { clipPath: polygonClipPathGet(shape) } : {}),
+    ...(isPolygon ? { clipPath: polygonClipPathGet(shape, pointListDrawn) } : {}),
   } as CSSProperties
   const label = labelRender?.(component) ?? component.label
   return (
@@ -1589,7 +1592,7 @@ const MapBlockItem = observer(({ component, grid, colorClassName, colorValue, bl
       onClick={(event) => handler.click(component, event)}
       onDoubleClick={(event) => handler.doubleClick(component, event)}
     >
-      {isPolygon ? <PolygonShapeOutline shape={shape} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} style={blockStyle} /> : null}
+      {isPolygon && pointListDrawn ? <PolygonShapeOutline shape={shape} pointListDrawn={pointListDrawn} range={range} isSelectedFinal={isSelectedFinal} isSelectedDirect={isSelectedDirect} style={blockStyle} /> : null}
       {isPolygon || labelAt ? (
         <span className="map-block-shape-label" style={labelAt ? labelAtStyleGet(labelAt, range) : polygonLabelStyleGet(shape, range)}>{label}</span>
       ) : (
@@ -1759,14 +1762,34 @@ function svgPointsText(pointList: readonly GridPoint[]) {
   return pointList.map(([row, col]) => `${col},${row}`).join(' ')
 }
 
-// the polygon as a clip-path of its bounding box, in percent of the box
-function polygonClipPathGet(shape: MapBlockShape) {
+// the polygon as a clip-path of its bounding box, in percent of the box: its own points, or the
+// outline drawn of them (round corners)
+function polygonClipPathGet(shape: MapBlockShape, pointListDrawn: readonly GridPoint[] | null = null) {
   if (!shapeIsPolygon(shape)) return undefined
   const range = shapeCellRectGet(shape)!
   const width = range.colEnd - range.colStart + 1
   const height = range.rowEnd - range.rowStart + 1
-  const pointTextList = shape.pointList.map(([row, col]) => `${(((col - range.colStart) / width) * 100).toFixed(4)}% ${(((row - range.rowStart) / height) * 100).toFixed(4)}%`)
+  const pointTextList = (pointListDrawn ?? shape.pointList).map(([row, col]) => `${(((col - range.colStart) / width) * 100).toFixed(4)}% ${(((row - range.rowStart) / height) * 100).toFixed(4)}%`)
   return `polygon(${pointTextList.join(', ')})`
+}
+
+// the outline of a polygon with round corners, worked out once per list of points, radius and
+// shape of a cell: a polygon is drawn again whenever its state changes, not its points
+const roundedByPointList = new WeakMap<readonly GridPoint[], Map<string, GridPoint[]>>()
+function polygonRoundedCachedGet(pointList: readonly GridPoint[], radius: number | undefined, rowScale: number): readonly GridPoint[] {
+  if (!(Number(radius) > 0)) return pointList
+  const key = `${radius}:${rowScale}`
+  let byKey = roundedByPointList.get(pointList)
+  if (!byKey) {
+    byKey = new Map()
+    roundedByPointList.set(pointList, byKey)
+  }
+  let rounded = byKey.get(key)
+  if (!rounded) {
+    rounded = polygonRoundedPointListGet(pointList, radius, rowScale)
+    byKey.set(key, rounded)
+  }
+  return rounded
 }
 
 // the point of a polygon's label, worked out once per list of points: it may look at every cell of

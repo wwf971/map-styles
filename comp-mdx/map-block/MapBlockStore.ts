@@ -1115,6 +1115,19 @@ export class MapBlockStore {
     this.commitGeometryChange()
   }
 
+  // the whole map replaced by another, as ONE change that undo takes back: what writes a map from
+  // outside the gestures of the editor (an assistant, a script). what is selected and no longer
+  // exists is let go; the same map again changes nothing and leaves no step
+  dataReplace(data: unknown) {
+    const textBefore = mapBlockDataTextBuild(this.data, 'tight')
+    const textNext = mapBlockDataTextBuild(mapBlockDataNormalize(data), 'tight')
+    if (textNext === textBefore) return { code: 0, data: { isChanged: false } }
+    this.cancelEditGesture()
+    this.historyCheckpoint(textBefore)
+    this.dataRestore(textNext)
+    return { code: 0, data: { isChanged: true } }
+  }
+
   undo() {
     const text = this.history.undoList.pop()
     if (text === undefined) return { code: -1, message: 'Nothing to undo' }
@@ -1199,6 +1212,16 @@ export class MapBlockStore {
     if (propertyPath === 'config.mode') {
       if (valueNextRaw !== 'display' && valueNextRaw !== 'select' && valueNextRaw !== 'edit') return { code: -1, message: 'Unsupported mode' }
       this.setMode(valueNextRaw)
+      return { code: 0 }
+    }
+
+    // the name of the map (its label): a change like any other, one step of undo, kept by Save
+    if (propertyPath === 'label') {
+      const label = String(valueNextRaw ?? '').trim()
+      if (!label) return { code: -1, message: mapBlockWord('A map needs a name') }
+      this.dataChange(() => {
+        this.data.label = label
+      })
       return { code: 0 }
     }
 

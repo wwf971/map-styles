@@ -46,7 +46,7 @@ assetList:
   - key: tokyo-rail
     kind: map
     itemId: w7bm7kkysca
-    name: 東京の鉄道路線図
+    name: 首都圏の鉄道路線図
     pathList:
       - /example/map/tokyo-rail
   - key: rail-line-color

@@ -245,3 +245,72 @@ function cutAtRow(a: GridPoint, b: GridPoint, row: number): GridPoint {
   const ratio = (row - a[0]) / (b[0] - a[0])
   return [row, a[1] + (b[1] - a[1]) * ratio]
 }
+
+// ---------- round corners ----------
+//
+// The outline of a polygon with its corners rounded (doc/map-block-style.md#styles: the radius of
+// a style rounds a polygon as it rounds a rectangle): every corner cut by an arc of a circle
+// touching its two segments, of the radius given in CELLS (the width of one cell) or smaller where
+// a segment is too short for it (two arcs never take more than a segment between them). The arc is
+// a circle on the screen also where a cell is not square: rowScale is the height of a cell over its
+// width. What comes out is the outline as points (each arc as short segments), drawn the same way
+// by a clip-path, an svg ring and the picture of a map; the polygon of the map keeps its corners.
+// A radius of 0 (or none) gives the points themselves.
+const ROUND_SEGMENT_PER_QUARTER = 12
+
+export function polygonRoundedPointListGet(pointList: readonly GridPoint[], radius: number | undefined, rowScale = 1): GridPoint[] {
+  if (!(Number(radius) > 0) || pointList.length < 3) return pointList.map(([row, col]) => [row, col])
+  const scale = Number(rowScale) > 0 ? Number(rowScale) : 1
+  // the points where a length is the same across and down: x by columns, y by rows times the scale
+  const xyList = pointList.map(([row, col]) => [col, row * scale])
+  const count = xyList.length
+  const outList: GridPoint[] = []
+  const out = (x: number, y: number) => outList.push([roundTidy(y / scale), roundTidy(x)])
+  for (let index = 0; index < count; index += 1) {
+    const [px, py] = xyList[index]
+    const [ax, ay] = xyList[(index - 1 + count) % count]
+    const [bx, by] = xyList[(index + 1) % count]
+    const lengthA = Math.hypot(ax - px, ay - py)
+    const lengthB = Math.hypot(bx - px, by - py)
+    if (lengthA === 0 || lengthB === 0) {
+      out(px, py)
+      continue
+    }
+    const uax = (ax - px) / lengthA
+    const uay = (ay - py) / lengthA
+    const ubx = (bx - px) / lengthB
+    const uby = (by - py) / lengthB
+    // the angle between the two segments at the corner (pi: no corner)
+    const angle = Math.acos(Math.max(-1, Math.min(1, uax * ubx + uay * uby)))
+    if (angle < 1e-6 || Math.PI - angle < 1e-6) {
+      out(px, py)
+      continue
+    }
+    const half = angle / 2
+    const tangent = Math.min(Number(radius) / Math.tan(half), lengthA / 2, lengthB / 2)
+    const radiusUsed = tangent * Math.tan(half)
+    const startX = px + uax * tangent
+    const startY = py + uay * tangent
+    const endX = px + ubx * tangent
+    const endY = py + uby * tangent
+    const bisectorLength = Math.hypot(uax + ubx, uay + uby)
+    const centerDistance = radiusUsed / Math.sin(half)
+    const centerX = px + ((uax + ubx) / bisectorLength) * centerDistance
+    const centerY = py + ((uay + uby) / bisectorLength) * centerDistance
+    const angleStart = Math.atan2(startY - centerY, startX - centerX)
+    let sweep = Math.atan2(endY - centerY, endX - centerX) - angleStart
+    if (sweep > Math.PI) sweep -= 2 * Math.PI
+    if (sweep < -Math.PI) sweep += 2 * Math.PI
+    const stepCount = Math.max(2, Math.ceil((Math.abs(sweep) / (Math.PI / 2)) * ROUND_SEGMENT_PER_QUARTER))
+    for (let step = 0; step <= stepCount; step += 1) {
+      const at = angleStart + (sweep * step) / stepCount
+      out(centerX + Math.cos(at) * radiusUsed, centerY + Math.sin(at) * radiusUsed)
+    }
+  }
+  return outList
+}
+
+// a coordinate of a drawn outline, short enough to be written into a clip-path many times
+function roundTidy(value: number) {
+  return Math.round(value * 1e6) / 1e6
+}

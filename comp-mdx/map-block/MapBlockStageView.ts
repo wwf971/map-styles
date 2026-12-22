@@ -18,6 +18,13 @@ import { makeAutoObservable } from 'mobx'
 // Zoom is real size: the map is laid out wider (its frame's width = width at zoom 1 × zoom), never
 // scaled by a transform, so the map's pointer-to-cell mapping (getBoundingClientRect) stays exact
 // and labels stay sharp. The move is a translate of the view, which costs no layout.
+//
+// The same view is set by code through the CONTROL of a stage (MapBlockStageControl): what a host
+// reads and sets the viewport with while the stage is drawn (an assistant that shows the reader a
+// part of the map, doc/map-assistant.md). It speaks in what the map counts in (grid lines, cells),
+// never in pixels of the screen alone: where the middle of the stage is on the grid, which lines
+// are seen. A viewport set by code is kept in the stage as one set by hand is: some of the map
+// always stays in it.
 
 const ZOOM_MIN = 0.4
 const ZOOM_MAX = 8
@@ -62,6 +69,87 @@ export class MapBlockStageView {
 type StageViewElements = {
   stage: HTMLElement
   view: HTMLElement
+}
+
+// the grid of the map the stage shows: its cells, both ends included (MapBlockData.ts)
+export type MapBlockStageGrid = { rowStart: number; rowEnd: number; colStart: number; colEnd: number }
+// a part of the map by grid lines (line r is the top edge of row r): rowStart 3, rowEnd 5 is rows 3 and 4
+export type MapBlockStageLineRange = { rowStart: number; rowEnd: number; colStart: number; colEnd: number }
+
+// the viewport of a stage, as its control answers it
+export type MapBlockStageViewport = {
+  // how large the map is drawn: 1 is the whole map fitted into the stage
+  zoom: number
+  zoomMin: number
+  zoomMax: number
+  // how far the map is moved from where it lies by itself, in px of the screen
+  panX: number
+  panY: number
+  // the stage, in px
+  stage: { width: number; height: number }
+  // the map's box in the stage, in px from the stage's top left
+  map: { left: number; top: number; width: number; height: number }
+  // one cell, in px, as drawn now
+  cell: { width: number; height: number }
+  // the point of the grid at the middle of the stage, [row, col] in grid lines (it may lie off the map)
+  center: [number, number]
+  // the part of the map seen in the stage, in grid lines (fractions: a cell seen in part); null: none of it
+  lineRange: MapBlockStageLineRange | null
+  // the whole map is seen
+  isWhole: boolean
+}
+
+export type MapBlockStageViewportChange = {
+  zoom?: number
+  // the point of the grid put at the middle of the stage, [row, col] in grid lines
+  center?: readonly [number, number]
+}
+
+// what a host reads and sets the viewport of a stage with, while the stage is drawn
+export type MapBlockStageControl = {
+  viewportGet: () => MapBlockStageViewport | null
+  viewportSet: (change: MapBlockStageViewportChange) => MapBlockStageViewport | null
+  // zoom and move so that a part of the map (in grid lines) fills the stage, a margin of cells around it
+  rangeShow: (range: MapBlockStageLineRange, option?: { marginCell?: number }) => MapBlockStageViewport | null
+  // the whole map again
+  reset: () => MapBlockStageViewport | null
+  // the elements: for what measures the screen itself (an area the reader drags out on the map)
+  elementGet: () => { stage: HTMLElement; view: HTMLElement; map: HTMLElement | null }
+}
+
+// the part of the map a rect of the screen covers, in grid lines, kept inside the map; null: none of it
+export function stageLineRangeOfRect(
+  mapRect: { left: number; top: number; width: number; height: number },
+  rect: { left: number; top: number; right: number; bottom: number },
+  grid: MapBlockStageGrid,
+): MapBlockStageLineRange | null {
+  const colCount = grid.colEnd - grid.colStart + 1
+  const rowCount = grid.rowEnd - grid.rowStart + 1
+  if (!(mapRect.width > 0) || !(mapRect.height > 0) || colCount < 1 || rowCount < 1) return null
+  const cellWidth = mapRect.width / colCount
+  const cellHeight = mapRect.height / rowCount
+  const colStart = Math.max(grid.colStart, grid.colStart + (rect.left - mapRect.left) / cellWidth)
+  const colEnd = Math.min(grid.colEnd + 1, grid.colStart + (rect.right - mapRect.left) / cellWidth)
+  const rowStart = Math.max(grid.rowStart, grid.rowStart + (rect.top - mapRect.top) / cellHeight)
+  const rowEnd = Math.min(grid.rowEnd + 1, grid.rowStart + (rect.bottom - mapRect.top) / cellHeight)
+  if (!(colEnd > colStart) || !(rowEnd > rowStart)) return null
+  const round = (value: number) => Math.round(value * 100) / 100
+  return { rowStart: round(rowStart), rowEnd: round(rowEnd), colStart: round(colStart), colEnd: round(colEnd) }
+}
+
+// the zoom at which a part of the map fills a stage: the smaller of what its width and its height
+// allow, between the least and the largest zoom
+export function stageZoomOfRange(
+  range: MapBlockStageLineRange,
+  cellAtFit: { width: number; height: number },
+  stage: { width: number; height: number },
+  marginCell = 0.5,
+) {
+  const widthCell = Math.max(0.01, range.colEnd - range.colStart) + marginCell * 2
+  const heightCell = Math.max(0.01, range.rowEnd - range.rowStart) + marginCell * 2
+  if (!(cellAtFit.width > 0) || !(cellAtFit.height > 0)) return 1
+  const zoom = Math.min(stage.width / (widthCell * cellAtFit.width), stage.height / (heightCell * cellAtFit.height))
+  return Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 1000) / 1000))
 }
 
 // the width of the map's frame at zoom 1, as the stage lays it out now
@@ -126,12 +214,24 @@ function wheelDeltaPx(event: WheelEvent) {
 export function useMapBlockStageView(
   stageGet: () => HTMLElement | null,
   viewGet: () => HTMLElement | null,
-  { isFilled, refit, mapDragPanGet }: { isFilled: boolean; refit: unknown[]; mapDragPanGet?: () => MapBlockMapDragPan },
+  { isFilled, refit, mapDragPanGet, gridGet, onControl }: {
+    isFilled: boolean
+    refit: unknown[]
+    mapDragPanGet?: () => MapBlockMapDragPan
+    // the grid of the map shown, read when the control is asked: what it turns px into lines with
+    gridGet?: () => MapBlockStageGrid
+    // told the control of the stage once it is drawn, and null when it goes
+    onControl?: (control: MapBlockStageControl | null) => void
+  },
 ) {
   const stageView = useMemo(() => new MapBlockStageView(), [])
   // read at each press, so the mode and the tool of that moment count
   const mapDragPanGetRef = useRef(mapDragPanGet)
   mapDragPanGetRef.current = mapDragPanGet
+  const gridGetRef = useRef(gridGet)
+  gridGetRef.current = gridGet
+  const onControlRef = useRef(onControl)
+  onControlRef.current = onControl
 
   useEffect(() => {
     const stage = stageGet()
@@ -282,8 +382,12 @@ export function useMapBlockStageView(
       apply()
     }
 
-    // the stage resized (the window, the sidebar): the width at zoom 1 is measured again
-    const resizeObserver = new ResizeObserver(() => {
+    // the stage resized (the window, the sidebar): its height told to the map, which fits in it
+    // (MapBlock.css: --map-block-stage-height, its content box, as 100cqh was), and the width at zoom
+    // 1 measured again
+    const resizeObserver = new ResizeObserver((entryList) => {
+      const height = entryList[entryList.length - 1]?.contentRect.height
+      if (height !== undefined) stage.style.setProperty('--map-block-stage-height', `${height}px`)
       widthFit = 0
       apply()
     })
@@ -305,7 +409,89 @@ export function useMapBlockStageView(
     const applyOnReset = () => apply()
     stageViewListenerSet.set(stageView, applyOnReset)
     apply()
+
+    // ---- the control: the viewport read and set by code, in what the map counts in ----
+    const mapGet = () => view.querySelector<HTMLElement>('.map-block-map')
+    const viewportGet = (): MapBlockStageViewport | null => {
+      const map = mapGet()
+      const grid = gridGetRef.current?.()
+      if (!map || !grid) return null
+      const stageRect = stage.getBoundingClientRect()
+      const mapRect = map.getBoundingClientRect()
+      const colCount = grid.colEnd - grid.colStart + 1
+      const rowCount = grid.rowEnd - grid.rowStart + 1
+      if (!(mapRect.width > 0) || !(mapRect.height > 0) || colCount < 1 || rowCount < 1) return null
+      const cellWidth = mapRect.width / colCount
+      const cellHeight = mapRect.height / rowCount
+      const round = (value: number) => Math.round(value * 100) / 100
+      const lineRange = stageLineRangeOfRect(mapRect, stageRect, grid)
+      return {
+        zoom: round(stageView.zoom),
+        zoomMin: ZOOM_MIN,
+        zoomMax: ZOOM_MAX,
+        panX: Math.round(stageView.panX),
+        panY: Math.round(stageView.panY),
+        stage: { width: Math.round(stageRect.width), height: Math.round(stageRect.height) },
+        map: { left: Math.round(mapRect.left - stageRect.left), top: Math.round(mapRect.top - stageRect.top), width: Math.round(mapRect.width), height: Math.round(mapRect.height) },
+        cell: { width: round(cellWidth), height: round(cellHeight) },
+        center: [round(grid.rowStart + (stageRect.top + stageRect.height / 2 - mapRect.top) / cellHeight), round(grid.colStart + (stageRect.left + stageRect.width / 2 - mapRect.left) / cellWidth)],
+        lineRange,
+        isWhole: Boolean(lineRange) && lineRange!.rowStart <= grid.rowStart && lineRange!.colStart <= grid.colStart && lineRange!.rowEnd >= grid.rowEnd + 1 && lineRange!.colEnd >= grid.colEnd + 1,
+      }
+    }
+    // a point of the grid put at the middle of the stage: the move that brings it there, kept so
+    // that some of the map stays in the stage
+    const centerApply = (center: readonly [number, number]) => {
+      const map = mapGet()
+      const grid = gridGetRef.current?.()
+      if (!map || !grid) return
+      const stageRect = stage.getBoundingClientRect()
+      const mapRect = map.getBoundingClientRect()
+      const cellWidth = mapRect.width / (grid.colEnd - grid.colStart + 1)
+      const cellHeight = mapRect.height / (grid.rowEnd - grid.rowStart + 1)
+      const pointX = mapRect.left + (Number(center[1]) - grid.colStart) * cellWidth
+      const pointY = mapRect.top + (Number(center[0]) - grid.rowStart) * cellHeight
+      if (!Number.isFinite(pointX) || !Number.isFinite(pointY)) return
+      const panX = stageView.panX + (stageRect.left + stageRect.width / 2 - pointX)
+      const panY = stageView.panY + (stageRect.top + stageRect.height / 2 - pointY)
+      const clamped = panClamp(stage, view, panX, panY, stageView.panX, stageView.panY)
+      stageView.set(stageView.zoom, Math.round(clamped.x), Math.round(clamped.y))
+      apply()
+    }
+    const viewportSet = (change: MapBlockStageViewportChange) => {
+      const zoomAsked = Number(change?.zoom)
+      if (Number.isFinite(zoomAsked) && zoomAsked > 0) {
+        const zoomNext = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoomAsked))
+        // the middle of the stage stays where it was on the grid, unless another is asked for
+        const centerKept = change.center ?? viewportGet()?.center
+        const zoom = Math.abs(zoomNext - 1) < 0.03 ? 1 : zoomNext
+        stageView.set(zoom, zoom === 1 && !change.center ? 0 : stageView.panX, zoom === 1 && !change.center ? 0 : stageView.panY)
+        apply()
+        if (centerKept && !(zoom === 1 && !change.center)) centerApply(centerKept)
+      } else if (change?.center) centerApply(change.center)
+      return viewportGet()
+    }
+    const control: MapBlockStageControl = {
+      viewportGet,
+      viewportSet,
+      rangeShow: (range, option) => {
+        const now = viewportGet()
+        if (!now) return null
+        // one cell at zoom 1: what it is now, taken back by the zoom
+        const cellAtFit = { width: now.cell.width / stageView.zoom, height: now.cell.height / stageView.zoom }
+        const zoom = stageZoomOfRange(range, cellAtFit, now.stage, option?.marginCell)
+        return viewportSet({ zoom, center: [(Number(range.rowStart) + Number(range.rowEnd)) / 2, (Number(range.colStart) + Number(range.colEnd)) / 2] })
+      },
+      reset: () => {
+        stageView.reset()
+        apply()
+        return viewportGet()
+      },
+      elementGet: () => ({ stage, view, map: mapGet() }),
+    }
+    onControlRef.current?.(control)
     return () => {
+      onControlRef.current?.(null)
       if (frameId) window.cancelAnimationFrame(frameId)
       resizeObserver.disconnect()
       stage.removeEventListener('wheel', handleWheel)
