@@ -1,6 +1,6 @@
 ---
 title: Where the reader's things are kept
-description: A map of the editor and a conversation with the assistant are each kept in this browser or for the account, say which, and move from one to the other for a person signed in
+description: A map of the editor and a conversation with the assistant are each kept in this browser or for the account, say which, and move from one to the other for a person signed in, a map with its versions
 ---
 
 # Where the reader's things are kept
@@ -23,13 +23,13 @@ The page and the session decide. The reader never types a place.
 | the product, a person signed in | both, side by side | for the account |
 | the product, used through [a link of an account](map-styles-product.md#links-of-an-account) | that account | for that account, where the link lets it |
 
-- **A page without accounts keeps nothing anywhere else, and cannot.** It declares no account, no service and no storage point, so the code that keeps things for an account has nothing to reach. The public editor is also served with a rule of the browser that lets the page connect to its own address and to the Claude API alone (`script-build/public-site.yaml`), and `script-build/public-check.mjs` checks both: what is made is in the browser after a reload, and no other address was asked.
+- **A page without accounts keeps nothing anywhere else, and cannot.** It declares no account, no service and no storage point of a backend, so the code that keeps things for an account has nothing to reach. The public editor is also served with a rule of the browser that lets the page connect to its own address and to the Claude API alone (`script-build/public-site.yaml`), and `script-build/public-check.mjs` checks both: what is made is in the browser after a reload, and no other address was asked.
 - **A visitor of the product is treated the same way.** The product opens without signing in (`audience: public` of `product.yaml`). Until somebody signs in, maps go to the browser and the assistant is asked from the page with a key of the visitor's own, as on the public editor. **Sign in** in the bar opens the sign-in of the page, in place: nothing the page holds is lost by it.
 - **A person signed in sees both.** The things of this browser stay listed beside those of the account, each with its mark.
 
 ## Moving a thing to the other place
 
-A person signed in moves a map or a conversation from one place to the other. It is then kept in the place it went to alone.
+A person signed in moves a map or a conversation from one place to the other. It is then kept in the place it went to alone. **A map moves with its versions** ([Versions](map-styles-showcase.md#versions)): every save it had is there in the place it went to, the current one the same.
 
 | | where |
 | --- | --- |
@@ -37,33 +37,44 @@ A person signed in moves a map or a conversation from one place to the other. It
 | a conversation | **Move to your account** / **Move to this browser** in the menu of its row, in the list of conversations |
 
 - **The place it goes to is written first**, and the place it was in lets it go only after that. A move the destination refuses leaves the thing where it was, and says why beside the list.
-- **What the page holds goes on being used.** The map in the editor stays the same map: its editor, its steps of undo and its changes not saved yet are there after the move, and nothing is read back from the place it went to. A map moved to the browser is written from the text the page holds, not fetched again. The storage layer below keeps the text of what it just wrote (`aws-storage-driver.js`: what was sent is put back into the answer), so a map moved to the account is not downloaded after it was uploaded.
-- **It is the map as last saved that moves.** Changes not saved stay in the editor, and **Save** keeps them where the map is then. Save waits while the map is on its way.
+- **What the page holds goes on being used.** The map in the editor stays the same map: its editor, its steps of undo and its changes not saved yet are there after the move, and nothing is read back from the place it went to. A version the page has read is not read again to be sent, and what was sent is not downloaded afterwards (react-doc: `assetPartitionMove`).
+- **It is the map as kept that moves**: its versions, and the one it is on. Changes not saved stay in the editor, and **Save** keeps them where the map is then, as one more version. Save waits while the map is on its way.
 - **While it moves**, the switch waits and says *Moving to your account…*, and the mark beside the map turns, until the answer is in the page.
 - **A visitor who presses *Your account*** is asked to sign in. Signed in, they press again.
-- **A move cut short** (the page was closed in the middle) leaves the thing in both places. When the maps are read again, the copy of the browser gives way if the two are the same, and is listed as a map of its own if they differ, so nothing is lost and nothing is listed twice under one id.
+- **A move cut short** (the page was closed in the middle) may leave a map written where it went and not yet let go where it was. Nothing is lost, and the map is listed once all the same. The browser remembers a move from when it is asked until it is answered (`map-styles.showcase.moving`); a move found there when the maps are read next, by the person signed in, is asked again, which finishes it: what arrived whole is not written again, the place it was in lets it go.
 
 ## Maps
 
-`ShowcaseEditorStore.js` holds the maps of both places as one list (`draftList`), each draft with its `place`.
+**Both places are partitions of one object**, the object providing the portal (*Block map examples*), and a map is one asset of kind `map` in the partition of its place. So `ShowcaseEditorStore.js` reads and writes both through the same api of the object (`config.objectFrontend`), versions included, and the place of a map is the partition of its asset (`draft.place`).
 
 <!--renderComp=DiagramText-->
 ```text
-                      draft.place = browser                         draft.place = account
-the browser  ┌──────────────────────────────────┐   the account  ┌──────────────────────────────────┐
-local storage│ map-styles.showcase.draftList     │   partition    │ assets of kind map, one per map   │
-             │ every map of this browser, whole  │   real         │ key = the id of the draft         │
-             └──────────────────────────────────┘                └──────────────────────────────────┘
-                     ▲  written at every Save                          ▲  assetWrite at every Save
-                     │                                                  │
-                     └───────────────  draftMove(id, place)  ───────────┘
-                        to the account:  assetCreate, then the browser lets go
-                        to the browser:  written here, then assetRemove
+          draft.place = browser                               draft.place = account
+┌──────────────────────────────────────┐        ┌──────────────────────────────────────┐
+│ partition  browser  ("This browser")  │        │ partition  real  ("My maps")          │
+│ assets of kind map, one per map       │        │ assets of kind map, one per map       │
+│ key = the id of the draft             │        │ key = the id of the draft             │
+│ kept by the storage point  browser:   │        │ kept by the storage point of the      │
+│ the IndexedDB of this browser         │        │ page: the storage service, a space    │
+│                                       │        │ of the account signed in              │
+└──────────────────────────────────────┘        └──────────────────────────────────────┘
+        ▲  assetCreate when a map is made, assetWrite (a new version) at every Save  ▲
+        │                                                                            │
+        └──────────────  draftMove(id, place): assetPartitionMove  ──────────────────┘
+               the asset with its versions, written where it goes, then let go
 ```
 
-- `browserDraftList` is read once from the local storage, and again when another tab of the browser writes it (the `storage` event). `accountDraftList` follows the assets of the partition `real` while an account is acted as, and is emptied when nobody is.
+| partition | place | its storage point | bound by |
+| --- | --- | --- | --- |
+| `browser` | This browser | `browser`, the built-in point of react-doc that keeps a partition in the browser the page is open in | the type (`type.yaml`: `storagePoint: browser`), and the bind file of the object (`item/browser/partition.yaml`), which a built page needs ([Partitions](map-block.md#partitions)) |
+| `real` | Your account | the storage service of the deployment, reached as the person signed in | the page of the product (`script-page/product-page.mjs`) |
+
+- **The store names no storage.** It asks the object how each of the two partitions is kept (`partition.storage`): kept in the browser is *this browser*; kept at a storage point the page reaches itself, for somebody, is *the account*, open while an account is acted as. A page that keeps `real` in its folders (this package served alone) has no account; a page with no partition kept in a browser keeps the maps of the browser for the visit, and says so.
+- **The maps of a place follow the object.** While a place is open, its drafts are the assets of its partition as the object reads them (`placeTake`): a map written in another tab of the browser (the storage of the browser tells the other tabs) or by another page of the account is taken in, unless it has changes not saved here; one removed elsewhere leaves the list.
 - `placeNew` is where a new map goes. A copy of a map (**Duplicate**) stays in the place of the map it copies.
-- `moveRefusalGet(id, place)` says why a map does not move now: nobody is signed in, it is already moving, the account takes no changes now, the browser keeps nothing, or the map is too large for a browser.
+- `moveRefusalGet(id, place)` says why a map does not move now: nobody is signed in, it is already moving, the account takes no changes now, the browser keeps nothing, or what the storage of the page says of moving its asset.
+- **What a place does not take is said beside the list** (*Not kept: …*), and the map stays in the page; **Save** asks the place again.
+- **The maps of a browser from before** were one list in its local storage (`map-styles.showcase.draftList`). Found there, they are made assets of the partition once, each under its id, the oldest first, and the list is removed (`legacyTake`); a map that was not taken leaves the list for the next time. Where the browser gives the page no database, they are taken for the visit and the list stays.
 
 ## Conversations
 
@@ -81,8 +92,9 @@ comp-mdx/keep/
 ├── KeepPlaceMark.jsx         the mark beside a thing (a drive, a cloud)
 ├── KeepPlaceSwitch.jsx       the place as a switch, in the head of a map
 └── MapStylesKeep.css
-comp-mdx/portal/showcase/ShowcaseEditorStore.js   the maps of both places, and the move of one
+comp-mdx/portal/showcase/ShowcaseEditorStore.js   the maps of both places, their versions, and the move of one
+type.yaml, .doc-page/object-frontend/{id}--Block map examples/item/browser/partition.yaml   the partition kept in the browser, and its bind
 comp-mdx/portal/showcase/showcase-account.js      who is acted as; the sign-in of the page
 comp-mdx/assistant/MapAssistantStore.js           the conversations of both places
-script-build/public-check.mjs                     the public editor keeps in the browser, and asks nothing else
+script-build/public-check.mjs                     the public editor keeps in the browser, with versions, and asks nothing else
 ```

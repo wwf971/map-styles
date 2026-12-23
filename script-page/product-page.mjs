@@ -26,7 +26,18 @@
 //                         --worktree). the partition playground, and anything git ignores, is never read
 //   partition real        of the object Block map examples ("My maps"): bound to the storage point, so
 //                         it holds nothing here; each account's own maps are kept at the storage service
-//   documents             README.md (what this is), account.md
+//   partition browser     of the same object ("This browser"): bound to the built-in storage point of
+//                         react-doc that keeps a partition in the browser the page is open in, so it holds
+//                         nothing here either; the maps of a visitor, and of whoever keeps one there, are in
+//                         their own browser. the bind is written here because a built page cannot write it
+//                         (react-doc: main/doc_page_impl_asset_storage.md#browser); the page of --public has
+//                         this partition alone
+//   documents             the documents of the package, where they are in it (doc/, and the demonstrations
+//                         beside the components, comp-mdx/*/comp-*.md), of what git would commit as the
+//                         objects are, and arranged by the side panel of the package
+//                         (.doc-page/side-panel.yaml, minus the items whose document git ignores); the
+//                         root document of the package opens them. After them, what is of this site:
+//                         site.md (what this is), account.md
 //
 // The addresses come from the config_gen.yaml the ensure scripts of the backends wrote
 // (_doc_page_service: where the subsystem is; _0_auth_cognito: the auth provider; _doc_page_storage:
@@ -66,6 +77,10 @@ const STORAGE_TYPE = 'aws-utils.remote';
 const PARTITION_OWN = 'real';
 // the partition whose items are files of the page: what everybody sees alike
 const PARTITION_SHARED = 'example';
+// the partition kept in the browser of whoever uses the page (type.yaml: "This browser"), and the
+// built-in storage point and type of react-doc that keep it there
+const PARTITION_BROWSER = 'browser';
+const POINT_BROWSER = 'browser';
 const OBJECT_DIR = '.doc-page/object-frontend';
 // the documents of the package: its root document and its design documents, with the pictures they
 // show (the whole folder), and the demonstrations beside the components (the documents alone)
@@ -221,6 +236,23 @@ function typePartitionIdListRead(yaml, typeId) {
 	return (typeList.find((one) => one?.id === typeId)?.partitionList ?? []).map((one) => String(one?.id ?? ''));
 }
 
+// a partition of an object of the page bound to a storage point: all its folder holds is the bind
+function partitionBindWrite(dirOut, object, partition, pointId, typeId) {
+	const dir = path.join(dirOut, OBJECT_DIR, object.folder, 'item', partition);
+	fs.mkdirSync(dir, { recursive: true });
+	fs.writeFileSync(path.join(dir, 'partition.yaml'), [
+		`storagePoint: ${pointId}`, `storageType: ${typeId}`, `owner: { ref: frontend:${object.id}, typeId: ${object.typeId} }`, `partition: ${partition}`, '',
+	].join('\n'));
+}
+
+// the partition of the maps kept in the browser, of the object providing the portal: bound to the
+// built-in storage point of react-doc, so that the built page reads and writes it in the browser
+// of whoever opens it
+function browserBindWrite(yaml, dirOut, maps) {
+	if (!typePartitionIdListRead(yaml, maps.typeId).includes(PARTITION_BROWSER)) throw new Error(`${path.join(DIR_PACKAGE, 'type.yaml')}: the type ${maps.typeId} declares no partition ${PARTITION_BROWSER} (partitionList), where the maps of a browser are kept`);
+	partitionBindWrite(dirOut, maps, PARTITION_BROWSER, POINT_BROWSER, POINT_BROWSER);
+}
+
 async function main() {
 	const argMap = argMapRead(process.argv.slice(2));
 	if (typeof argMap.out !== 'string' || typeof argMap['package-dir'] !== 'string') throw new Error(`give --out DIR (the folder of the page) and --package-dir DIR (where ${Object.keys(PACKAGE_BY_FOLDER).join(' and ')} are found by their names)`);
@@ -250,6 +282,8 @@ async function main() {
 		if (!objects.some(o => o.id === OBJECT_MAPS_ID) || objects.some(o => o.typeId === TYPE_ACCOUNT)) {
 			throw new Error('Expected the public example maps without an account');
 		}
+		// the one place the public page keeps a map in: the browser of whoever opens it
+		browserBindWrite(yaml, dirOut, objects.find(o => o.id === OBJECT_MAPS_ID));
 		fs.writeFileSync(path.join(dirMeta, 'entry.yaml'), yaml.stringify({
 			docEntry: { title: packageSay.title, homeDoc: `~${ALIAS}/${DOC_ROOT}` },
 			packageList: [PACKAGE_NAME, ...packageSay.dependNameList].map(name => ({ name })),
@@ -371,11 +405,9 @@ async function main() {
 	if (!maps) throw new Error(`${path.join(DIR_PACKAGE, OBJECT_DIR)}: the object ${OBJECT_MAPS_ID} (Block map examples, which provides the portal ${PORTAL_NAME}) is not among the files git would commit`);
 	if (!typePartitionIdListRead(yaml, maps.typeId).includes(PARTITION_OWN)) throw new Error(`${path.join(DIR_PACKAGE, 'type.yaml')}: the type ${maps.typeId} declares no partition ${PARTITION_OWN} (partitionList), where each account's own maps are kept`);
 	// its own partition, bound to the storage point: all its folder holds is the bind
-	const dirOwn = path.join(dirOut, OBJECT_DIR, maps.folder, 'item', PARTITION_OWN);
-	fs.mkdirSync(dirOwn, { recursive: true });
-	fs.writeFileSync(path.join(dirOwn, 'partition.yaml'), [
-		`storagePoint: ${POINT_ID}`, `storageType: ${STORAGE_TYPE}`, `owner: { ref: frontend:${maps.id}, typeId: ${maps.typeId} }`, `partition: ${PARTITION_OWN}`, '',
-	].join('\n'));
+	partitionBindWrite(dirOut, maps, PARTITION_OWN, POINT_ID, STORAGE_TYPE);
+	// and the partition of the maps kept in the browser, for a visitor and beside the account's
+	browserBindWrite(yaml, dirOut, maps);
 	const documentSay = sidePanelWrite(yaml, dirOut, documentCopy(dirOut), siteItemListGet(true));
 	entryWrite(true);
 	if (pageIdWrite(yaml, PAGE_ID_KEY, { accountObjectId: idAccount })) process.stdout.write(`the id of the object Account recorded in page-id.yaml (${PAGE_ID_KEY})\n`);
@@ -413,12 +445,15 @@ async function main() {
 		for (const object of [{ id: idAccount, name: 'Account' }, ...objectList]) {
 			if (!objectReadList.some((one) => one.id === object.id)) throw new Error(`the page made does not read its object ${object.name} (frontend:${object.id})`);
 		}
-		const bind = objectReadList.find((one) => one.id === maps.id).partitionStorageList?.find((one) => one.partition === PARTITION_OWN);
-		if (bind?.pointId !== POINT_ID || bind.unavailableReason) throw new Error(`the partition ${PARTITION_OWN} of ${maps.name} is not bound to the storage point ${POINT_ID}${bind?.unavailableReason ? `: ${bind.unavailableReason}` : ''}`);
+		const bindOf = (partition) => objectReadList.find((one) => one.id === maps.id).partitionStorageList?.find((one) => one.partition === partition);
+		for (const [partition, pointId] of [[PARTITION_OWN, POINT_ID], [PARTITION_BROWSER, POINT_BROWSER]]) {
+			const bind = bindOf(partition);
+			if (bind?.pointId !== pointId || bind.unavailableReason) throw new Error(`the partition ${partition} of ${maps.name} is not bound to the storage point ${pointId}${bind?.unavailableReason ? `: ${bind.unavailableReason}` : ''}`);
+		}
 	} finally {
 		apiWhole.close();
 	}
-	process.stdout.write(`made ${dirOut}: the account frontend:${idAccount}, ${objectList.map((one) => `${one.name} frontend:${one.id} (${one.typeId}, ${one.fileCount} files)`).join(', ')}; the partition ${PARTITION_OWN} of ${maps.name} bound to the storage point ${POINT_ID} (space ${APP_KEY}); opened by frontend:${OBJECT_MAPS_ID}/${PORTAL_NAME}\n`);
+	process.stdout.write(`made ${dirOut}: the account frontend:${idAccount}, ${objectList.map((one) => `${one.name} frontend:${one.id} (${one.typeId}, ${one.fileCount} files)`).join(', ')}; the partition ${PARTITION_OWN} of ${maps.name} bound to the storage point ${POINT_ID} (space ${APP_KEY}), its partition ${PARTITION_BROWSER} kept in the browser; opened by frontend:${OBJECT_MAPS_ID}/${PORTAL_NAME}; ${documentSay.docCount} documents of the package in the side panel${documentSay.leftOutList.length ? ` (left out: ${documentSay.leftOutList.join(', ')})` : ''}\n`);
 }
 
 main().catch((error) => {

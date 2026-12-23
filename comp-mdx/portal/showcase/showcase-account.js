@@ -1,5 +1,5 @@
 import { MAP_STYLES_POLICY } from '../../map-styles-app.js';
-import { DRAFT_PARTITION } from './ShowcaseEditorStore.js';
+import { DRAFT_PARTITION_ACCOUNT } from './ShowcaseEditorStore.js';
 
 // The account the reader acts as in the portal Showcase (doc/map-styles-product.md): none on a page
 // without a backend (the static site), the account signed in on a page that has one (the product),
@@ -33,7 +33,7 @@ export function showcaseAccountBuild({ stores, serviceGet }) {
 		// backend of the conversation service: one account for both, on a page that has them
 		get providerRef() {
 			if (!authStore) return '';
-			const ofPartition = serviceGet()?.partitionProviderRefGet?.(DRAFT_PARTITION) || '';
+			const ofPartition = serviceGet()?.partitionProviderRefGet?.(DRAFT_PARTITION_ACCOUNT) || '';
 			if (ofPartition) return ofPartition;
 			return serviceStore?.requireGet?.(TEMPLATE_CONVERSATION) ? serviceStore.providerRefOfTargetGet?.({ templateName: TEMPLATE_CONVERSATION }) || '' : '';
 		},
@@ -58,7 +58,7 @@ export function showcaseAccountBuild({ stores, serviceGet }) {
 		},
 		// the maps of the account asked for again (the account was just given what it needs to keep them)
 		placeRefresh() {
-			void serviceGet()?.partitionRefresh?.(DRAFT_PARTITION);
+			void serviceGet()?.partitionRefresh?.(DRAFT_PARTITION_ACCOUNT);
 		},
 		signIn(reason = '') {
 			const providerRef = account.providerRef;

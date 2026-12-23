@@ -121,6 +121,11 @@ typeList:
     partitionList:
       - { id: example, label: Example, description: the maps of the demonstration, isDefault: true }
       - { id: real, label: My maps, description: "your own maps, kept out of git", isGitIgnored: true }
+      # kept in the browser of whoever uses the page, by the built-in storage point of react-doc of
+      # that name: the maps a reader makes in the editor of the portal without an account
+      # (doc/map-styles-keep.md). its folder holds nothing but its bind, so git has no map of a
+      # person in it; an object a built page keeps maps in has that bind file (item/browser/partition.yaml)
+      - { id: browser, label: This browser, description: "your own maps, kept in this browser only", storagePoint: browser }
       - { id: playground, label: Playground, description: "maps tried out, kept out of git", isGitIgnored: true }
     modeList:
       - id: editor

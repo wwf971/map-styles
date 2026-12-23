@@ -4,7 +4,7 @@ import { t } from '../i18n/map-styles-i18n.js';
 
 // The editor of the portal Showcase as the assistant works in it (doc/map-assistant.md#the-host):
 // the host the tools are built over (map-assistant-tool.js). Its maps are the drafts of the reader,
-// kept in the browser (portal/showcase/ShowcaseEditorStore.js); what the editor shows is the state
+// each kept in this browser or for the account (portal/showcase/ShowcaseEditorStore.js); what the editor shows is the state
 // of the portal (ShowcaseStore.isEditorHome, the draft shown).
 //
 //   mapAssistantHostShowcaseBuild(pageGet) -> host

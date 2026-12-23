@@ -2001,3 +2001,382 @@
 .map-showcase-editor-head-action {
   flex: 0 1 auto;
 }
+
+/* ---------- the versions of a map (ShowcaseVersion.jsx, doc/map-styles-showcase.md#versions) ---------- */
+
+/* in the head of a map, in the line of words under its name, after the time it was last saved:
+   how many versions the map has, pressed to list them. as high as the line it stands in, so a
+   save moves nothing */
+.map-showcase-version-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 17px;
+  margin-left: 7px;
+  padding: 0 7px;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(28 36 48 / 8%);
+  color: var(--msc-ink);
+  font: inherit;
+  font-weight: 700;
+  line-height: 17px;
+  vertical-align: top;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.map-showcase-version-button:hover,
+.map-showcase-version-button:focus-visible {
+  background: rgb(28 36 48 / 16%);
+  outline: none;
+}
+
+.map-showcase-version-button svg {
+  flex: 0 0 auto;
+}
+
+/* the editor is on a version that is not the latest (after a switch to an earlier one): which one,
+   of how many, in the color an earlier version is marked with */
+.map-showcase-version-button.is-earlier {
+  background: var(--msc-accent);
+  color: #ffffff;
+}
+
+.map-showcase-version-button.is-earlier:hover,
+.map-showcase-version-button.is-earlier:focus-visible {
+  background: #c9442c;
+}
+
+/* where the words of the head have little room (the place of the map as a switch beside saving):
+   the sign and the number alone, so that the line stays one line */
+.map-showcase-editor-head-words {
+  container-type: inline-size;
+}
+
+@container (max-width: 420px) {
+  .map-showcase-version-button {
+    gap: 2px;
+    margin-left: 5px;
+    padding: 0 5px;
+  }
+
+  .map-showcase-version-word {
+    display: none;
+  }
+}
+
+/* the dialog: a dialog of the page (PanelPopup), drawn outside the portal, so what it needs of the
+   look of the portal is said again here. the list at the left, the version looked at at the right;
+   both keep their size whatever is chosen */
+.map-showcase-version-dialog {
+  width: min(1040px, calc(100vw - 48px));
+  height: min(660px, calc(100vh - 64px));
+}
+
+.map-showcase-version-dialog-body {
+  --msc-paper: #f5f2ea;
+  --msc-ink: #1c2430;
+  --msc-muted: #5f6878;
+  --msc-line: #e2dccd;
+  --msc-accent: #e0543a;
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: #fdfcf9;
+  color: var(--msc-ink);
+  font-size: 13.5px;
+  line-height: 1.5;
+  container-type: inline-size;
+}
+
+.map-showcase-version-dialog-body button,
+.map-showcase-version-dialog-body input {
+  font-family: inherit;
+}
+
+.map-showcase-version {
+  display: flex;
+  height: 100%;
+  min-height: 0;
+}
+
+.map-showcase-version-side {
+  display: flex;
+  flex: 0 0 min(458px, 46%);
+  min-width: 0;
+  flex-direction: column;
+  border-right: 1px solid var(--msc-line);
+}
+
+/* the table takes what the note under it leaves (DocTable isFill: its rows scroll inside it) */
+.map-showcase-version-table {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  flex-direction: column;
+  padding: 12px 12px 0;
+}
+
+.map-showcase-version-note {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 10px 14px 12px;
+  color: var(--msc-muted);
+  font-size: 12.5px;
+}
+
+.map-showcase-version-cell-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.map-showcase-version-number {
+  display: inline-block;
+  min-width: 2ch;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-showcase-version-time {
+  font-variant-numeric: tabular-nums;
+}
+
+.map-showcase-version-label {
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.map-showcase-version-says {
+  overflow: hidden;
+  color: var(--msc-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* the version looked at: what it is, its map, what is done with it */
+.map-showcase-version-look {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.map-showcase-version-none {
+  flex: 1 1 0;
+  margin: 0;
+  padding: 24px;
+  color: var(--msc-muted);
+}
+
+.map-showcase-version-look-head {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  box-sizing: border-box;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--msc-line);
+}
+
+/* which version it is: the current one in ink, an earlier one in the accent, so that the map
+   under it is never taken for the map in the editor */
+.map-showcase-version-mark {
+  flex: 0 0 auto;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--msc-ink);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.map-showcase-version-look.is-earlier .map-showcase-version-mark {
+  background: var(--msc-accent);
+}
+
+.map-showcase-version-look-words {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: baseline;
+  gap: 10px;
+  overflow: hidden;
+  color: var(--msc-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.map-showcase-version-look-words strong {
+  flex: 0 0 auto;
+  color: var(--msc-ink);
+  font-size: 13.5px;
+}
+
+/* what is said after the number gives way where the head is short of room */
+.map-showcase-version-look-words span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.map-showcase-version-look-words .map-showcase-version-label {
+  color: var(--msc-ink);
+}
+
+.map-showcase-version-back {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* its map, as large as the place lets the whole of it be seen, on the ground the map names */
+.map-showcase-version-map {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 16px;
+  background: var(--demo-ground, #f5f2ea);
+}
+
+.map-showcase-version-look.is-earlier .map-showcase-version-map {
+  box-shadow: inset 0 3px 0 var(--msc-accent);
+}
+
+.map-showcase-version-fit {
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  align-items: center;
+  justify-content: center;
+  container-type: size;
+  pointer-events: none;
+}
+
+.map-showcase-version-fit-inner {
+  width: min(100cqw, calc(100cqh * var(--fit-aspect, 1.2)));
+}
+
+.map-showcase-version-fit-inner .map-block-map-frame,
+.map-showcase-version-fit-inner .map-block-map {
+  min-width: 0;
+  max-width: none;
+}
+
+.map-showcase-version-fit-inner .map-block-map {
+  border-color: transparent;
+  border-radius: 0;
+  overflow: visible;
+}
+
+.map-showcase-version-fit-inner .tile-map {
+  max-width: none !important;
+}
+
+.map-showcase-version-wait {
+  margin: auto;
+  color: var(--msc-muted);
+}
+
+.map-showcase-version-wait.is-problem {
+  color: #b42318;
+}
+
+/* under the map: one line of what is said or asked, one row of what is done. both have their
+   height whatever they hold, so a question, an answer or a field moves nothing */
+.map-showcase-version-foot {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 14px;
+  border-top: 1px solid var(--msc-line);
+}
+
+.map-showcase-version-said {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 39px;
+  margin: 0;
+  color: var(--msc-muted);
+  font-size: 12.5px;
+}
+
+.map-showcase-version-said.is-problem {
+  color: #b42318;
+}
+
+.map-showcase-version-action {
+  display: flex;
+  min-height: 34px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.map-showcase-version-action .map-showcase-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-showcase-button.is-danger {
+  border-color: #e3b4ae;
+  color: #b42318;
+}
+
+.map-showcase-button.is-danger:hover:not(:disabled) {
+  border-color: #b42318;
+}
+
+.map-showcase-version-label-field {
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+}
+
+.map-showcase-version-label-field .map-showcase-editor-name-field {
+  flex: 1 1 0;
+  width: auto;
+  height: 32px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+/* a narrow dialog (a phone): the list above, the version looked at under it */
+@container (max-width: 620px) {
+  .map-showcase-version {
+    flex-direction: column;
+  }
+
+  .map-showcase-version-side {
+    flex: 0 0 38%;
+    border-right: 0;
+    border-bottom: 1px solid var(--msc-line);
+  }
+
+  .map-showcase-version-note {
+    display: none;
+  }
+
+  .map-showcase-version-look-words span:not(.map-showcase-version-label) {
+    display: none;
+  }
+
+  /* the list stands right above: a press on its current row is the way back */
+  .map-showcase-version-back {
+    display: none;
+  }
+}

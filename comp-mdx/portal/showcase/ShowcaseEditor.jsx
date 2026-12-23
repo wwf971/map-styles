@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { observer } from 'mobx-react-lite';
-import { Check, Copy, Download, House, LoaderCircle, Pencil, Trash2, X } from 'lucide-react';
+import { Check, Copy, Download, History, House, LoaderCircle, Pencil, Trash2, X } from 'lucide-react';
 import { DocMenu, docMenuEntryBuild, docMenuSeparatorBuild, timeTextDisplay } from '@wwf971/react-doc';
 import { MapBlockEditor } from '../../map-block/MapBlockEditor';
 import { mapBlockDataTextBuild } from '../../map-block/MapBlockData';
@@ -13,7 +13,8 @@ import { KEEP_PLACE_ACCOUNT, KEEP_PLACE_BROWSER, keepPlaceMoveLabelGet, keepPlac
 import { fileDownload } from '../../map-block/image/map-block-image-browser.js';
 import { demoDrawingGet, demoMapRead, draftFileKeyGet, draftFromNameGet, editorTemplateListGet, mapAspectGet } from './showcase-map.js';
 import { showcaseMapFactListGet } from './showcase-plan.js';
-import { MOVE_REFUSAL_ACCOUNT_READ_ONLY, MOVE_REFUSAL_MOVING, MOVE_REFUSAL_SIGNED_OUT, MOVE_REFUSAL_STORAGE_NONE, MOVE_REFUSAL_TOO_LARGE } from './ShowcaseEditorStore.js';
+import { MOVE_REFUSAL_ACCOUNT_READ_ONLY, MOVE_REFUSAL_MOVING, MOVE_REFUSAL_SIGNED_OUT, MOVE_REFUSAL_STORAGE_NONE } from './ShowcaseEditorStore.js';
+import { ShowcaseVersionButton, ShowcaseVersionDialog } from './ShowcaseVersion.jsx';
 import { t, tData } from '../../i18n/map-styles-i18n.js';
 
 // The editor of the portal Showcase (doc/map-styles-showcase.md#the-editor): a topic of its own, where
@@ -43,6 +44,9 @@ import { t, tData } from '../../i18n/map-styles-i18n.js';
 //
 // A change is the editor's until Save (or Ctrl/⌘+S): • marks a map with changes not saved, Revert
 // takes it back to the map as saved, and leaving the page with such a map is asked about first.
+// Every Save keeps the map as a version: how many there are stands after the time of the last save,
+// under the name of the map, and a press on it (or Versions… of the menu of a map) lists them, to
+// look at one and to switch to it (ShowcaseVersion.jsx, doc/map-styles-showcase.md#versions).
 // A map is taken home, as it is in the editor, as data (its json, which Open a file… reads back),
 // as a component in one file (the topic of components, with this map), or as an image.
 //
@@ -79,6 +83,8 @@ export const ShowcaseEditor = observer(function ShowcaseEditor({ page }) {
 			</div>
 			{/* the assistant of the editor (doc/map-assistant.md): beside the editor, or floating over it */}
 			<MapAssistant assistant={page.assistant} config={{ mainWidthMin: ASSISTANT_MAIN_WIDTH_MIN }} />
+			{/* the versions of the map the reader asked them of, in a dialog of the page */}
+			<ShowcaseVersionDialog page={page} />
 		</section>
 	);
 });
@@ -108,6 +114,11 @@ function useDraftMenu(page) {
 			editor.renameStart(draftId);
 		}
 		if (id === 'duplicate') editor.draftDuplicate(draftId);
+		if (id === 'version') {
+			// the versions are of the map shown: it is shown first
+			draftOpen(page, draftId);
+			editor.versionOpen(draftId);
+		}
 		if (id === 'data') draftDataDownload(editor, draftId);
 		if (id === 'delete') editor.draftDelete(draftId);
 		if (id === 'move') draftPlaceAsk(page, draftId, placeOtherOf(editor.draftGet(draftId)?.place));
@@ -124,6 +135,8 @@ function useDraftMenu(page) {
 	const moveEntryList = isMoveListed ? [
 		docMenuEntryBuild('move', keepPlaceIconGet(placeTo), keepPlaceMoveLabelGet(placeTo), { reason: moveReason, title: moveRefusal === MOVE_REFUSAL_SIGNED_OUT ? t('Sign in first: a map is kept for an account once you are signed in.') : keepPlaceMoveSaysGet(placeTo), isBusy: moveRefusal === MOVE_REFUSAL_MOVING }),
 	] : [];
+	// the versions of the map: looked at by who only reads too; a map that is not kept has none
+	const versionEntry = docMenuEntryBuild('version', History, t('Versions…'), { reason: draftOfMenu && editor.versionListOf(draftOfMenu.id).length === 0 ? t('This map is not kept yet, so it has no versions.') : '' });
 	const menuNode = menu ? (
 		<DocMenu
 			point={menu.point}
@@ -131,10 +144,12 @@ function useDraftMenu(page) {
 			itemList={isReadOnly ? [
 				// a map that is only read is still copied, where a copy can be kept
 				...(editor.isReadOnly ? [] : [docMenuEntryBuild('duplicate', Copy, t('Duplicate'))]),
+				versionEntry,
 				docMenuEntryBuild('data', Download, t('Download as data (.json)')),
 			] : [
 				docMenuEntryBuild('rename', Pencil, t('Rename')),
 				docMenuEntryBuild('duplicate', Copy, t('Duplicate')),
+				versionEntry,
 				docMenuEntryBuild('data', Download, t('Download as data (.json)')),
 				...(moveEntryList.length ? [docMenuSeparatorBuild('rule-move'), ...moveEntryList] : []),
 				docMenuSeparatorBuild('rule'),
@@ -158,7 +173,7 @@ function moveRefusalWordGet(editor, refusal) {
 	if (refusal === MOVE_REFUSAL_MOVING) return t('It is being moved');
 	if (refusal === MOVE_REFUSAL_ACCOUNT_READ_ONLY) return t('The maps of the account cannot be changed now: {reason}', { reason: editor.accountReadOnlyReason || t('it only reads') });
 	if (refusal === MOVE_REFUSAL_STORAGE_NONE) return t('This browser keeps nothing for this page: the map stays with your account.');
-	if (refusal === MOVE_REFUSAL_TOO_LARGE) return t('This map is too large to be kept in a browser.');
+	// what the storage of the page says of the move, in its own words
 	return refusal;
 }
 
@@ -223,7 +238,7 @@ const ShowcaseEditorSide = observer(function ShowcaseEditorSide({ page, isHome }
 								<DraftPlaceMark editor={editor} draft={draftOne} size={12} />
 								<span className="map-showcase-editor-row-time">{timeTextDisplay(draftOne.timeChanged, { isYearShown: false })}</span>
 							</button>
-							<button type="button" className="map-showcase-editor-row-more" aria-label={t('More of {name}', { name: editor.labelOf(draftOne) })} title={editor.isReadOnlyOf(draftOne.id) ? t('Download') : t('Rename, duplicate, download, delete')} onClick={(event) => menuOpen(draftOne, event)}>⋯</button>
+							<button type="button" className="map-showcase-editor-row-more" aria-label={t('More of {name}', { name: editor.labelOf(draftOne) })} title={editor.isReadOnlyOf(draftOne.id) ? t('Versions, download') : t('Rename, duplicate, versions, download, delete')} onClick={(event) => menuOpen(draftOne, event)}>⋯</button>
 						</li>
 					);
 				})}
@@ -238,7 +253,8 @@ const ShowcaseEditorSide = observer(function ShowcaseEditorSide({ page, isHome }
 				<p className="map-showcase-editor-problem" role="alert">
 					{editor.keepProblem.kind === 'move'
 						? t('{name} was not moved: {message}', { name: editor.draftGet(editor.keepProblem.draftId) ? editor.labelOf(editor.draftGet(editor.keepProblem.draftId)) || t('Untitled map') : t('The map'), message: moveRefusalWordGet(editor, editor.keepProblem.message) })
-						: t('Not kept: {message}', { message: editor.keepProblem.message })}
+						: editor.keepProblem.kind === 'version' ? t('The versions were not changed: {message}', { message: editor.keepProblem.message })
+							: t('Not kept: {message}', { message: editor.keepProblem.message })}
 				</p>
 			) : null}
 			<KeptNote page={page} />
@@ -427,7 +443,7 @@ const ShowcaseEditorDraftTile = observer(function ShowcaseEditorDraftTile({ page
 			title={isReadOnly ? t('Look at {name}', { name }) : t('Edit {name}', { name })}
 			onPress={() => draftOpen(page, draft.id)}
 			onContextMenu={(event) => onMenu(draft, event)}
-			more={<button type="button" className="map-showcase-editor-tile-more" aria-label={t('More of {name}', { name })} title={isReadOnly ? t('Download') : t('Rename, duplicate, download, delete')} onClick={(event) => onMenu(draft, event)}>⋯</button>}
+			more={<button type="button" className="map-showcase-editor-tile-more" aria-label={t('More of {name}', { name })} title={isReadOnly ? t('Versions, download') : t('Rename, duplicate, versions, download, delete')} onClick={(event) => onMenu(draft, event)}>⋯</button>}
 		/>
 	);
 });
@@ -499,9 +515,10 @@ const ShowcaseEditorName = observer(function ShowcaseEditorName({ editor, draftI
 		<span
 			ref={placeRef}
 			className="map-showcase-editor-name is-renaming"
-			// leaving the field for anything but its own buttons names the map
+			// leaving the field for anything but its own buttons names the map. (the pencil that opened
+			// the field leaves the page as the field comes, focused: its blur is not the field's)
 			onBlur={(event) => {
-				if (placeRef.current?.contains(event.relatedTarget)) return;
+				if (!placeRef.current?.contains(event.target) || placeRef.current.contains(event.relatedTarget)) return;
 				finish();
 			}}
 		>
@@ -550,6 +567,8 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 	const drawing = demoDrawingGet(page, '', draft.from?.map ?? '');
 	const isDirty = editorStore.isDirty;
 	const isReadOnly = editor.isReadOnlyOf(draft.id);
+	// its place did not take the map (said beside the list): Save asks again, changed or not
+	const isUnkept = editor.isUnkeptOf(draft.id);
 	const movingTo = editor.movingToOf(draft.id);
 	const isAccountPlace = draft.place === KEEP_PLACE_ACCOUNT;
 	// where the map is kept is a switch where the reader may have maps in both places (a page that
@@ -571,6 +590,8 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 						{draft.from ? t('a copy of {name}', { name: draftFromNameGet(page, draft.from) }) : page.account?.isLink ? t('made here') : t('your own')}
 						{' · '}
 						{t('saved {time}', { time: timeTextDisplay(draft.timeChanged, { isYearShown: false }) })}
+						{/* the versions of the map, after the time of the save that made the last one */}
+						<ShowcaseVersionButton editor={editor} draft={draft} />
 						{isPlaceSwitched ? null : <>{' · '}<KeepPlaceMark place={draft.place} size={12} isLabelShown /></>}
 					</span>
 				</div>
@@ -590,12 +611,12 @@ const ShowcaseEditorDraft = observer(function ShowcaseEditorDraft({ page, draft 
 						</div>
 					) : (
 						<div className="map-showcase-save">
-							<span className={`map-showcase-save-state ${isDirty ? 'is-dirty' : ''}`} role="status">
-								{isDirty ? <span className="map-showcase-dirty-dot" aria-hidden="true" /> : null}
-								{isDirty ? t('Unsaved changes') : t('Saved')}
+							<span className={`map-showcase-save-state ${isDirty || isUnkept ? 'is-dirty' : ''}`} role="status">
+								{isDirty || isUnkept ? <span className="map-showcase-dirty-dot" aria-hidden="true" /> : null}
+								{isDirty ? t('Unsaved changes') : isUnkept ? t('Not kept yet') : t('Saved')}
 							</span>
 							<button type="button" className="map-showcase-button" disabled={!isDirty} title={isDirty ? t('Back to the map as last saved') : t('No changes since the last save')} onClick={() => editor.draftRevert(draft.id)}>{t('Revert')}</button>
-							<button type="button" className="map-showcase-button is-primary" disabled={!isDirty || movingTo !== ''} title={movingTo ? t('The map is being moved: save it once it is there') : isDirty ? (isAccountPlace ? t('Keep the changes for the account (Ctrl+S)') : t('Keep the changes in this browser (Ctrl+S)')) : t('No changes since the last save')} onClick={save}>{t('Save')}</button>
+							<button type="button" className="map-showcase-button is-primary" disabled={(!isDirty && !isUnkept) || movingTo !== ''} title={movingTo ? t('The map is being moved: save it once it is there') : isDirty || isUnkept ? (isAccountPlace ? t('Keep the map for the account, as a new version (Ctrl+S)') : t('Keep the map in this browser, as a new version (Ctrl+S)')) : t('No changes since the last save')} onClick={save}>{t('Save')}</button>
 						</div>
 					)}
 					<button type="button" className="map-showcase-button" title={t('This map as a React component in one file')} onClick={() => page.demoOfKindFocus('component', { draft: draft.id })}>{t('Component…')}</button>

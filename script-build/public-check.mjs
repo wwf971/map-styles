@@ -35,12 +35,56 @@ try {
 	// browser is offered: no account to move it to, nothing to sign in to.
 	await page.locator('.map-showcase-editor-tile.is-blank .map-showcase-editor-tile-hit').click();
 	await page.locator('.map-showcase-editor-draft').waitFor();
-	const keptIdList = () => page.evaluate(() => (JSON.parse(localStorage.getItem('map-styles.showcase.draftList') || '{}').draftList ?? []).map(draft => draft.id));
+	// The maps of the browser are assets of a partition kept in its database (react-doc: the storage
+	// type browser), each with a record of kind map there; nothing of a map is in the local storage.
+	const keptIdList = () => page.evaluate(async () => {
+		const db = await new Promise((resolve, reject) => {
+			const request = indexedDB.open('react-doc-asset-storage-browser');
+			request.onsuccess = () => resolve(request.result);
+			request.onerror = () => reject(request.error);
+		});
+		const idList = [];
+		for (const name of db.objectStoreNames) {
+			const rowList = await new Promise((resolve, reject) => {
+				const request = db.transaction(name).objectStore(name).getAll(IDBKeyRange.bound('r/', 'r/\uffff'));
+				request.onsuccess = () => resolve(request.result);
+				request.onerror = () => reject(request.error);
+			});
+			idList.push(...rowList.filter(row => row.kind === 'map').map(row => row.key));
+		}
+		db.close();
+		return idList.sort();
+	});
+	await page.waitForFunction(() => document.querySelector('.map-showcase-version-count')?.textContent.trim() === '1');
 	const idList = await keptIdList();
 	assert.equal(idList.length, 1);
+	assert.equal(await page.evaluate(() => localStorage.getItem('map-styles.showcase.draftList')), null);
+	// Every Save keeps a version: the map renamed and saved has two, an earlier one is looked at and
+	// switched to, and the history is there again after a reload.
+	const versionCount = page.locator('.map-showcase-editor-head .map-showcase-version-count');
+	await page.locator('.map-showcase-editor-name .map-showcase-icon-button').click();
+	await page.locator('.map-showcase-editor-name-field').fill('Saved once');
+	await page.keyboard.press('Enter');
+	await page.locator('.map-showcase-editor-head').getByRole('button', { name: 'Save', exact: true }).click();
+	await page.waitForFunction(() => document.querySelector('.map-showcase-version-count')?.textContent.trim() === '2');
+	await page.locator('.map-showcase-version-button').click();
+	const versionRow = number => page.locator('.map-showcase-version .folder-body-row').filter({ has: page.locator('.map-showcase-version-number', { hasText: new RegExp('^' + number + '$') }) });
+	await versionRow(1).click();
+	assert.equal(await page.locator('.map-showcase-version-mark').innerText(), 'Earlier version');
+	await page.locator('.map-showcase-version-fit .map-block-map').waitFor();
+	await page.locator('.map-showcase-version').getByRole('button', { name: 'Switch to this version' }).click();
+	await page.locator('.map-showcase-version-said', { hasText: 'Version 1 is in the editor now.' }).waitFor();
+	assert.match(await versionRow(1).innerText(), /current/);
+	assert.equal(await page.locator('.map-showcase-version .map-showcase-version-number').count(), 2);
+	await page.keyboard.press('Escape');
+	assert.equal((await versionCount.innerText()).trim(), '1 / 2');
+	assert.equal(await page.locator('.map-showcase-editor-head-name').innerText(), 'New map');
 	await page.reload({ waitUntil: 'domcontentloaded' });
 	await page.locator('.map-showcase-editor-row:not(.is-home)').first().waitFor();
 	assert.deepEqual(await keptIdList(), idList);
+	await page.locator('.map-showcase-editor-row:not(.is-home)').first().click();
+	await page.waitForFunction(() => document.querySelector('.map-showcase-version-count')?.textContent.trim() === '1 / 2');
+	await page.locator('.map-showcase-editor-row.is-home').click();
 	assert.equal(await page.locator('.map-showcase-editor-row .map-styles-keep-mark[data-place="browser"]').count(), 1);
 	assert.equal(await page.locator('.map-styles-keep-mark[data-place="account"], .map-styles-keep-switch').count(), 0);
 	await page.locator('.map-showcase-editor-row-more').first().click();
@@ -82,7 +126,7 @@ try {
 	await docItem('site').click();
 	await page.getByText(/stay in this browser/).first().waitFor();
 	assert.deepEqual(unexpected, []);
-	console.log('Public editor opened without sign-in. A map and a conversation were kept in the browser and read back. Only the direct Claude request left the site, with the visitor key.');
+	console.log('Public editor opened without sign-in. A map and a conversation were kept in the browser and read back, the map with its versions: saved twice, switched to the first, the history there after a reload. Only the direct Claude request left the site, with the visitor key. The documents of the package open from the bar.');
 } finally {
 	await browser.close();
 }

@@ -1,0 +1,4 @@
+storagePoint: browser
+storageType: browser
+owner: { ref: frontend:w65ikqwco79, typeId: map-block.map-set }
+partition: browser
