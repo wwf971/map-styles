@@ -79,29 +79,53 @@ A map holds the plainest description of its objects, what each is and where it l
 
 ## The documents
 
+The documents are arranged, and named, as the side panel has them (`.doc-page/side-panel.yaml`): what the package is made of, each part with its demonstration first and its design under it, then what is taken of a map, then the published site. They stay where they are, the design documents in `doc/` and each demonstration beside its components, and the published pages show them from there ([The documents of the pages](map-styles-product.md#the-documents-of-the-pages)).
+
+### Block maps
+
 | document | about |
 | --- | --- |
 | [Block maps](../comp-mdx/map-block/comp-map-block.md) | the demonstration, and how a document places a map |
-| [map-block.md](map-block.md) | the design of block maps: store, render, editor, the frontend object and its modes |
-| [map-block-data.md](map-block-data.md) | the format of a map: grid, coordinates, shapes, groups, text; the first version and its conversion |
-| [map-block-select.md](map-block-select.md) | the selection model: direct and group selection, clicks, modifier keys, range selection, the selection a parent approves |
-| [map-block-edit.md](map-block-edit.md) | the editor: tools, gestures, polygons, density, undo, saving |
-| [map-block-style.md](map-block-style.md) | styles and notes: looks with a meaning, words and marks at points, the legend, labels sized and placed, lengths in cells |
-| [map-block-line.md](map-block-line.md) | lines and drawings: a line through key points of the grid, a drawing given by whoever shows the map, lines drawn side by side, the railways of Tokyo |
-| [map-block-tree.md](map-block-tree.md) | the tree and transforms: groups in groups, hidden items, array, mirror and rotate, counters in labels, what a map draws of them, the tree in the editor |
-| [map-block-single.md](map-block-single.md) | a map as one file: a React component downloaded, how the file is put together in the page |
-| [map-block-image.md](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
-| [map-block-atlas.md](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
-| [map-styles-showcase.md](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
-| [map-assistant.md](map-assistant.md) | the assistant of the editor: a language model working in the editor through the editor's apis, what it asks first, its panel, its conversations kept and taken up again, where the model is asked |
-| [map-styles-keep.md](map-styles-keep.md) | where a map and a conversation are kept: this browser or the account, the mark of each, and moving one to the other |
-| [map-styles-product.md](map-styles-product.md) | the package as a product of a remote backend: people sign in, their maps and conversations are kept for their account, and a link of an account lets anyone use the app as it, reading only or reading and changing |
-| [Climbing log](../comp-mdx/climb-log/comp-climb-log.md) | the demonstration: the hundred famous mountains of Japan, with a record of climbs |
-| [icon-map.md](icon-map.md) | the design of icon maps: the set, its icons, the looks, the views and their layout, the mode |
-| [climb-log.md](climb-log.md) | the climbing log: the record, what it gives the icon map, the mode; the hundred famous mountains, their data, order, icons and map |
-| [map-styles-language.md](map-styles-language.md) | English and Japanese: what is translated, how, and why block maps know no language |
+| [Design](map-block.md) | the design of block maps: store, render, editor, the frontend object and its modes |
+| [The format](map-block-data.md) | the format of a map: grid, coordinates, shapes, groups, text; the first version and its conversion |
+| [Selection](map-block-select.md) | the selection model: direct and group selection, clicks, modifier keys, range selection, the selection a parent approves |
+| [The editor](map-block-edit.md) | the editor: tools, gestures, polygons, density, undo, saving |
+| [Styles and notes](map-block-style.md) | styles and notes: looks with a meaning, words and marks at points, the legend, labels sized and placed, lengths in cells |
+| [Lines and drawings](map-block-line.md) | lines and drawings: a line through key points of the grid, a drawing given by whoever shows the map, lines drawn side by side, the railways of Tokyo |
+| [The tree and transforms](map-block-tree.md) | the tree and transforms: groups in groups, hidden items, array, mirror and rotate, counters in labels, what a map draws of them, the tree in the editor |
+
+### Taking a map home
+
+| document | about |
+| --- | --- |
+| [The maps of the package](map-block-atlas.md) | the maps the package holds, what each is a map of, variants, the script that writes them |
+| [A map as one file](map-block-single.md) | a map as one file: a React component downloaded, how the file is put together in the page |
+| [A map as an image](map-block-image.md) | a map as an image: a vector image (SVG) or a pixel image (PNG) built from its data, downloaded |
+
+### Japanese areas
+
+| document | about |
+| --- | --- |
 | [Japanese areas](../comp-mdx/shikuchoson/comp-shikuchoson.md) | the demonstration of the selector |
-| [shikuchoson.md](shikuchoson.md) | the design of the selector: its stores and their wiring, the prefecture map, the filters, the data |
+| [Design](shikuchoson.md) | the design of the selector: its stores and their wiring, the prefecture map, the filters, the data |
+
+### Icon maps and the climbing log
+
+| document | about |
+| --- | --- |
+| [Climbing log](../comp-mdx/climb-log/comp-climb-log.md) | the demonstration: the hundred famous mountains of Japan, with a record of climbs |
+| [Icon maps](icon-map.md) | the design of icon maps: the set, its icons, the looks, the views and their layout, the mode |
+| [The log](climb-log.md) | the climbing log: the record, what it gives the icon map, the mode; the hundred famous mountains, their data, order, icons and map |
+
+### The site
+
+| document | about |
+| --- | --- |
+| [The portal Showcase](map-styles-showcase.md) | the portal Showcase: the home page, its topics, the ring of demonstrations, its plan as data |
+| [The assistant of the editor](map-assistant.md) | the assistant of the editor: a language model working in the editor through the editor's apis, what it asks first, its panel, its conversations kept and taken up again, where the model is asked |
+| [Browser or account](map-styles-keep.md) | where a map and a conversation are kept: this browser or the account, the mark of each, and moving one to the other |
+| [As a product](map-styles-product.md) | the package as a product of a remote backend: people sign in, their maps and conversations are kept for their account, and a link of an account lets anyone use the app as it, reading only or reading and changing; the documents the published pages show |
+| [Languages](map-styles-language.md) | English and Japanese: what is translated, how, and why block maps know no language |
 
 ## The package
 

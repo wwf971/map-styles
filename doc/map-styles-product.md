@@ -29,6 +29,7 @@ the page of the product (script-page/product-page.mjs writes it)
 │                                kept at that point                                         │
 │ .doc-page/service.yaml         the service subsystem, requiring the template conversation │──► the assistant: asked through it
 │ the object Account             the auth provider (the user pool of the backend)           │──► the bar: who is signed in, Share
+│ doc/, comp-mdx/*/comp-*.md     the documents of the package, and its side panel           │──► Documents, in the bar
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -79,7 +80,7 @@ On a page that has accounts the bar of the portal shows the account of the reade
 
 Open **Editor → Assistant → Key → Paste a key** to use your own Claude API key. The assistant sends the prompt, attachments and map data directly to Anthropic. Maps and conversations are stored in this browser. Export maps before clearing site data or changing devices. Drawing and exporting work without a key.
 
-The public build uses `script-page/product-page.mjs --public` to copy the example maps to a fresh page. It declares no account, service or remote storage point. The static editor therefore uses the direct Claude harness. Its CloudFront policy restricts network connections to the site and the Claude API.
+The public build uses `script-page/product-page.mjs --public` to copy the example maps and the documents of the package to a fresh page. It declares no account, service or remote storage point. The static editor therefore uses the direct Claude harness. Its CloudFront policy restricts network connections to the site and the Claude API.
 
 The separate CloudFormation stack `map-styles-public` owns the private origin, distribution, exact-host certificate and DNS aliases. The account product keeps its own deployment and certificate. Use the aws_oa Python environment and run from the package root. Provision once and again when the stack template changes.
 
@@ -95,6 +96,21 @@ sh script-build/public-build.sh "$out"
 python3 script-build/public-deploy.py --publish "$out"
 node script-build/public-check.mjs
 ```
+
+## The documents of the pages
+
+**Documents** in the bar of the portal opens the documents of the package: the same ones, arranged the same, on GitHub Pages, on the public site and in the product. A document is written once, in the package, where it is (`doc/`, and each demonstration beside its components).
+
+| the page | where its documents come from |
+| --- | --- |
+| GitHub Pages | the package built alone: its own doc page (`.doc-page/entry.yaml`, `side-panel.yaml`) |
+| the public site, the product | a page the script makes (`script-page/product-page.mjs`): the documents copied to the places they have in the package, and its side panel written from the side panel of the package |
+
+The script copies what git would commit of `doc/` and of the demonstrations (`comp-mdx/*/comp-*.md`), as it copies the objects, so every path of the side panel (`~map-styles/doc/…`) and every link between two documents holds as it is written. An item whose document is not among them is left out with what is under it (the playground, which git ignores), and the script says which. After the documents of the package stands what is of the site alone: *About this site* (`site.md`: where things are kept, how the assistant is asked), and in the product *Account* (who is signed in). The documents open on the overview (`doc/README.md`).
+
+**The product keeps its documents beside its portal** by `portal.isDocShown: true` of `product.yaml`. A product shows one portal and hides the rest of its page, its documents included, unless its spec says so (`@aws_oa/_doc_page_deploy/doc_page_deploy_impl.md`); with the key, the address still opens the portal, no switcher is drawn, and the documents have the way back to the app in the place of their title. The static pages hide nothing.
+
+Adding a document to a published page is therefore adding it to the package: the file in `doc/`, its item in `.doc-page/side-panel.yaml`, its line in [the overview](README.md#the-documents).
 
 ## Making and upgrading it
 
@@ -113,7 +129,9 @@ What the deployment must hold first, each by its own script of the backend: the 
 ```text
 product.yaml, product.0.yaml, page-id.yaml     the product; what is of one deployment; ids kept across runs
 script-page/product-page.mjs                   the page of the product: the objects of the package with their ids,
-                                               the storage point, the partition real bound to it, the service, the account
+                                               the storage point, the partition real bound to it, the service, the account,
+                                               the documents of the package and their side panel
+.doc-page/side-panel.yaml                      how the documents are arranged, in every page that shows them
 comp-mdx/map-styles-app.js                     the key of the app
 comp-mdx/portal/showcase/
 ├── showcase-account.js                        the account the reader acts as, and what they may do

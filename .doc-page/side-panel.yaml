@@ -1,4 +1,13 @@
-# The side panel of the package's doc page: the demonstrations first, the design documents below.
+# The side panel of the package's doc page. The root is the overview (doc/README.md); below it, what
+# the package is made of, each with its demonstration first and its design documents under it, then
+# what is taken of a map, then the published site. The documents stay where they are (doc/, and the
+# demonstrations beside the components): this file only arranges them, and names them shortly where
+# the item above already says what they are about. Every item has an id, so its address
+# (?doc=/__doc-item/{id}) stays when the items are arranged again.
+#
+# The pages made of the package (script-page/product-page.mjs: the public site and the product) show
+# this side panel too, with the documents git would commit: an item whose document is not among them
+# (the playground) is left out there.
 sidePanelById:
   main:
     tree:
@@ -12,33 +21,79 @@ sidePanelById:
             doc: ~map-styles/comp-mdx/map-block/comp-map-block.md
             defaultOpen: true
             children:
-              - doc: ~map-styles/doc/map-block.md
-              - doc: ~map-styles/doc/map-block-data.md
-              - doc: ~map-styles/doc/map-block-select.md
-              - doc: ~map-styles/doc/map-block-edit.md
-              - doc: ~map-styles/doc/map-block-style.md
-              - doc: ~map-styles/doc/map-block-line.md
-              - doc: ~map-styles/doc/map-block-tree.md
-              - doc: ~map-styles/doc/map-block-single.md
-              - doc: ~map-styles/doc/map-block-atlas.md
+              - id: map-block-design
+                doc: ~map-styles/doc/map-block.md
+                text: Design
+              - id: map-block-data
+                doc: ~map-styles/doc/map-block-data.md
+                text: The format
+              - id: map-block-select
+                doc: ~map-styles/doc/map-block-select.md
+                text: Selection
+              - id: map-block-edit
+                doc: ~map-styles/doc/map-block-edit.md
+                text: The editor
+              - id: map-block-style
+                doc: ~map-styles/doc/map-block-style.md
+                text: Styles and notes
+              - id: map-block-line
+                doc: ~map-styles/doc/map-block-line.md
+                text: Lines and drawings
+              - id: map-block-tree
+                doc: ~map-styles/doc/map-block-tree.md
+                text: The tree and transforms
+          # what is taken of a map, without the package: the maps themselves, a map as a component
+          # in one file, a map as an image
+          - id: map-take
+            text: Taking a map home
+            defaultOpen: true
+            children:
+              - id: map-block-atlas
+                doc: ~map-styles/doc/map-block-atlas.md
+                text: The maps of the package
+              - id: map-block-single
+                doc: ~map-styles/doc/map-block-single.md
+                text: A map as one file
+              - id: map-block-image
+                doc: ~map-styles/doc/map-block-image.md
+                text: A map as an image
           - id: shikuchoson
             text: Japanese areas
             doc: ~map-styles/comp-mdx/shikuchoson/comp-shikuchoson.md
             defaultOpen: true
             children:
-              - doc: ~map-styles/doc/shikuchoson.md
+              - id: shikuchoson-design
+                doc: ~map-styles/doc/shikuchoson.md
+                text: Design
           - id: climb-log
             text: Climbing log
             doc: ~map-styles/comp-mdx/climb-log/comp-climb-log.md
             defaultOpen: true
             children:
-              - doc: ~map-styles/doc/icon-map.md
-              - doc: ~map-styles/doc/climb-log.md
-          - doc: ~map-styles/doc/map-styles-showcase.md
-          - doc: ~map-styles/doc/map-assistant.md
-          - doc: ~map-styles/doc/map-styles-keep.md
-          - doc: ~map-styles/doc/map-styles-product.md
-          - doc: ~map-styles/doc/map-styles-language.md
+              - id: icon-map
+                doc: ~map-styles/doc/icon-map.md
+                text: Icon maps
+              - id: climb-log-design
+                doc: ~map-styles/doc/climb-log.md
+                text: The log
+          # the published site: its home page, the assistant of its editor, where a reader's things
+          # are kept, the product with accounts, its languages
+          - id: map-site
+            text: The site
+            defaultOpen: true
+            children:
+              - id: map-styles-showcase
+                doc: ~map-styles/doc/map-styles-showcase.md
+              - id: map-assistant
+                doc: ~map-styles/doc/map-assistant.md
+              - id: map-styles-keep
+                doc: ~map-styles/doc/map-styles-keep.md
+                text: Browser or account
+              - id: map-styles-product
+                doc: ~map-styles/doc/map-styles-product.md
+                text: As a product
+              - id: map-styles-language
+                doc: ~map-styles/doc/map-styles-language.md
           # the playground: a document git ignores, made from .doc-page/playground/map-block.md; its
           # item stays while the document does not exist, and opens a page offering to create it
           - id: map-block-playground

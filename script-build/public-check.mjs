@@ -70,6 +70,17 @@ try {
 	await page.locator('.ai-conversation-row').first().waitFor();
 	assert.match(await page.locator('.ai-conversation-row').first().innerText(), /Show my maps/);
 	assert.doesNotMatch(await page.locator('body').innerText(), /Sign in|shared key|Your account/i);
+	// The documents of the package are behind the bar of the portal: its overview first, the design
+	// documents in the side panel as the package arranges them, then what is of this site.
+	await page.goto(origin, { waitUntil: 'domcontentloaded' });
+	await exact('Documents').click();
+	// (the item of the side panel: the overview links to the same documents in its text)
+	const docItem = id => page.locator(`a[href*="${encodeURIComponent('/__doc-item/' + id)}"]`).first();
+	await docItem('map-block-data').waitFor();
+	assert.ok(await page.locator('a[href*="__doc-item"]').count() >= 20);
+	await page.locator('.map-block-object-view').first().waitFor();
+	await docItem('site').click();
+	await page.getByText(/stay in this browser/).first().waitFor();
 	assert.deepEqual(unexpected, []);
 	console.log('Public editor opened without sign-in. A map and a conversation were kept in the browser and read back. Only the direct Claude request left the site, with the visitor key.');
 } finally {

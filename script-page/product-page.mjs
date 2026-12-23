@@ -49,7 +49,6 @@ import path from 'node:path';
 import { DIR_PACKAGE, argMapRead, pageApiOpen, pageIdRead, pageIdWrite, reactDocDirGet, reactDocLoad } from './page-script-util.mjs';
 
 const ALIAS = 'map-styles';
-const TITLE = 'Map styles';
 // the key of the app: what the conversations of the page are filed under at the conversation service
 // (comp-mdx/assistant/MapAssistantStore.js: MAP_ASSISTANT_APP), and the space of the storage point
 const APP_KEY = 'map-styles';
@@ -68,6 +67,18 @@ const PARTITION_OWN = 'real';
 // the partition whose items are files of the page: what everybody sees alike
 const PARTITION_SHARED = 'example';
 const OBJECT_DIR = '.doc-page/object-frontend';
+// the documents of the package: its root document and its design documents, with the pictures they
+// show (the whole folder), and the demonstrations beside the components (the documents alone)
+const DOC_DIR = 'doc';
+const COMP_DIR = 'comp-mdx';
+const COMP_DOC_PATTERN = /\/comp-[^/]+\.mdx?$/;
+const DOC_ROOT = `${DOC_DIR}/README.md`;
+// the side panel of the package's own doc page, which arranges them, and the one of the page made
+const SIDE_PANEL_FILE = '.doc-page/side-panel.yaml';
+const SIDE_PANEL_ID = 'main';
+// what is of the site, not of the package: its documents, at the root of the page
+const SITE_DOC = 'site.md';
+const SITE_DOC_ACCOUNT = 'account.md';
 // the ids of the objects of the page, in ../page-id.yaml
 const PAGE_ID_KEY = 'productPage';
 // the packages the page needs that react-doc's package/ folder does not hold, by the name of their
@@ -146,6 +157,64 @@ function objectCopy(yaml, fileList, folder, dirOut) {
 	return { id: String(meta.id), typeId: String(head.type), name: String(head.name), folder, fileCount: copiedList.length };
 }
 
+// the documents of the package copied to the same places in the page, so that every path of the side
+// panel of the package (~map-styles/doc/…) and every link between them holds as it is: the files of
+// doc/ and the demonstrations of comp-mdx/, each only when git would commit it
+function documentCopy(dirOut) {
+	const fileList = [...packageFileListRead(DOC_DIR), ...packageFileListRead(COMP_DIR).filter((file) => COMP_DOC_PATTERN.test(file))];
+	for (const file of fileList) {
+		fs.mkdirSync(path.dirname(path.join(dirOut, file)), { recursive: true });
+		fs.copyFileSync(path.join(DIR_PACKAGE, file), path.join(dirOut, file));
+	}
+	return fileList;
+}
+
+// the side panel of the page: the one of the package, with the items whose document was not copied
+// left out (a document git ignores: the playground), and what is of the site after them. the items
+// of the site join the items under the root of the package's side panel, so the root stays alone
+// and its items are shown at the top
+function sidePanelWrite(yaml, dirOut, docFileList, siteItemList) {
+	const file = path.join(DIR_PACKAGE, SIDE_PANEL_FILE);
+	const tree = yaml.parse(fs.readFileSync(file, 'utf-8'))?.sidePanelById?.[SIDE_PANEL_ID]?.tree;
+	if (!Array.isArray(tree)) throw new Error(`${file}: no side panel ${SIDE_PANEL_ID} with a tree, to arrange the documents of the package by`);
+	const docFileSet = new Set(docFileList);
+	const leftOutList = [];
+	let docCount = 0;
+	// an item, or null when it is left out: its document is not in the page, or it is a folder of
+	// its own (no document) that kept none of its items
+	const itemKeep = (item) => {
+		if (!item || typeof item !== 'object') return item;
+		if (typeof item.doc === 'string') {
+			if (!item.doc.startsWith(`~${ALIAS}/`) || !docFileSet.has(item.doc.slice(ALIAS.length + 2))) {
+				leftOutList.push(item.doc);
+				return null;
+			}
+			docCount += 1;
+		}
+		if (!Array.isArray(item.children)) return item;
+		const children = item.children.map(itemKeep).filter(Boolean);
+		if (children.length === 0 && typeof item.doc !== 'string') return null;
+		return { ...item, children };
+	};
+	const treeKept = tree.map(itemKeep).filter(Boolean);
+	if (docCount === 0) throw new Error(`${file}: none of its documents is among the files git would commit of ${DOC_DIR}/ and ${COMP_DIR}/ (they are named ~${ALIAS}/…)`);
+	const isOneRoot = treeKept.length === 1 && Array.isArray(treeKept[0].children);
+	const treeWhole = isOneRoot ? [{ ...treeKept[0], children: [...treeKept[0].children, ...siteItemList] }] : [...treeKept, ...siteItemList];
+	fs.writeFileSync(path.join(dirOut, SIDE_PANEL_FILE), [
+		`# The side panel of the page: the side panel of the package ${PACKAGE_NAME} (its ${SIDE_PANEL_FILE}), which arranges`,
+		'# its documents, then what is of this site. Written by script-page/product-page.mjs of the package.',
+		yaml.stringify({ sidePanelById: { [SIDE_PANEL_ID]: { tree: treeWhole } } }),
+	].join('\n'));
+	return { docCount, leftOutList };
+}
+
+// the items of the site, after a line of their own
+const siteItemListGet = (isAccount) => [
+	{ separator: 'This site' },
+	{ id: 'site', doc: `~${ALIAS}/${SITE_DOC}`, text: 'About this site' },
+	...(isAccount ? [{ id: 'site-account', doc: `~${ALIAS}/${SITE_DOC_ACCOUNT}`, text: 'Account' }] : []),
+];
+
 // the partitions a type of the package declares itself (type.yaml: partitionList), by their ids
 function typePartitionIdListRead(yaml, typeId) {
 	const typeList = yaml.parse(fs.readFileSync(path.join(DIR_PACKAGE, 'type.yaml'), 'utf-8'))?.typeList ?? [];
@@ -182,18 +251,21 @@ async function main() {
 			throw new Error('Expected the public example maps without an account');
 		}
 		fs.writeFileSync(path.join(dirMeta, 'entry.yaml'), yaml.stringify({
-			docEntry: { title: packageSay.title, homeDoc: '~map-styles/README.md' },
+			docEntry: { title: packageSay.title, homeDoc: `~${ALIAS}/${DOC_ROOT}` },
 			packageList: [PACKAGE_NAME, ...packageSay.dependNameList].map(name => ({ name })),
 			source: [{ action: 'addFolder', alias: ALIAS, path: '..', collect: 'recursive' }],
-			sidePanelById: { main: { tree: [{ doc: '~map-styles/README.md', text: TITLE }] } },
+			sidePanelById: { [SIDE_PANEL_ID]: { file: './side-panel.yaml' } },
 			config: { PortalDefault: 'frontend:' + OBJECT_MAPS_ID + '/' + PORTAL_NAME },
 		}));
-		fs.writeFileSync(path.join(dirOut, 'README.md'), [
-			'# Map Styles',
+		const documentSay = sidePanelWrite(yaml, dirOut, documentCopy(dirOut), siteItemListGet(false));
+		fs.writeFileSync(path.join(dirOut, SITE_DOC), [
+			'# About this site',
+			'',
 			'Create and export maps without signing in. Your maps and chats stay in this browser.',
 			'The optional assistant sends your prompts, attachments and map data directly to Anthropic using your own Claude API key. Usage is billed to that key.',
 			'',
 		].join('\n'));
+		process.stdout.write(`made ${dirOut}: ${objects.map((one) => `${one.name} frontend:${one.id}`).join(', ')}; ${documentSay.docCount} documents of the package in the side panel${documentSay.leftOutList.length ? ` (left out: ${documentSay.leftOutList.join(', ')})` : ''}\n`);
 		return;
 	}
 	if (typeof argMap['aws-oa'] !== 'string') throw new Error('give --aws-oa DIR: the repository of the backends whose addresses the page names');
@@ -211,7 +283,8 @@ async function main() {
 		'docEntry:',
 		`  title: ${JSON.stringify(packageSay.title)}`,
 		...(packageSay.titleShort ? [`  titleShort: ${JSON.stringify(packageSay.titleShort)}`] : []),
-		`  homeDoc: ~${ALIAS}/README.md`,
+		// the documents open on the root document of the package, once the page holds it
+		`  homeDoc: ~${ALIAS}/${isWhole ? DOC_ROOT : SITE_DOC}`,
 		'# map-styles: the objects of the maps and the portal Showcase; remote-service: the type of the service',
 		'# backend the page names (service.yaml); aws-utils: the auth kind cognito and the storage type remote;',
 		'# the others: what map-styles itself needs (packageDependList of its doc-package.yaml)',
@@ -222,13 +295,16 @@ async function main() {
 		`    alias: ${ALIAS}`,
 		'    path: ..',
 		'    collect: recursive',
+		'# the documents of the package as its own side panel arranges them, then what is of this site',
 		'sidePanelById:',
-		'  main:',
-		'    tree:',
-		`      - doc: ~${ALIAS}/README.md`,
-		`        text: ${TITLE}`,
-		`      - doc: ~${ALIAS}/account.md`,
-		'        text: Account',
+		`  ${SIDE_PANEL_ID}:`,
+		...(isWhole ? ['    file: ./side-panel.yaml'] : [
+			'    tree:',
+			`      - doc: ~${ALIAS}/${SITE_DOC}`,
+			'        text: About this site',
+			`      - doc: ~${ALIAS}/${SITE_DOC_ACCOUNT}`,
+			'        text: Account',
+		]),
 		...(isWhole ? [
 			'# the address of the site opens the portal Showcase of the object Block map examples; a link to a',
 			'# document still opens the document',
@@ -300,11 +376,12 @@ async function main() {
 	fs.writeFileSync(path.join(dirOwn, 'partition.yaml'), [
 		`storagePoint: ${POINT_ID}`, `storageType: ${STORAGE_TYPE}`, `owner: { ref: frontend:${maps.id}, typeId: ${maps.typeId} }`, `partition: ${PARTITION_OWN}`, '',
 	].join('\n'));
+	const documentSay = sidePanelWrite(yaml, dirOut, documentCopy(dirOut), siteItemListGet(true));
 	entryWrite(true);
 	if (pageIdWrite(yaml, PAGE_ID_KEY, { accountObjectId: idAccount })) process.stdout.write(`the id of the object Account recorded in page-id.yaml (${PAGE_ID_KEY})\n`);
 
-	fs.writeFileSync(path.join(dirOut, 'README.md'), [
-		`# ${TITLE}`,
+	fs.writeFileSync(path.join(dirOut, SITE_DOC), [
+		'# About this site',
 		'',
 		'Maps drawn in styles of their own: look at the maps of the demonstration, select in them, take one home as a single file, and draw your own in the editor.',
 		'',
@@ -316,7 +393,7 @@ async function main() {
 		block(idAccount, 'session'),
 		'',
 	].join('\n'));
-	fs.writeFileSync(path.join(dirOut, 'account.md'), [
+	fs.writeFileSync(path.join(dirOut, SITE_DOC_ACCOUNT), [
 		'# Account',
 		'',
 		'Who is signed in, the password, the authenticator app. Your maps and the conversations of the assistant are kept for the account signed in, and for nobody else.',

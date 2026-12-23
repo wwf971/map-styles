@@ -43,6 +43,10 @@ deployment:
 portal:
   name: showcase
   object: w65ikqwco79
+  # the documents of the page (the documents of the package, as script-page/product-page.mjs puts them
+  # there) stay beside the portal: Documents in its bar opens them, and they lead back to it. the
+  # address still opens the portal
+  isDocShown: true
 
 product:
   name: Map styles
