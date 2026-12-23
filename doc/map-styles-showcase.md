@@ -161,7 +161,7 @@ A topic of kind `editor` is no ring: it is the editor of block maps ([the editor
 | place | the maps are the assets of |
 | --- | --- |
 | `browser` | the partition `browser` (*This browser*), kept by react-doc's storage point of that name in the IndexedDB of the browser the page is open in: for whoever uses that browser, nowhere else |
-| `account` | the partition `real` (*My maps*), where the page keeps that partition at a storage point it reaches itself ([the product](map-styles-product.md): the storage service of the backend, a space of the account): kept for the account, there again on every device it signs in on |
+| `account` | the partition `real` (*My maps*), where the page keeps that partition at a storage point it reaches itself ([the product](map-styles-product.md): the souko backend service, the room of the app of the account): kept for the account, there again on every device it signs in on |
 
 **Which places there are is the page's and the session's, never typed by the reader.** The store asks the object providing the portal how each of the two partitions is kept, and the auth layer who is acted as.
 

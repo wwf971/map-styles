@@ -1,7 +1,7 @@
 # The product Map styles of a remote backend of react-doc: what it is, said by the package. The portal
 # Showcase of the package (doc/map-styles-showcase.md), served to people who sign in, with what is theirs
-# kept for their account: their own maps at the storage service, the conversations of the assistant of
-# the editor at the conversation service.
+# kept for their account: their own maps at the souko backend service (souko.yaml says what the app
+# keeps there), the conversations of the assistant of the editor at the conversation service.
 # Made by product_make.py of the deployment service (@aws_oa/_doc_page_deploy/product_make.py), handed this
 # file: python3 product_make.py push|make|upgrade|remove|prune --spec {this file}
 # (launch-dev product map-styles <command>). What is of one deployment (the operator account) is beside

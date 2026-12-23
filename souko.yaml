@@ -1,0 +1,60 @@
+# What the app map-styles keeps at the souko backend service of a remote backend of react-doc
+# (@aws_oa/_doc_page_souko/souko_contract.md#the-manifest-of-an-app): its types, and what the room of an
+# account holds. Registered by whoever runs the backend: launch-dev souko map-styles register
+# (python3 app_register.py --spec {this file}). A type version is never changed once registered: a change
+# is a new version below the last one.
+#
+# What is kept there are the maps a person keeps for their account (doc/map-styles-keep.md): the
+# partition real of the object that provides the portal Showcase, each map one entry, each version of a
+# map one version of that entry (doc/map-styles-showcase.md#versions). The page reaches it through a
+# storage point of the type souko.remote (script-page/product-page.mjs), so nothing of the package names
+# souko in its code.
+souko: 1
+app: map-styles
+label: Map styles
+
+typeList:
+  # a map: the data of one block map (MapBlockData, comp-mdx/map-block/MapBlockData.ts), as json text
+  - name: map
+    label: Map
+    versionList:
+      - version: 1
+        model: document
+        content: { form: text, contentType: application/json }
+        history: { saveMode: inPlace }
+        note: MapBlockData, formatVersion 2
+  # a drawing: how the things of a map are drawn (rules by class and id)
+  - name: drawing
+    label: Drawing
+    versionList:
+      - { version: 1, model: document, content: { form: text, contentType: application/json }, history: { saveMode: inPlace } }
+  # a partition of an object of the react-doc type map-block.map-set: an asset of a kind a member of
+  # the part of that name
+  - name: map-set
+    label: Maps of one map set
+    versionList:
+      - version: 1
+        model: composite
+        track: tree
+        partList:
+          - { name: map, label: Map, typeList: [map-styles.map], count: many }
+          - { name: drawing, label: Drawing, typeList: [map-styles.drawing], count: many }
+          - { name: other, label: Other, typeList: ["*"], count: many }
+        note: the kinds of map-block.map-set in type.yaml
+
+# the room of an account: the partitions of its map sets, and (not used yet) the conversations of the
+# assistant of the editor
+room:
+  partList:
+    - { name: partition, label: My maps, typeList: [map-styles.map-set], count: many }
+    # a page made of the template Map styles space keeps its maps in a folder of its own here (the space
+    # the vault gives the storage point of an instance)
+    - { name: space, label: Spaces, typeList: [souko.folder], count: many }
+    - { name: conversation, label: Conversations, typeList: [souko.chat], count: many }
+
+# read by the storage type souko.remote of react-doc (@react-doc/package/souko/doc/README.md): which
+# composite a partition of an object of a type is. an asset of a kind lies in the part of that name
+client:
+  asset:
+    partitionList:
+      - { ownerType: map-block.map-set, type: map-styles.map-set }

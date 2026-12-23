@@ -20,8 +20,8 @@ import { KEEP_PLACE_ACCOUNT, KEEP_PLACE_BROWSER } from '../../keep/map-styles-ke
 //             of it is sent anywhere. The only place of a page without accounts, and of whoever
 //             is not signed in
 //   account   the partition `real` ("My maps"), where the page keeps that partition at a storage
-//             point it reaches as the person signed in (the product: the storage service of the
-//             backend, a space of the account). There again on every device the account signs in
+//             point it reaches as the person signed in (the product: the souko backend service
+//             of the backend, the room of the app of the account). There again on every device the account signs in
 //             on, and what another page of the account changes is taken in here
 // Which places there are is the page's and the session's, never typed by the reader:
 //   a page without the storage point of accounts   browser

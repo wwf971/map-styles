@@ -11,7 +11,7 @@ The [public editor](https://map-styles.public.mesospharo.link/) has no accounts:
 | --- | --- | --- |
 | where | Public site (`script-build/public-build.sh`) and GitHub Pages (`script-build/pages-deploy.sh`) | a remote backend of react-doc (`product.yaml`, `launch-dev product map-styles …`) |
 | who | anybody, nobody signs in | anybody (`audience: public` of `product.yaml`); people who sign in, in the page or at its way in; whoever holds a link of an account |
-| the reader's maps | in the browser | in the browser for a visitor; **for the account** of a person signed in, at the storage service, beside those of the browser |
+| the reader's maps | in the browser | in the browser for a visitor; **for the account** of a person signed in, at the souko backend service, beside those of the browser |
 | the conversations of the assistant | in the browser | in the browser for a visitor; **for the account** of a person signed in, at the conversation service, beside those of the browser |
 | the model of the assistant | asked from the page, with a key of the reader's own | for a conversation kept in the browser, the same; for one kept for the account, asked through the conversation service, with a key the account may use there (a shared key group, a key of its own) |
 
@@ -23,11 +23,13 @@ The code is the same. **The page says which it is by what it declares, and each 
 ```text
 the page of the product (script-page/product-page.mjs writes it)
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│ .doc-page/asset-storage.yaml   a storage point `cloud` (the storage service), space       │
-│                                `map-styles`, its account: the auth provider of the page   │
+│ .doc-page/asset-storage.yaml   a storage point `cloud` (the souko backend service),       │
+│                                room `map-styles`, its account: the auth provider of the   │
+│                                page                                                       │
 │ item/real/partition.yaml       the partition `real` (My maps) of Block map examples,      │──► the editor: place `account`
 │                                kept at that point                                         │
-│ .doc-page/service.yaml         the service subsystem, requiring the template conversation │──► the assistant: asked through it
+│ .doc-page/service.yaml         the service subsystem, relying on the templates            │──► the assistant: asked through it
+│                                conversation and souko                                     │
 │ the object Account             the auth provider (the user pool of the backend)           │──► the bar: who is signed in, Share
 │ doc/, comp-mdx/*/comp-*.md     the documents of the package, and its side panel           │──► Documents, in the bar
 └──────────────────────────────────────────────────────────────────────────────────────────┘
@@ -35,7 +37,7 @@ the page of the product (script-page/product-page.mjs writes it)
 
 ## The key of the app
 
-One key names the package at every service: **`map-styles`** (`comp-mdx/map-styles-app.js`). It is what the conversations of the assistant are filed under (`docPage`), the app a model is asked from (a key group limited to apps answers by it), the space of the storage service the maps are kept in (`space` of the storage point), and the app a link of an account opens. They are one key on purpose: a link of an account opens what the account has under that key, at every service, and nothing else of the account.
+One key names the package at every service: **`map-styles`** (`comp-mdx/map-styles-app.js`). It is what the conversations of the assistant are filed under (`docPage`), the app a model is asked from (a key group limited to apps answers by it), the room of souko the maps are kept in (`app` of the storage point, and of the manifest `souko.yaml`), and the app a link of an account opens. They are one key on purpose: a link of an account opens what the account has under that key, at every service, and nothing else of the account.
 
 ## The account in the bar
 
@@ -63,7 +65,7 @@ On a page that has accounts the bar of the portal shows the account of the reade
 
 - **The links are the backend's**, not the package's: an *account link* of react-doc's remote backend (`@react-doc/backend_remote/account-link/doc/README.md`), kept by the accounts and checked by every service a request reaches. The panel is the package `public-link`; the page gets the link api and the address of a link from its auth layer (`authStore.linkApiGet(providerRef, 'map-styles')`, `linkUrlBuild`).
 - **The address of a link** is the page's own address with the link (`…/?auth=cognito.link&token=…`). The product leads whoever opens it through its way in, where the link is what lets them in.
-- **A link opens this app alone**: the maps in the space `map-styles`, the conversations filed under `map-styles`. Nothing else the account has at the backend, and nothing of the account itself (its name, its password, its keys, its links).
+- **A link opens this app alone**: the maps in the room `map-styles`, the conversations filed under `map-styles`. Nothing else the account has at the backend, and nothing of the account itself (its name, its password, its keys, its links).
 - **What a link only reads is refused by the services**, whatever the page shows. The page follows it so that nothing is offered that would be refused:
 
   | | signed in, or a link that reads and changes | a link that only reads |
@@ -120,7 +122,7 @@ launch-dev product map-styles make                the first time: workspace, tem
 launch-dev product map-styles upgrade             a later version placed
 ```
 
-What the deployment must hold first, each by its own script of the backend: the role `product-map-styles` (a group of the user pool), the sign-up policy `map-styles` (who may register, and that they get the role and `doc-storage`), and, for a model without a key of one's own, a key group opened to that role for the app `map-styles`.
+What the deployment must hold first, each by its own script of the backend: the role `product-map-styles` (a group of the user pool), the sign-up policy `map-styles` (who may register, and that they get the role and `doc-storage`, the role souko is open to), the manifest of the app registered at souko (`launch-dev souko map-styles register`, from `souko.yaml`), and, for a model without a key of one's own, a key group opened to that role for the app `map-styles`.
 
 `product.yaml` is the product as the package says it; `product.0.yaml` (which git ignores) holds what is of one deployment; `page-id.yaml` keeps the id of the account object of the page across runs.
 

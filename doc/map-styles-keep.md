@@ -55,8 +55,8 @@ A person signed in moves a map or a conversation from one place to the other. It
 │ assets of kind map, one per map       │        │ assets of kind map, one per map       │
 │ key = the id of the draft             │        │ key = the id of the draft             │
 │ kept by the storage point  browser:   │        │ kept by the storage point of the      │
-│ the IndexedDB of this browser         │        │ page: the storage service, a space    │
-│                                       │        │ of the account signed in              │
+│ the IndexedDB of this browser         │        │ page: the souko backend service, the  │
+│                                       │        │ room map-styles of the account        │
 └──────────────────────────────────────┘        └──────────────────────────────────────┘
         ▲  assetCreate when a map is made, assetWrite (a new version) at every Save  ▲
         │                                                                            │
@@ -67,7 +67,7 @@ A person signed in moves a map or a conversation from one place to the other. It
 | partition | place | its storage point | bound by |
 | --- | --- | --- | --- |
 | `browser` | This browser | `browser`, the built-in point of react-doc that keeps a partition in the browser the page is open in | the type (`type.yaml`: `storagePoint: browser`), and the bind file of the object (`item/browser/partition.yaml`), which a built page needs ([Partitions](map-block.md#partitions)) |
-| `real` | Your account | the storage service of the deployment, reached as the person signed in | the page of the product (`script-page/product-page.mjs`) |
+| `real` | Your account | the souko backend service of the deployment, reached as the person signed in (a point of the storage type `souko.remote`; what lies there is said by `souko.yaml`: a map an entry of the type `map-styles.map`, each Save a version of it) | the page of the product (`script-page/product-page.mjs`) |
 
 - **The store names no storage.** It asks the object how each of the two partitions is kept (`partition.storage`): kept in the browser is *this browser*; kept at a storage point the page reaches itself, for somebody, is *the account*, open while an account is acted as. A page that keeps `real` in its folders (this package served alone) has no account; a page with no partition kept in a browser keeps the maps of the browser for the visit, and says so.
 - **The maps of a place follow the object.** While a place is open, its drafts are the assets of its partition as the object reads them (`placeTake`): a map written in another tab of the browser (the storage of the browser tells the other tabs) or by another page of the account is taken in, unless it has changes not saved here; one removed elsewhere leaves the list.

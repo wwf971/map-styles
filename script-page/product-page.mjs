@@ -5,19 +5,22 @@
 // browser, a person who signs in also keeps it for their account (doc/map-styles-keep.md). It is made where it is pushed from, then removed: a folder OUTSIDE any git work
 // tree (react-doc remote push sends what git would track), named by --out.
 //
-//   entry                 the packages map-styles and remote-service (by their names), aws-utils, and
-//                         the packages map-styles itself needs (packageDependList of its
+//   entry                 the packages map-styles and remote-service (by their names), aws-utils, souko,
+//                         and the packages map-styles itself needs (packageDependList of its
 //                         doc-package.yaml, read when the page is made); the portal Showcase opens
 //                         the page (PortalDefault)
 //   .doc-page/service.yaml   ONE address of a backend: the backend service subsystem of this deployment
 //                         (@aws_oa/_doc_page_service), asked as the person signed in, and that the page
-//                         relies on the service template "conversation": the assistant of the editor
-//                         asks a model through it and keeps its conversations there, for the account.
-//                         not required: the page opens, and the maps work, while the service is down
+//                         relies on two service templates there: "conversation", through which the
+//                         assistant of the editor asks a model and keeps its conversations, for the
+//                         account; and "souko", the souko backend service, where the maps of an account are
+//                         kept (../souko.yaml says what: doc/map-styles-keep.md). neither is required: the
+//                         page opens, and the maps of the browser work, while a service is down
 //   object Account        the auth provider of this deployment (the user pool)
-//   storage point cloud   the storage service of this deployment (@aws_oa/_doc_page_storage), reached
-//                         as the person signed in, in the space "map-styles" of their account, telling
-//                         the page of changes (isNotifyEnabled)
+//   storage point cloud   the souko backend service (@aws_oa/_doc_page_souko), reached through the backend service subsystem
+//                         as the person signed in: a point of the storage type souko.remote, keeping its
+//                         partitions in the room of the app "map-styles" of that account, and asked
+//                         again whenever the page gets the focus back
 //   the objects           the frontend objects of the package (Block map examples, Japanese areas,
 //                         Hyakumeizan), copied with their ids: the object file, what the object provides
 //                         (portal.yaml), the entry asset and the partition example ONLY, and of those
@@ -25,7 +28,7 @@
 //                         the new ones it does not ignore: the rule of script-build/pages-deploy.sh
 //                         --worktree). the partition playground, and anything git ignores, is never read
 //   partition real        of the object Block map examples ("My maps"): bound to the storage point, so
-//                         it holds nothing here; each account's own maps are kept at the storage service
+//                         it holds nothing here; each account's own maps are kept at souko
 //   partition browser     of the same object ("This browser"): bound to the built-in storage point of
 //                         react-doc that keeps a partition in the browser the page is open in, so it holds
 //                         nothing here either; the maps of a visitor, and of whoever keeps one there, are in
@@ -40,11 +43,10 @@
 //                         site.md (what this is), account.md
 //
 // The addresses come from the config_gen.yaml the ensure scripts of the backends wrote
-// (_doc_page_service: where the subsystem is; _0_auth_cognito: the auth provider; _doc_page_storage:
-// the storage service). The page is the same every time: the object Account is made with the id
-// the first run recorded in ../page-id.yaml (productPage), and the objects of the package keep the
-// ids they have in the package, since every account's maps are filed at the storage service under
-// the id of the object Block map examples.
+// (_doc_page_service: where the subsystem is; _0_auth_cognito: the auth provider). The page is the
+// same every time: the object Account is made with the id the first run recorded in ../page-id.yaml
+// (productPage), and the objects of the package keep the ids they have in the package, since every
+// account's maps are filed at souko under the id of the object Block map examples.
 //
 //   cd {react-doc}/main/frontend
 //   node --import tsx --import ./src/lib/node-test-register.js {this folder}/product-page.mjs --out DIR --package-dir DIR --aws-oa DIR [--react-doc DIR]
@@ -61,7 +63,8 @@ import { DIR_PACKAGE, argMapRead, pageApiOpen, pageIdRead, pageIdWrite, reactDoc
 
 const ALIAS = 'map-styles';
 // the key of the app: what the conversations of the page are filed under at the conversation service
-// (comp-mdx/assistant/MapAssistantStore.js: MAP_ASSISTANT_APP), and the space of the storage point
+// (comp-mdx/assistant/MapAssistantStore.js: MAP_ASSISTANT_APP), and the room the storage point keeps
+// its partitions in at souko (../souko.yaml: the manifest of the app there)
 const APP_KEY = 'map-styles';
 const PACKAGE_NAME = 'map-styles';
 const TYPE_ACCOUNT = 'aws-utils.auth-cognito';
@@ -69,10 +72,15 @@ const TYPE_ACCOUNT = 'aws-utils.auth-cognito';
 const OBJECT_MAPS_ID = 'w65ikqwco79';
 export const PORTAL_NAME = 'showcase';
 const TEMPLATE_NAME = 'conversation';
+// the souko backend service of the deployment (@aws_oa/_doc_page_souko): what the storage point below keeps
+// its partitions at
+const TEMPLATE_SOUKO = 'souko';
 const BACKEND_ID = 'cloud';
 const BACKEND_TYPE = 'remote-service.subsystem';
 const POINT_ID = 'cloud';
-const STORAGE_TYPE = 'aws-utils.remote';
+// the storage type of the package souko of react-doc: a partition is a composite of the room, a map an
+// entry, a version of a map a version of that entry
+const STORAGE_TYPE = 'souko.remote';
 // the partition that is each account's own (type.yaml: "My maps")
 const PARTITION_OWN = 'real';
 // the partition whose items are files of the page: what everybody sees alike
@@ -110,7 +118,7 @@ function genRead(yaml, dirAwsOa, subName, key) {
 	return value;
 }
 
-// what the page is made with: { subsystemUrl, storageUrl, auth } of this deployment
+// what the page is made with: { subsystemUrl, auth } of this deployment
 function backendOfDeploymentRead(yaml, dirAwsOa) {
 	const provider = genRead(yaml, dirAwsOa, '_0_auth_cognito', 'auth_provider');
 	const auth = { region: provider.region, userPoolId: provider.userPoolId, clientId: provider.clientId, accountApiUrl: provider.accountApiUrl };
@@ -118,10 +126,8 @@ function backendOfDeploymentRead(yaml, dirAwsOa) {
 	if (provider.federated) auth.federated = provider.federated;
 	const subsystemUrl = genRead(yaml, dirAwsOa, '_doc_page_service', 'doc_page_service').api_endpoint;
 	if (!subsystemUrl) missing.push('doc_page_service.api_endpoint');
-	const storageUrl = genRead(yaml, dirAwsOa, '_doc_page_storage', 'doc_page_storage').api_endpoint;
-	if (!storageUrl) missing.push('doc_page_storage.api_endpoint');
 	if (missing.length) throw new Error(`missing in the config_gen.yaml of the backends: ${missing.join(', ')}`);
-	return { subsystemUrl, storageUrl, auth };
+	return { subsystemUrl, auth };
 }
 
 // what the page takes of the package as the package says it now: the title of its own doc page, and
@@ -309,7 +315,7 @@ async function main() {
 	fs.mkdirSync(dirMeta, { recursive: true });
 	// the entry names the package map-styles (and what it needs) once its objects are copied: the
 	// object Account is made first, by a page of the packages of the backends alone
-	const packageNameList = (isWhole) => [...new Set([...(isWhole ? [PACKAGE_NAME] : []), 'remote-service', 'aws-utils', ...(isWhole ? packageSay.dependNameList : [])])];
+	const packageNameList = (isWhole) => [...new Set([...(isWhole ? [PACKAGE_NAME] : []), 'remote-service', 'aws-utils', 'souko', ...(isWhole ? packageSay.dependNameList : [])])];
 	const entryWrite = (isWhole) => fs.writeFileSync(path.join(dirMeta, 'entry.yaml'), [
 		'# The doc page Map styles (map-styles: product.yaml): the portal Showcase of the package, for whoever',
 		'# signs in, with their own maps and the conversations of the assistant kept for their account. Made by',
@@ -320,8 +326,9 @@ async function main() {
 		// the documents open on the root document of the package, once the page holds it
 		`  homeDoc: ~${ALIAS}/${isWhole ? DOC_ROOT : SITE_DOC}`,
 		'# map-styles: the objects of the maps and the portal Showcase; remote-service: the type of the service',
-		'# backend the page names (service.yaml); aws-utils: the auth kind cognito and the storage type remote;',
-		'# the others: what map-styles itself needs (packageDependList of its doc-package.yaml)',
+		'# backend the page names (service.yaml); aws-utils: the auth kind cognito; souko: the storage type of the',
+		'# point cloud (asset-storage.yaml); the others: what map-styles itself needs (packageDependList of its',
+		'# doc-package.yaml)',
 		'packageList:',
 		...packageNameList(isWhole).map((name) => `  - name: ${name}`),
 		'source:',
@@ -349,12 +356,12 @@ async function main() {
 	].join('\n'));
 	entryWrite(false);
 	const serviceWrite = (providerRef) => fs.writeFileSync(path.join(dirMeta, 'service.yaml'), [
-		'# The service backends of this doc page, and the service it relies on',
+		'# The service backends of this doc page, and the services it relies on',
 		'# (@react-doc/main/doc_page_impl_service_dashboard.md#service-backends-of-a-page).',
 		'#',
 		`# ${BACKEND_ID}: the backend service subsystem of this deployment, asked as the person signed in. it is the one`,
-		'# address of a backend this page knows: the conversation service is asked there, by the name of its',
-		'# template, and the subsystem carries the call to whoever provides it.',
+		'# address of a backend this page knows: the conversation service and souko are asked there, each by',
+		'# the name of its template, and the subsystem carries the call to whoever provides it.',
 		'backendList:',
 		`  - id: ${BACKEND_ID}`,
 		`    type: ${BACKEND_TYPE}`,
@@ -367,20 +374,24 @@ async function main() {
 		`    backend: ${BACKEND_ID}`,
 		'    isRequired: false',
 		`    note: the model the assistant of the editor asks, and its conversations, kept for the account signed in (filed under the app ${APP_KEY})`,
+		`  - template: ${TEMPLATE_SOUKO}`,
+		`    backend: ${BACKEND_ID}`,
+		'    isRequired: false',
+		`    note: where the maps of the account signed in are kept (the storage point ${POINT_ID} asks it, in the room of the app ${APP_KEY})`,
 		'',
 	].join('\n'));
 	const storageFileWrite = (providerRef) => fs.writeFileSync(path.join(dirMeta, 'asset-storage.yaml'), [
 		'# The storage points of this doc page (@react-doc/main/doc_page_impl_asset_storage.md#declaring-storage-points).',
 		`# The partition "${PARTITION_OWN}" (My maps) of the object Block map examples is bound to the point below: what a`,
-		'# person draws there is kept at the storage service, for their account.',
+		'# person draws there is kept at the souko backend service of this deployment, for their account.',
 		'storagePointList:',
-		'  # the storage service of aws-utils, reached by the page as the person signed in, in the space of the',
-		`  # app (${APP_KEY}) of their account; it tells the page of changes, so a map saved in another tab or on`,
-		'  # another device shows at once',
+		'  # souko, asked by the page through the backend service subsystem (url) as the person signed in, in the',
+		`  # room of the app (${APP_KEY}) of their account. the page asks it again whenever it gets the focus back,`,
+		'  # so a map saved in another tab or on another device shows when the person returns',
 		`  - id: ${POINT_ID}`,
 		`    type: ${STORAGE_TYPE}`,
 		'    label: Cloud',
-		`    config: { url: ${JSON.stringify(backend.storageUrl)}, space: ${APP_KEY}, isNotifyEnabled: true }`,
+		`    config: { url: ${JSON.stringify(backend.subsystemUrl)}, app: ${APP_KEY}, isRefreshedOnFocus: true }`,
 		`    auth: { provider: ${JSON.stringify(providerRef)} }`,
 		'',
 	].join('\n'));
@@ -419,7 +430,7 @@ async function main() {
 		'',
 		'- **The maps of the demonstration** are files of this page, the same for everybody.',
 		'- **Without signing in**, the maps you draw and your conversations with the assistant are kept in your browser, and the assistant is asked with a key of your own.',
-		`- **Signed in, your own maps** also have a partition of their own, **My maps** of the object Block map examples, kept at the storage service of this site for your account (its space ${APP_KEY}): the same on every device you sign in on. A map moves from your browser to your account and back.`,
+		`- **Signed in, your own maps** also have a partition of their own, **My maps** of the object Block map examples, kept at the souko backend service of this site for your account: the same on every device you sign in on, each Save a version you can go back to. A map moves from your browser to your account and back.`,
 		'- **The assistant** of the editor asks a language model through the conversation service of this site for a conversation kept for your account, and its conversations are kept there.',
 		'',
 		block(idAccount, 'session'),
@@ -453,7 +464,7 @@ async function main() {
 	} finally {
 		apiWhole.close();
 	}
-	process.stdout.write(`made ${dirOut}: the account frontend:${idAccount}, ${objectList.map((one) => `${one.name} frontend:${one.id} (${one.typeId}, ${one.fileCount} files)`).join(', ')}; the partition ${PARTITION_OWN} of ${maps.name} bound to the storage point ${POINT_ID} (space ${APP_KEY}), its partition ${PARTITION_BROWSER} kept in the browser; opened by frontend:${OBJECT_MAPS_ID}/${PORTAL_NAME}; ${documentSay.docCount} documents of the package in the side panel${documentSay.leftOutList.length ? ` (left out: ${documentSay.leftOutList.join(', ')})` : ''}\n`);
+	process.stdout.write(`made ${dirOut}: the account frontend:${idAccount}, ${objectList.map((one) => `${one.name} frontend:${one.id} (${one.typeId}, ${one.fileCount} files)`).join(', ')}; the partition ${PARTITION_OWN} of ${maps.name} bound to the storage point ${POINT_ID} (${STORAGE_TYPE}, the room of the app ${APP_KEY}), its partition ${PARTITION_BROWSER} kept in the browser; opened by frontend:${OBJECT_MAPS_ID}/${PORTAL_NAME}; ${documentSay.docCount} documents of the package in the side panel${documentSay.leftOutList.length ? ` (left out: ${documentSay.leftOutList.join(', ')})` : ''}\n`);
 }
 
 main().catch((error) => {

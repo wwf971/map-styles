@@ -1,7 +1,7 @@
 // The key this package names itself with at the services of a backend, where its page has one
 // (doc/map-styles-product.md): what the conversations of the assistant are filed under (docPage),
-// the app a model is asked from (a key group limited to apps answers by it), the space of the
-// storage service the maps of an account are kept in, and the app a link of an account opens.
+// the app a model is asked from (a key group limited to apps answers by it), the room of souko
+// the maps of an account are kept in (souko.yaml), and the app a link of an account opens.
 // One key for all of them: a link of an account opens what the account has under it, at every
 // service, and nothing else of the account.
 export const MAP_STYLES_APP = 'map-styles';
